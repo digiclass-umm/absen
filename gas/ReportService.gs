@@ -3,7 +3,7 @@ function getAttendanceReport_(tenantId,sessionId,actor) {
   requireActorPermission_(actor,"report.read","class",tenantId);
   const db=getClassDatabaseForTenant_(tenantId), session=repositoryFindOne_(getRequiredSheet_(db,"ClassSessions"),"session_id",sessionId);
   if(!session) throw new Error("SESSION_NOT_FOUND");
-  assertLecturerAssignedToSession_(db,session,actor.userId);
+  assertAttendanceReportAccess_(db,session,tenantId,actor.userId);
   const rows=repositoryList_(getRequiredSheet_(db,"AttendanceRecords"),{session_id:sessionId},5000);
   return rows.map(function(r){return {attendanceId:r.attendance_id,studentUserId:r.student_user_id,status:r.attendance_status,submittedAt:r.submitted_at,validationMethod:r.validation_method,locationValidation:r.location_validation,distanceMeters:r.distance_from_room_m};});
 }
@@ -21,3 +21,11 @@ function exportAttendanceSummary_(tenantId,sessionId,actor) {
   return {fileName:"attendance-"+sessionId+".csv",mimeType:"text/csv",content:csv};
 }
 function csvCell_(value) { const s=String(value==null?"":value); return '"' + s.replace(/"/g,'""') + '"'; }
+/** Admin Kelas may view tenant reports; lecturers are limited to assigned offerings. */
+function assertAttendanceReportAccess_(db,session,tenantId,userId) {
+  const snapshot=getUserAuthorizationSnapshot_(userId);
+  const tenantAdmin=snapshot.assignments.some(function(a) {
+    return a.role_code==="CLASS_ADMIN" && a.scope_type==="class" && String(a.scope_id)===String(tenantId);
+  });
+  if(!tenantAdmin) assertLecturerAssignedToSession_(db,session,userId);
+}
