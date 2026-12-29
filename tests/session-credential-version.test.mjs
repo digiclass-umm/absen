@@ -61,11 +61,19 @@ test('session is rejected if credential state is missing or ambiguous', () => {
   resetCredential(new Date(now - 120_000).toISOString());
   credentials = [];
   assert.equal(sandbox.validateAuthSession_('opaque-session-token-with-sufficient-length'), null);
-  credentials.push({
-    user_id: 'user-one',
-    credential_status: 'active',
-    verifier: 'FIREBASE_AUTH',
-    updated_at: new Date(now - 120_000).toISOString()
-  });
+  credentials.push(
+    {
+      user_id: 'user-one',
+      credential_status: 'active',
+      verifier: 'FIREBASE_AUTH',
+      updated_at: new Date(now - 120_000).toISOString()
+    },
+    {
+      user_id: 'user-one',
+      credential_status: 'active',
+      verifier: 'FIREBASE_AUTH',
+      updated_at: new Date(now - 120_000).toISOString()
+    }
+  );
   assert.equal(sandbox.validateAuthSession_('opaque-session-token-with-sufficient-length'), null);
 });
