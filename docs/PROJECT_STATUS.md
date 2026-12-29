@@ -43,6 +43,12 @@ Tanggal pencatatan: 29 Desember 2026
 - Permukaan fungsi publik GAS dibatasi pada `doGet` dan `apiDispatch`; helper, initializer, dan validator memakai suffix underscore.
 - Review statis terakhir: 19 file GAS, 85 fungsi terdefinisi, 0 pemanggilan helper internal yang belum terdefinisi; 19 sheet Database Utama dan 26 sheet Database Kelas.
 
+## Validasi otomatis
+- Ditambahkan `scripts/validate-project.mjs` untuk memeriksa sintaks file GAS, permukaan fungsi publik, resolusi helper, jumlah/keunikan skema, target router, dan penguncian autentikasi.
+- Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
+- Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
+- Workflow akan memberikan hasil eksekusi CI setelah commit tersedia; pembuatan workflow belum dianggap sebagai bukti bahwa pemeriksaan telah lulus.
+
 ## Batas kesiapan
 - Login masih **fail-closed**: verifier kredensial belum dikonfigurasi. Tidak ada fallback SHA-256/HMAC yang tidak layak untuk password/PIN.
 - Mekanisme transport autentikasi produksi belum diaktifkan.
