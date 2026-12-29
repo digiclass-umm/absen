@@ -55,6 +55,7 @@ function callCredentialBroker_(operation, payload) {
   let result = {};
   try { result = JSON.parse(response.getContentText() || "{}"); } catch (_error) {}
   if (status === 401 && operation === "verify") return { verified: false };
+  if (status === 401 && operation === "rotate") throw new Error("AUTH_INVALID_CREDENTIALS");
   if (status < 200 || status >= 300 || result.ok !== true) {
     if (result.error === "REQUEST_REPLAYED") throw new Error("AUTH_BROKER_REPLAY_REJECTED");
     throw new Error("AUTH_PROVIDER_UNAVAILABLE");
