@@ -203,3 +203,68 @@ function cleanText_(value, min, max) {
   if (text.length < min || text.length > max) throw new Error("VALIDATION_TEXT");
   return text;
 }
+
+
+/**
+ * Provision an initial external credential after an account has been created.
+ * The raw secret is forwarded once to the broker and is never written to Sheets.
+ */
+function provisionManagedCredential_(userId, initialSecret, credentialType, actor, institutionId) {
+  requireActorPermission_(actor, "account.create", "institution", institutionId);
+  if (typeof initialSecret !== "string" || initialSecret.length < 6 || initialSecret.length > 512) {
+    throw new Error("VALIDATION_CREDENTIAL_SECRET");
+  }
+  const type = String(credentialType || "PASSWORD").toUpperCase();
+  if (["PASSWORD", "PIN"].indexOf(type) < 0) throw new Error("VALIDATION_CREDENTIAL_TYPE");
+  if (type === "PIN" && !/^\d{6,12}$/.test(initialSecret)) throw new Error("VALIDATION_CREDENTIAL_SECRET");
+  if (type === "PASSWORD" && initialSecret.length < 12) throw new Error("VALIDATION_CREDENTIAL_SECRET");
+  if (!isCredentialBrokerConfigured_()) throw new Error("AUTH_BROKER_NOT_CONFIGURED");
+
+  const user = mainRepositoryFind_("Users", "user_id", userId);
+  if (!user || user.account_status !== "pending_activation") throw new Error("USER_NOT_FOUND");
+  const identifiers = mainRepositoryList_("UserIdentifiers", {
+    user_id: userId,
+    institution_id: institutionId,
+    status: "active"
+  }, 2);
+  if (!identifiers.length) throw new Error("USER_NOT_IN_INSTITUTION");
+
+  const existing = mainRepositoryList_("Credentials", { user_id: userId }, 2);
+  if (existing.length) throw new Error("CREDENTIAL_ALREADY_PROVISIONED");
+
+  // Provider provisioning is idempotent by stable user UUID; a retry can safely recover
+  // if the provider succeeded but the subsequent central-sheet write timed out.
+  const provider = callCredentialBroker_("provision", { uid: userId, secret: initialSecret });
+  if (provider.provisioned !== true || provider.uid !== userId) {
+    throw new Error("AUTH_PROVIDER_UNAVAILABLE");
+  }
+
+  const now = new Date().toISOString();
+  const credential = {
+    credential_id: Utilities.getUuid(),
+    user_id: userId,
+    credential_type: type.toLowerCase(),
+    verifier: "FIREBASE_AUTH",
+    salt: "",
+    algorithm: "EXTERNAL",
+    parameters_json: JSON.stringify({ provider: "firebase_auth", uid: userId, version: 1 }),
+    pepper_version: "",
+    credential_status: "active",
+    must_change_at_next_login: true,
+    created_at: now,
+    updated_at: now,
+    expires_at: "",
+    revoked_at: "",
+    created_by: actor.userId
+  };
+  mainRepositoryInsert_("Credentials", credential);
+  writeAuditEvent_({
+    actorUserId: actor.userId,
+    actionCode: "ACCOUNT_CREDENTIAL_PROVISIONED",
+    targetType: "user",
+    targetId: userId,
+    outcome: "success",
+    detail: { credentialType: type, provider: "firebase_auth", mustChangeAtNextLogin: true }
+  });
+  return { success: true, userId: userId, mustChangeAtNextLogin: true };
+}
