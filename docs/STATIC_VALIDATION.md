@@ -7,7 +7,7 @@ Proyek menyediakan pemeriksaan statis yang dapat dijalankan lokal maupun otomati
 Prasyarat: Node.js 22 atau lebih baru.
 
 ```bash
-node --test tests/*.test.mjs
+node --test tests/*.test.mjs services/auth-broker/*.test.mjs
 node scripts/validate-project.mjs
 ```
 
@@ -22,6 +22,7 @@ node scripts/validate-project.mjs
 - Tidak boleh ada nama sheet atau header duplikat dalam masing-masing skema.
 - Target fungsi yang dipanggil oleh router harus tersedia.
 - Otorisasi tenant harus memakai scope skema `tenant`, `institution`, dan `faculty`; bukan nilai `class`.
+- Tanda tangan HMAC broker autentikasi, timestamp, nonce, dan penolakan replay.
 - Verifier autentikasi harus tetap fail-closed sampai konfigurasi keamanan siap.
 - Login API dan tombol login UI harus tetap terkunci selama transport autentikasi belum diaktifkan.
 - Token sesi tidak boleh disimpan di `localStorage` atau `sessionStorage`.
