@@ -3,7 +3,8 @@ function publishLearningResource_(tenantId,sheetName,id,status,actor) {
   if(["LearningMaterials","Assignments","Quizzes","Announcements"].indexOf(sheetName)<0) throw new Error("ENTITY_NOT_SUPPORTED");
   requireActorPermission_(actor,"content.manage","class",tenantId);
   const key=CLASS_RECORD_KEYS_[sheetName], db=getClassDatabaseForTenant_(tenantId), now=new Date().toISOString();
-  const patch={publication_status:status,published_at:status==="published"?now:"",updated_at:now};
+  const patch={published_at:status==="published"?now:"",updated_at:now};
+  if(sheetName==="LearningMaterials") patch.publication_status=status;
   if(sheetName==="Assignments") patch.assignment_status=status;
   if(sheetName==="Quizzes") patch.quiz_status=status;
   if(sheetName==="Announcements") patch.publication_status=status;
