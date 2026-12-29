@@ -83,6 +83,8 @@ const router = sources.get("Router.gs") || "";
 const routeTargets = [...router.matchAll(/apiResponse_\(true,\s*([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
 const missingTargets = [...new Set(routeTargets)].filter((name) => !helpers.has(name));
 assert(missingTargets.length === 0, "Seluruh target fungsi API terdefinisi" + (missingTargets.length ? ": " + missingTargets.join(", ") : ""));
+assert(helpers.has("requireTenantActorPermission_") && helpers.has("authorizeTenantAction_"), "Tenant-aware authorization tersedia");
+assert(!/scope_type\\s*[:=]\\s*["\\\x27]class["\\\x27]|requireActorPermission_\\([^;]*["\\\x27]class["\\\x27]/.test(allSource), "Scope RoleAssignments menggunakan enum tenant/faculty/institution, bukan class");
 
 const auth = sources.get("AuthService.gs") || "";
 const index = fs.readFileSync(path.join(gasDir, "Index.html"), "utf8");
