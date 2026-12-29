@@ -38,9 +38,7 @@ function authorizeAction_(userId, permissionCode, targetScopeType, targetScopeId
   return assignments.some(function(assignment) {
     const rolePermissions = ROLE_PERMISSION_MAP_[String(assignment.role_code || "")] || [];
     if (rolePermissions.indexOf(permissionCode) < 0) return false;
-    const from = assignment.valid_from ? Date.parse(assignment.valid_from) : 0;
-    const until = assignment.valid_until ? Date.parse(assignment.valid_until) : Infinity;
-    if ((from && now < from) || (until && now > until)) return false;
+    if (!isRoleAssignmentCurrentlyActive_(assignment, now)) return false;
     return String(assignment.scope_type) === String(targetScopeType) &&
       String(assignment.scope_id) === String(targetScopeId);
   });
@@ -62,9 +60,7 @@ function getUserAuthorizationSnapshot_(userId) {
   const assignments = mainRepositoryList_("RoleAssignments",{user_id:userId,assignment_status:"active"});
   const now = Date.now();
   const active = assignments.filter(function(item) {
-    const from = item.valid_from ? Date.parse(item.valid_from) : 0;
-    const until = item.valid_until ? Date.parse(item.valid_until) : Infinity;
-    return (!from || now >= from) && (!until || now <= until);
+    return isRoleAssignmentCurrentlyActive_(item, now);
   });
   return {user_id:userId, full_name:user.data.full_name, account_status:user.data.account_status,
     assignments:active.map(function(item) { return {role_code:item.role_code,scope_type:item.scope_type,scope_id:item.scope_id,institution_id:item.institution_id}; })};
@@ -77,6 +73,8 @@ function getUserAuthorizationSnapshot_(userId) {
  */
 function authorizeTenantAction_(userId, permissionCode, tenantId) {
   if (!userId || !permissionCode || !tenantId) return false;
+  const user = mainRepositoryFind_("Users", "user_id", userId);
+  if (!user || user.account_status !== "active") return false;
   const tenant = mainRepositoryFind_("TenantDirectory", "tenant_id", tenantId);
   if (!tenant || tenant.tenant_status !== "active") return false;
   const assignments = mainRepositoryList_("RoleAssignments", {
@@ -89,9 +87,7 @@ function authorizeTenantAction_(userId, permissionCode, tenantId) {
   return assignments.some(function(assignment) {
     const permissions = ROLE_PERMISSION_MAP_[String(assignment.role_code || "")] || [];
     if (permissions.indexOf(permissionCode) < 0) return false;
-    const from = assignment.valid_from ? Date.parse(assignment.valid_from) : 0;
-    const until = assignment.valid_until ? Date.parse(assignment.valid_until) : Infinity;
-    if ((from && (!isFinite(from) || now < from)) || (until && (!isFinite(until) || now > until))) return false;
+    if (!isRoleAssignmentCurrentlyActive_(assignment, now)) return false;
 
     if (assignment.scope_type === "tenant" && String(assignment.scope_id) === String(tenantId)) return true;
     if ((assignment.role_code === "SUPER_ADMIN" || assignment.role_code === "RECTORATE") &&
@@ -118,4 +114,18 @@ function requireTenantActorPermission_(actor, permissionCode, tenantId) {
   const userId = actor && (actor.userId || actor.user_id);
   if (!userId) throw new Error("AUTH_REQUIRED");
   if (!authorizeTenantAction_(userId, permissionCode, tenantId)) throw new Error("ACCESS_DENIED");
+}
+
+
+function isRoleAssignmentCurrentlyActive_(assignment, nowMs) {
+  if (!assignment || assignment.assignment_status !== "active") return false;
+  if (assignment.valid_from) {
+    const validFrom = Date.parse(assignment.valid_from);
+    if (!isFinite(validFrom) || nowMs < validFrom) return false;
+  }
+  if (assignment.valid_until) {
+    const validUntil = Date.parse(assignment.valid_until);
+    if (!isFinite(validUntil) || nowMs > validUntil) return false;
+  }
+  return true;
 }
