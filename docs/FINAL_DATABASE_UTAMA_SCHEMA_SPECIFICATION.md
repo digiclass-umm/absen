@@ -77,7 +77,7 @@ Nama sheet menggunakan PascalCase tanpa spasi. Nama kolom menggunakan snake_case
 | 17 | AuthRateEvents | Peristiwa pembatasan autentikasi |
 | 18 | SchemaMigrations | Versi dan riwayat migrasi skema |
 
-Jumlah rancangan: 18 sheet. Sheet katalog dan operasional dipisahkan agar domain identitas, keamanan, tenant, dan audit tidak bercampur.
+Jumlah rancangan: 19 sheet. Sheet katalog dan operasional dipisahkan agar domain identitas, keamanan, tenant, dan audit tidak bercampur.
 
 ## 4. Spesifikasi setiap sheet
 
@@ -333,7 +333,22 @@ Kendala:
 - Approval tidak langsung menandai tenant aktif; provisioning harus selesai.
 - requested_tenant_code harus diperiksa unik terhadap TenantDirectory.
 
-## 4.10 TenantDirectory
+## 4.10 MembershipRequests
+
+Tujuan: antrean pendaftaran mahasiswa ke tenant. Data ini dipisahkan dari TenantRequests yang khusus untuk permintaan provisioning tenant.
+
+Kolom: request_id (PK), tenant_id, institution_id, organizational_unit_id, full_name, student_number, email, normalized_identifier, request_status, reviewed_by, reviewed_at, review_note, created_at, updated_at.
+
+Aturan:
+- Satu permintaan terikat pada satu tenant aktif.
+- normalized_identifier diperiksa terhadap UserIdentifiers dan permintaan pending.
+- Status: pending, approved, rejected.
+- Persetujuan harus dilakukan aktor dengan membership.approve pada scope tenant.
+- Persetujuan membuat identitas global, role STUDENT, dan Memberships pada Database Kelas.
+- TenantRequests tetap hanya untuk provisioning tenant.
+- Permintaan tidak boleh memuat password, PIN, token, atau verifier.
+
+## 4.11 TenantDirectory
 
 Tujuan: sumber kebenaran pemetaan tenant ke Spreadsheet dan status tenant.
 
@@ -367,7 +382,7 @@ Kendala:
 - Spreadsheet ID tidak boleh ditampilkan pada UI pengguna biasa.
 - Tenant hanya active setelah schema validation dan provisioning final berhasil.
 
-## 4.11 TenantOperations
+## 4.12 TenantOperations
 
 Tujuan: status operasi provisioning, sinkronisasi, pemulihan, dan operasi lintas Spreadsheet.
 
@@ -397,7 +412,7 @@ Kendala:
 - Status succeeded hanya setelah postcondition tervalidasi.
 - Operasi yang memerlukan tindakan manual masuk needs_reconciliation.
 
-## 4.12 LecturerAffiliations
+## 4.13 LecturerAffiliations
 
 Tujuan: penugasan/afiliasi dosen pada struktur organisasi dan tenant. Penugasan pengajar pada mata kuliah tertentu tetap dicatat di Database Kelas.
 
@@ -422,7 +437,7 @@ Kendala:
 - Penugasan pengajar untuk offering/rombel spesifik berada di Database Kelas.
 - Assignment yang tumpang tindih harus divalidasi.
 
-## 4.13 AuthSessions
+## 4.14 AuthSessions
 
 Tujuan: registri sesi autentikasi yang dapat divalidasi dan dicabut.
 
@@ -450,7 +465,7 @@ Kendala:
 - Masa berlaku, idle timeout, rotasi token, dan mekanisme transport ditetapkan pada spesifikasi keamanan backend.
 - Jangan menganggap localStorage atau nilai browser sebagai sumber kebenaran sesi.
 
-## 4.14 SecurityChallenges
+## 4.15 SecurityChallenges
 
 Tujuan: challenge sekali pakai untuk aktivasi akun, reset kredensial, verifikasi identifier, dan recovery.
 
@@ -479,7 +494,7 @@ Kendala:
 - Kode aktivasi awal dosen tidak boleh menjadi kredensial permanen.
 - Untuk Admin Utama, bootstrap/recovery memerlukan prosedur khusus dan audit kuat.
 
-## 4.15 GlobalSettings
+## 4.16 GlobalSettings
 
 Tujuan: konfigurasi pusat non-rahasia dan tervalidasi.
 
@@ -502,7 +517,7 @@ Kendala:
 - Rahasia, pepper, private key, password, token, dan API secret tidak boleh disimpan di sini.
 - Perubahan konfigurasi kritis menghasilkan AuditLog.
 
-## 4.16 AuditLog
+## 4.17 AuditLog
 
 Tujuan: jejak aktivitas keamanan dan administrasi pusat.
 
@@ -529,7 +544,7 @@ Kendala:
 - Untuk operasi kritis, kegagalan audit harus menyebabkan operasi ditolak atau masuk status aman sesuai rancangan backend.
 - Retensi, arsip, dan ekspor audit ditetapkan dalam kebijakan institusi.
 
-## 4.17 AuthRateEvents
+## 4.18 AuthRateEvents
 
 Tujuan: data pendukung pembatasan percobaan autentikasi dan aktivitas sensitif. Sheet ini bukan pengganti kontrol rate limit pada backend.
 
@@ -551,7 +566,7 @@ Kendala:
 - Data event harus dibatasi retensinya dan dapat diarsipkan.
 - Untuk volume tinggi, desain ini perlu ditinjau ulang karena Google Sheets bukan penyimpanan event berfrekuensi tinggi.
 
-## 4.18 SchemaMigrations
+## 4.19 SchemaMigrations
 
 Tujuan: catatan versi skema Database Utama dan migrasi yang telah diterapkan.
 
@@ -589,8 +604,10 @@ Relasi logis Database Utama:
 - RoleCatalog 1—N RoleAssignments.
 - Users 1—N RoleAssignments.
 - Institutions 1—N TenantRequests.
+- TenantDirectory 1—N MembershipRequests.
 - OrganizationalUnits 1—N TenantRequests.
 - TenantRequests 0..1—1 TenantDirectory setelah tenant dibuat.
+- MembershipRequests N—1 TenantDirectory melalui tenant_id.
 - Institutions 1—N TenantDirectory.
 - TenantDirectory 1—N TenantOperations.
 - Users 1—N LecturerAffiliations.
@@ -665,7 +682,7 @@ Script Properties tidak boleh menyimpan PIN plaintext. Rahasia server yang diper
 
 Sebelum Database Utama dinyatakan siap, backend wajib memeriksa:
 
-1. Seluruh 18 sheet tersedia tepat satu kali.
+1. Seluruh 19 sheet tersedia tepat satu kali.
 2. Header setiap sheet sama persis dengan spesifikasi final.
 3. Tidak ada header duplikat atau kolom wajib hilang.
 4. Primary key tidak kosong dan unik.
