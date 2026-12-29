@@ -15,6 +15,14 @@ function apiDispatch(request) {
       case "academic.create": return apiResponse_(true,tenantCreateRecord_(payload.tenantId,payload.sheetName,payload.record,actor,payload.permission));
       case "academic.update": return apiResponse_(true,tenantUpdateRecord_(payload.tenantId,payload.sheetName,payload.keyValue,payload.patch,actor,payload.permission));
       case "academic.list": return apiResponse_(true,tenantListRecords_(payload.tenantId,payload.sheetName,payload.filters,actor,payload.permission,payload.limit));
+      case "learning.publish": return apiResponse_(true,publishLearningResource_(payload.tenantId,payload.sheetName,payload.id,payload.status,actor));
+      case "assignment.submit": return apiResponse_(true,submitAssignment_(payload.tenantId,payload.assignmentId,actor,payload.submission));
+      case "assignment.grade": return apiResponse_(true,gradeAssignmentSubmission_(payload.tenantId,payload.submissionId,payload.score,payload.feedback,actor));
+      case "quiz.start": return apiResponse_(true,startQuizAttempt_(payload.tenantId,payload.quizId,actor));
+      case "quiz.submit": return apiResponse_(true,submitQuizAttempt_(payload.tenantId,payload.attemptId,payload.answers,actor));
+      case "report.attendance": return apiResponse_(true,getAttendanceReport_(payload.tenantId,payload.sessionId,actor));
+      case "report.myAttendance": return apiResponse_(true,getMyAttendanceHistory_(payload.tenantId,actor));
+      case "report.exportAttendance": return apiResponse_(true,exportAttendanceSummary_(payload.tenantId,payload.sessionId,actor));
       case "attendance.open": return apiResponse_(true,openAttendanceSession_(payload.tenantId,payload.sessionId,actor,payload.openMinutes));
       case "attendance.challenge": return apiResponse_(true,issueAttendanceChallenge_(payload.tenantId,payload.sessionId,actor));
       case "attendance.submit": return apiResponse_(true,submitGeofenceAttendance_(payload.tenantId,payload.sessionId,actor,payload.position,payload.challengeToken));
