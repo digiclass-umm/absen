@@ -3,7 +3,7 @@
 Project: DigiClass UMM - Absen  
 Repository: digiclass-umm/absen  
 Branch: main  
-Schema version: 1.0.0  
+Schema version: 1.1.0  
 Status: Final design specification; not yet applied to a Spreadsheet
 
 ## 1. Purpose and boundaries
@@ -335,16 +335,17 @@ Short-lived anti-replay challenge for attendance.
 |---|---|---:|---|
 | challenge_id | ID | Yes | Primary key |
 | session_id | ID | Yes | ClassSessions reference |
+| student_user_id | ID | Yes | Global user ID; challenge is bound to one requesting student |
 | challenge_hash | HASH | Yes | Hash of random challenge |
 | challenge_status | ENUM | Yes | active, consumed, expired, revoked |
 | issued_at | TIMESTAMP | Yes | Server generated |
 | expires_at | TIMESTAMP | Yes | Short expiry |
-| max_uses | INTEGER | Yes | Policy bounded |
+| max_uses | INTEGER | Yes | 1; single-use per student request |
 | use_count | INTEGER | Yes | Starts 0 |
 | issued_by | ID | Yes | Authorized actor |
 | created_at | TIMESTAMP | Yes | Server generated |
 
-Constraints: raw challenge/token is not stored. Challenge must be bound to a valid open session; enforce expiry and replay prevention server-side. If QR is used, payload contains only opaque short-lived challenge data, not personal information.
+Constraints: raw challenge/token is not stored. Challenge must be bound to a valid open session and the requesting student; enforce expiry and single-use replay prevention server-side. If QR is used, payload contains only opaque short-lived challenge data, not personal information.
 
 ## 4.14 AttendanceRecords
 
@@ -672,7 +673,7 @@ Logical lookup keys to optimize in repository services:
 - TeachingAssignments: teaching_assignment_id; offering_id + lecturer_user_id.
 - ClassSchedules: schedule_id; offering_id; room_id + day/time.
 - ClassSessions: session_id; offering_id + session_number; session_status.
-- AttendanceChallenges: challenge_id; challenge_hash; session_id + challenge_status.
+- AttendanceChallenges: challenge_id; challenge_hash; session_id + student_user_id + challenge_status.
 - AttendanceRecords: attendance_id; session_id + student_user_id.
 - Assignments: assignment_id; offering_id + assignment_status.
 - AssignmentSubmissions: submission_id; assignment_id + student_user_id + submission_version.
@@ -816,4 +817,4 @@ The Database Kelas schema is ready for implementation planning when:
 - privacy and retention requirements are recorded;
 - no global credentials or global role authority is duplicated in tenant data.
 
-This document is a design specification only. No Spreadsheet has been created, no GAS function has been executed, no backend code has been changed, and no deployment has been performed.
+This document is a design specification only. No Spreadsheet has been created, no GAS function has been executed, and no deployment has been performed.
