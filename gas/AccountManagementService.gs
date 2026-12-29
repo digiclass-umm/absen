@@ -139,7 +139,16 @@ function assignUserRole_(input, actor) {
     created_at: now,
     updated_at: now
   };
-  mainRepositoryInsert_("RoleAssignments", assignment);
+  const roleInsert = mainRepositoryInsertBatchIfUnique_("RoleAssignments", {
+    user_id: input.userId,
+    role_code: roleCode,
+    scope_type: scopeType,
+    scope_id: scopeId,
+    assignment_status: "active"
+  }, [{ sheetName: "RoleAssignments", record: assignment }]);
+  if (!roleInsert.inserted) {
+    return { assignmentId: roleInsert.existing.assignment_id, alreadyAssigned: true };
+  }
   writeAuditEvent_({
     actorUserId: actor.userId,
     actionCode: "ROLE_ASSIGNED",
