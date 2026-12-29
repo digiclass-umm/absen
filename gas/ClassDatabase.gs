@@ -493,10 +493,24 @@ function initializeClassDatabaseForProvisioning_(spreadsheetId, tenant) {
     if (sheet.getLastRow() < 2) {
       sheet.getRange(2,1,1,row.length).setValues([row]);
     } else {
-      const current = sheet.getRange(2,1,1,row.length).getValues()[0];
-      if (String(current[1]) !== String(tenant.tenant_id)) {
-        throw new Error("TenantMetadata berisi tenant berbeda; proses dihentikan tanpa menimpa data.");
+      if (sheet.getLastRow() > 2) {
+        throw new Error("TenantMetadata memiliki lebih dari satu baris data; perlu rekonsiliasi manual.");
       }
+      const current = sheet.getRange(2,1,1,row.length).getValues()[0];
+      // Compare immutable tenant identity/schema fields. Never overwrite an
+      // existing status or timestamps during a retry.
+      for (let i = 0; i <= 6; i++) {
+        if (String(current[i]) !== String(row[i])) {
+          throw new Error("TenantMetadata tidak cocok pada kolom " + (i + 1) + "; proses dihentikan tanpa menimpa data.");
+        }
+      }
+      if (String(current[7]) !== "provisioning" && String(current[7]) !== "active") {
+        throw new Error("Status TenantMetadata tidak valid untuk provisioning ulang.");
+      }
+    }
+    const schemaCheck = validateSchemaSheets_(ss, CLASS_DATABASE_SCHEMA);
+    if (!schemaCheck.valid) {
+      throw new Error("Validasi Database Kelas gagal: " + schemaCheck.errors.join("; "));
     }
     return {success:true, database:"class", spreadsheetName:ss.getName(),
       tenantId:tenant.tenant_id, schemaVersion:CLASS_DATABASE_SCHEMA_VERSION,
@@ -509,7 +523,7 @@ function initializeClassDatabaseForProvisioning_(spreadsheetId, tenant) {
 /** Resolve active tenant database from central TenantDirectory only. */
 function getClassDatabaseForTenant_(tenantId) {
   if (!tenantId) throw new Error("Tenant ID wajib diisi.");
-  const mainId = PropertiesService.getScriptProperties().getProperty("DIGICLASS_MAIN_DATABASE_ID");
+  const mainId = PropertiesService.getScriptProperties().getProperty(MAIN_DATABASE_PROPERTY_KEY);
   if (!mainId) throw new Error("Database Utama belum diinisialisasi.");
   const main = SpreadsheetApp.openById(mainId);
   const directory = main.getSheetByName("TenantDirectory");
