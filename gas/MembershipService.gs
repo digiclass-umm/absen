@@ -25,7 +25,7 @@ function submitStudentRegistration_(input) {
 
 function reviewStudentMembership_(requestId,decision,tenantId,actor,note) {
   if(["approved","rejected"].indexOf(decision)<0) throw new Error("INVALID_REVIEW_DECISION");
-  requireActorPermission_(actor,"membership.approve","class",tenantId);
+  requireActorPermission_(actor,"membership.approve","tenant",tenantId);
   const reservation=repositoryWithLock_(function(){
     const sheet=getRequiredSheet_(getMainDatabase_(),"MembershipRequests");
     const request=repositoryFindOne_(sheet,"request_id",requestId);
@@ -75,8 +75,8 @@ function reviewStudentMembership_(requestId,decision,tenantId,actor,note) {
       if(emailMatches.some(function(x){return x.user_id!==ids.user_id;})) throw new Error("IDENTIFIER_ALREADY_EXISTS");
       if(!emailMatches.length) mainRepositoryInsert_("UserIdentifiers",{identifier_id:Utilities.getUuid(),user_id:ids.user_id,institution_id:request.institution_id,identifier_type:"EMAIL",identifier_value:request.email,normalized_value:emailId,is_login_identifier:false,is_primary:false,verification_status:"unverified",verified_at:"",valid_from:now,valid_until:"",status:"active",created_at:now,updated_at:now,verified_by:""});
     }
-    const roleAssignments=mainRepositoryList_("RoleAssignments",{user_id:ids.user_id,role_code:"STUDENT",scope_type:"class",scope_id:tenantId,assignment_status:"active"},2);
-    if(!roleAssignments.length) mainRepositoryInsert_("RoleAssignments",{assignment_id:Utilities.getUuid(),user_id:ids.user_id,role_code:"STUDENT",scope_type:"class",scope_id:tenantId,institution_id:request.institution_id,assignment_status:"active",valid_from:now,valid_until:"",granted_by:actor.userId,grant_reason:"approved student registration",revoked_at:"",revoked_by:"",created_at:now,updated_at:now});
+    const roleAssignments=mainRepositoryList_("RoleAssignments",{user_id:ids.user_id,role_code:"STUDENT",scope_type:"tenant",scope_id:tenantId,assignment_status:"active"},2);
+    if(!roleAssignments.length) mainRepositoryInsert_("RoleAssignments",{assignment_id:Utilities.getUuid(),user_id:ids.user_id,role_code:"STUDENT",scope_type:"tenant",scope_id:tenantId,institution_id:request.institution_id,assignment_status:"active",valid_from:now,valid_until:"",granted_by:actor.userId,grant_reason:"approved student registration",revoked_at:"",revoked_by:"",created_at:now,updated_at:now});
     const db=getClassDatabaseForTenant_(tenantId);
     const membershipSheet=getRequiredSheet_(db,"Memberships");
     const membership=repositoryFindOne_(membershipSheet,"membership_id",ids.membership_id);
