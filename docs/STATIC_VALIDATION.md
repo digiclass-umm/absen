@@ -14,7 +14,7 @@ node scripts/validate-project.mjs
 
 ## Pemeriksaan yang dilakukan
 
-- Unit test geometri presensi (Haversine, koordinat, status sesi), jendela tugas/kuis, dan otorisasi scope tenant/institusi/fakultas melalui `node --test tests/*.test.mjs`.
+- Unit test geometri presensi (Haversine, koordinat, status sesi), jendela tugas/kuis, otorisasi scope tenant/institusi/fakultas, atomic insert repository, credential lifecycle, dan HMAC broker melalui `node --test tests/*.test.mjs`.
 
 - Sintaks seluruh file `gas/*.gs` menggunakan parser JavaScript Node.js.
 - Permukaan fungsi publik GAS dibatasi pada `doGet` dan `apiDispatch`.
