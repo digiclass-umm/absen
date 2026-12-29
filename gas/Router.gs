@@ -1,0 +1,29 @@
+/** Single public RPC dispatcher. No client-supplied role, actor ID, or Spreadsheet ID is trusted. */
+function apiDispatch(request) {
+  try {
+    if(!request||typeof request!=="object") throw new Error("INVALID_REQUEST");
+    const action=String(request.action||"");
+    if(action==="auth.login") return apiResponse_(false,null,"AUTH_TRANSPORT_NOT_ENABLED");
+    const token=String(request.sessionToken||""); const session=validateAuthSession_(token); if(!session) throw new Error("AUTH_REQUIRED");
+    const actor={userId:session.userId}; const payload=request.payload||{};
+    switch(action) {
+      case "auth.logout": return apiResponse_(true,logoutCurrentSession_(token));
+      case "auth.me": return apiResponse_(true,{userId:session.userId,authorization:getUserAuthorizationSnapshot_(session.userId)});
+      case "account.create": return apiResponse_(true,createManagedAccount_(payload,actor));
+      case "account.assignRole": return apiResponse_(true,assignUserRole_(payload,actor));
+      case "account.setStatus": return apiResponse_(true,setManagedAccountStatus_(payload.userId,payload.status,actor,payload.reason));
+      case "academic.create": return apiResponse_(true,tenantCreateRecord_(payload.tenantId,payload.sheetName,payload.record,actor,payload.permission));
+      case "academic.update": return apiResponse_(true,tenantUpdateRecord_(payload.tenantId,payload.sheetName,payload.keyValue,payload.patch,actor,payload.permission));
+      case "academic.list": return apiResponse_(true,tenantListRecords_(payload.tenantId,payload.sheetName,payload.filters,actor,payload.permission,payload.limit));
+      case "attendance.open": return apiResponse_(true,openAttendanceSession_(payload.tenantId,payload.sessionId,actor,payload.openMinutes));
+      case "attendance.challenge": return apiResponse_(true,issueAttendanceChallenge_(payload.tenantId,payload.sessionId,actor));
+      case "attendance.submit": return apiResponse_(true,submitGeofenceAttendance_(payload.tenantId,payload.sessionId,actor,payload.position,payload.challengeToken));
+      default: throw new Error("ACTION_NOT_SUPPORTED");
+    }
+  } catch(error) {
+    const safe=String(error&&error.message||"INTERNAL_ERROR");
+    return apiResponse_(false,null,SAFE_API_ERRORS_[safe]?safe:"INTERNAL_ERROR");
+  }
+}
+const SAFE_API_ERRORS_={"AUTH_REQUIRED":1,"ACCESS_DENIED":1,"AUTH_TRANSPORT_NOT_ENABLED":1,"INVALID_REQUEST":1,"ACTION_NOT_SUPPORTED":1,"VALIDATION_TEXT":1,"VALIDATION_IDENTIFIER_TYPE":1,"IDENTIFIER_ALREADY_EXISTS":1,"TENANT_NOT_AVAILABLE":1,"ATTENDANCE_CLOSED":1,"OUTSIDE_GEOFENCE":1,"LOCATION_UNRELIABLE":1,"CHALLENGE_INVALID":1,"CHALLENGE_REQUIRED":1,"ATTENDANCE_ALREADY_SUBMITTED":1,"ACTIVE_MEMBERSHIP_REQUIRED":1,"SESSION_NOT_FOUND":1,"SESSION_NOT_OPENABLE":1,"ROOM_UNAVAILABLE":1,"STUDENT_RECORD_REQUIRED":1,"INTERNAL_ERROR":1};
+function apiResponse_(success,data,error) { return {success:success,data:data||null,error:error||null,serverTime:new Date().toISOString()}; }
