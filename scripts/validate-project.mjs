@@ -112,7 +112,7 @@ assert(brokerFiles.includes("server.mjs") && brokerFiles.includes("security.mjs"
 assert(/timingSafeEqual/.test(brokerSecurity) && /nowSeconds - time/.test(brokerSecurity), "Broker memeriksa HMAC secara konstan dan timestamp");
 assert(/_digiclassBrokerNonces/.test(brokerServer) && /\.create\(/.test(brokerServer), "Broker menolak replay melalui nonce Firestore");
 assert(/computeHmacSha256Signature/.test(gasBroker) && /X-DigiClass-Signature/.test(gasBroker), "GAS menandatangani permintaan broker dari server");
-assert(/function changeOwnCredentialSecret_/.test(auth) === false, "");
+assert(/function changeOwnCredentialSecret_/.test(auth) && /revokeAllUserSessions_\(actor.userId, "credential_changed"\)/.test(auth), "Credential rotation revokes all active DigiClass sessions");
 
 console.log(`\nDigiClass static validation: ${checks.length} checks passed, ${failures.length} failed.\n`);
 for (const item of checks) console.log("PASS  " + item);
