@@ -121,6 +121,7 @@ assert(/repositoryAppend_\(getRequiredSheet_\(getMainDatabase_\(\), "Credentials
 assert(/function mainRepositoryInsertBatchIfUnique_/.test(mainRepository), "Repository menyediakan atomic batch insert untuk Database Utama");
 const sessionService = sources.get("SessionService.gs") || "";
 assert(/credentialUpdatedAt > sessionIssuedAt/.test(sessionService) && /credentials.length !== 1/.test(sessionService), "Sesi terikat pada versi credential aktif dan ditolak setelah rotasi");
+assert(/function createAuthSession_[\s\S]*?credentials.length !== 1/.test(sessionService), "Pembuatan sesi hanya untuk akun dengan satu credential eksternal aktif");
 assert(/function changeOwnCredentialSecret_/.test(auth) && /revokeAllUserSessions_\(actor.userId, "credential_changed"\)/.test(auth), "Credential rotation revokes all active DigiClass sessions");
 
 console.log(`\nDigiClass static validation: ${checks.length} checks passed, ${failures.length} failed.\n`);
