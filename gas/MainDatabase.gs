@@ -396,5 +396,54 @@ function ensureSchemaSheets_(spreadsheet, schema) {
       }
     }
   });
-  return {sheetCount:schema.length, createdSheets:createdSheets};
+  const validation = validateSchemaSheets_(spreadsheet, schema);
+  if (!validation.valid) {
+    throw new Error("Validasi skema gagal: " + validation.errors.join("; "));
+  }
+  return {sheetCount:validation.sheetCount, createdSheets:createdSheets};
+}
+
+/**
+ * Read-only schema validator shared by Database Utama and Database Kelas.
+ * It checks exact sheet names, header order, and duplicate schema definitions.
+ */
+function validateSchemaSheets_(spreadsheet, schema) {
+  const errors = [];
+  const expectedNames = schema.map(function(def) { return def.name; });
+  const actualNames = spreadsheet.getSheets().map(function(sheet) { return sheet.getName(); });
+  if (new Set(expectedNames).size !== expectedNames.length) {
+    errors.push("Definisi skema memiliki nama sheet duplikat.");
+  }
+  if (actualNames.length !== expectedNames.length) {
+    errors.push("Jumlah sheet aktual " + actualNames.length + ", seharusnya " + expectedNames.length + ".");
+  }
+  expectedNames.forEach(function(name) {
+    if (actualNames.indexOf(name) < 0) errors.push("Sheet tidak ditemukan: " + name);
+  });
+  actualNames.forEach(function(name) {
+    if (expectedNames.indexOf(name) < 0) errors.push("Sheet di luar skema: " + name);
+  });
+  schema.forEach(function(def) {
+    const sheet = spreadsheet.getSheetByName(def.name);
+    if (!sheet) return;
+    if (sheet.getLastRow() === 0 || sheet.getLastColumn() === 0) {
+      errors.push("Header kosong: " + def.name);
+      return;
+    }
+    if (sheet.getLastColumn() !== def.headers.length) {
+      errors.push("Jumlah kolom tidak sesuai: " + def.name);
+      return;
+    }
+    const actual = sheet.getRange(1, 1, 1, def.headers.length).getDisplayValues()[0];
+    if (actual.join("|") !== def.headers.join("|")) {
+      errors.push("Urutan/nama header tidak sesuai: " + def.name);
+    }
+  });
+  return {valid:errors.length === 0, sheetCount:actualNames.length, errors:errors};
+}
+
+/** Read-only manual check; it never creates or changes a Spreadsheet. */
+function validateMainDatabaseSchema() {
+  const spreadsheet = getMainDatabase_();
+  return validateSchemaSheets_(spreadsheet, MAIN_DATABASE_SCHEMA);
 }
