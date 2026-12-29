@@ -23,9 +23,18 @@ function exportAttendanceSummary_(tenantId,sessionId,actor) {
 function csvCell_(value) { const s=String(value==null?"":value); return '"' + s.replace(/"/g,'""') + '"'; }
 /** Admin Kelas may view tenant reports; lecturers are limited to assigned offerings. */
 function assertAttendanceReportAccess_(db,session,tenantId,userId) {
-  const snapshot=getUserAuthorizationSnapshot_(userId);
-  const tenantAdmin=snapshot.assignments.some(function(a) {
-    return a.role_code==="CLASS_ADMIN" && a.scope_type==="tenant" && String(a.scope_id)===String(tenantId);
+  const snapshot = getUserAuthorizationSnapshot_(userId);
+  const tenant = mainRepositoryFind_("TenantDirectory", "tenant_id", tenantId);
+  const facultyId = tenant ? resolveTenantFacultyScopeId_(tenant) : "";
+  const broadReadScope = snapshot.assignments.some(function(assignment) {
+    if (assignment.role_code === "CLASS_ADMIN" && assignment.scope_type === "tenant" &&
+        String(assignment.scope_id) === String(tenantId)) return true;
+    if ((assignment.role_code === "SUPER_ADMIN" || assignment.role_code === "RECTORATE") &&
+        assignment.scope_type === "institution" && tenant &&
+        String(assignment.scope_id) === String(tenant.institution_id)) return true;
+    if (assignment.role_code === "DEAN" && assignment.scope_type === "faculty" &&
+        facultyId && String(assignment.scope_id) === String(facultyId)) return true;
+    return false;
   });
-  if(!tenantAdmin) assertLecturerAssignedToSession_(db,session,userId);
+  if (!broadReadScope) assertLecturerAssignedToSession_(db, session, userId);
 }
