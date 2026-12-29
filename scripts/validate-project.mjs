@@ -112,6 +112,13 @@ assert(brokerFiles.includes("server.mjs") && brokerFiles.includes("security.mjs"
 assert(/timingSafeEqual/.test(brokerSecurity) && /nowSeconds - time/.test(brokerSecurity), "Broker memeriksa HMAC secara konstan dan timestamp");
 assert(/_digiclassBrokerNonces/.test(brokerServer) && /\.create\(/.test(brokerServer), "Broker menolak replay melalui nonce Firestore");
 assert(/computeHmacSha256Signature/.test(gasBroker) && /X-DigiClass-Signature/.test(gasBroker), "GAS menandatangani permintaan broker dari server");
+
+const accountManagement = sources.get("AccountManagementService.gs") || "";
+const mainRepository = sources.get("DatabaseMainRepository.gs") || "";
+assert(/mainRepositoryInsertBatchIfUnique_\("UserIdentifiers"/.test(accountManagement), "Pembuatan akun memeriksa identifier unik secara atomik");
+assert(/mainRepositoryInsertBatchIfUnique_\("RoleAssignments"/.test(accountManagement), "Assignment role mencegah duplikasi saat request bersamaan");
+assert(/repositoryAppend_\(getRequiredSheet_\(getMainDatabase_\(\), "Credentials"\), credential\)/.test(accountManagement), "Reservasi credential tidak mengambil ScriptLock bersarang");
+assert(/function mainRepositoryInsertBatchIfUnique_/.test(mainRepository), "Repository menyediakan atomic batch insert untuk Database Utama");
 assert(/function changeOwnCredentialSecret_/.test(auth) && /revokeAllUserSessions_\(actor.userId, "credential_changed"\)/.test(auth), "Credential rotation revokes all active DigiClass sessions");
 
 console.log(`\nDigiClass static validation: ${checks.length} checks passed, ${failures.length} failed.\n`);
