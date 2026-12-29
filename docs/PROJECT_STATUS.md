@@ -49,7 +49,7 @@ Tanggal pencatatan: 29 Desember 2026
 - Presensi kini mengulang validasi sesi, membership, mahasiswa, offering, ruangan, akurasi GPS, dan geofence di dalam lock yang sama dengan pengecekan duplikasi, pencatatan, serta konsumsi challenge. Pembukaan sesi dan penerbitan challenge juga memeriksa ulang status sesi di dalam lock.
 - Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
-- Status CI terbaru perlu dibaca dari hasil workflow setelah commit terakhir; kegagalan awal berasal dari pemeriksaan Web Storage yang terlalu luas dan ekspresi regex pada skrip validasi, lalu diperbaiki.
+- GitHub Actions berhasil pada commit `8b32710fb98f8c0c7aa207d4b1645f9599918685`: 5 unit test lulus, 36 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup 19 file GAS.
 
 ## Batas kesiapan
 - Login masih **fail-closed**: verifier kredensial belum dikonfigurasi. Tidak ada fallback SHA-256/HMAC yang tidak layak untuk password/PIN.
