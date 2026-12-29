@@ -8,7 +8,7 @@ Tanggal pencatatan: 29 Desember 2026
 - Target backend tetap proyek Google Apps Script yang sudah ada.
 
 ## Database
-- Database Utama: 19 sheet, skema versi 1.1.0. Penambahan `MembershipRequests` memisahkan pendaftaran mahasiswa dari `TenantRequests` yang khusus provisioning tenant.
+- Database Utama: 19 sheet, skema versi 1.2.0 (ID user/membership/student dicadangkan untuk retry approval). Penambahan `MembershipRequests` memisahkan pendaftaran mahasiswa dari `TenantRequests` yang khusus provisioning tenant.
 - Database Kelas: 26 sheet, skema versi 1.1.0 (challenge presensi ditambah student_user_id).
 - Tenant Spreadsheet ID hanya di-resolve dari `TenantDirectory`.
 - Spreadsheet lama telah dihapus pengguna; tidak ada migrasi data lama yang diasumsikan.
@@ -29,7 +29,7 @@ Tanggal pencatatan: 29 Desember 2026
 - Permission tidak lagi dapat diturunkan melalui parameter browser pada endpoint CRUD akademik.
 - Status akun dibatasi pada scope institusi dan diverifikasi terhadap identifier pengguna.
 - Pendaftaran mahasiswa menggunakan sheet `MembershipRequests`, bukan `TenantRequests`.
-- Persetujuan membership membuat record Memberships dan Students.
+- Persetujuan membership memakai state provisioning/needs_reconciliation dan ID yang dipersistenkan; retry tidak menggandakan Users, RoleAssignments, Memberships, atau Students.
 - Field publikasi materi/tugas/kuis disesuaikan dengan header Database Kelas.
 - Presensi mengunci pemeriksaan duplikat, validasi challenge, pencatatan, dan konsumsi challenge dalam satu critical section.
 - Challenge presensi kini terikat pada user mahasiswa, hanya berlaku 90 detik, dan single-use; permintaan challenge memerlukan permission mahasiswa dan sesi yang masih terbuka.
