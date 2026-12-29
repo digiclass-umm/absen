@@ -26,6 +26,7 @@ const sandbox = {
   }
 };
 vm.runInNewContext(source, sandbox, { filename: 'SessionService.gs' });
+sandbox.hashSessionToken_ = () => 'fixed-token-hash';
 
 function resetCredential(updatedAt) {
   sessions = [{
