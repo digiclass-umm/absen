@@ -69,3 +69,53 @@ function getUserAuthorizationSnapshot_(userId) {
   return {user_id:userId, full_name:user.data.full_name, account_status:user.data.account_status,
     assignments:active.map(function(item) { return {role_code:item.role_code,scope_type:item.scope_type,scope_id:item.scope_id,institution_id:item.institution_id}; })};
 }
+
+/**
+ * Tenant authorization with explicit, role-limited parent-scope access.
+ * Tenant roles must match the tenant exactly. SUPER_ADMIN/RECTORATE may act
+ * within their institution; DEAN may read within the faculty owning the tenant.
+ */
+function authorizeTenantAction_(userId, permissionCode, tenantId) {
+  if (!userId || !permissionCode || !tenantId) return false;
+  const tenant = mainRepositoryFind_("TenantDirectory", "tenant_id", tenantId);
+  if (!tenant || tenant.tenant_status !== "active") return false;
+  const assignments = mainRepositoryList_("RoleAssignments", {
+    user_id: userId,
+    assignment_status: "active"
+  });
+  const facultyId = resolveTenantFacultyScopeId_(tenant);
+  const now = Date.now();
+
+  return assignments.some(function(assignment) {
+    const permissions = ROLE_PERMISSION_MAP_[String(assignment.role_code || "")] || [];
+    if (permissions.indexOf(permissionCode) < 0) return false;
+    const from = assignment.valid_from ? Date.parse(assignment.valid_from) : 0;
+    const until = assignment.valid_until ? Date.parse(assignment.valid_until) : Infinity;
+    if ((from && (!isFinite(from) || now < from)) || (until && (!isFinite(until) || now > until))) return false;
+
+    if (assignment.scope_type === "tenant" && String(assignment.scope_id) === String(tenantId)) return true;
+    if ((assignment.role_code === "SUPER_ADMIN" || assignment.role_code === "RECTORATE") &&
+        assignment.scope_type === "institution" &&
+        String(assignment.scope_id) === String(tenant.institution_id)) return true;
+    if (assignment.role_code === "DEAN" && assignment.scope_type === "faculty" &&
+        facultyId && String(assignment.scope_id) === String(facultyId)) return true;
+    return false;
+  });
+}
+
+function resolveTenantFacultyScopeId_(tenant) {
+  if (!tenant || !tenant.organizational_unit_id) return "";
+  const unit = mainRepositoryFind_("OrganizationalUnits", "unit_id", tenant.organizational_unit_id);
+  if (!unit || unit.status !== "active") return "";
+  if (unit.unit_type === "faculty") return unit.unit_id;
+  if (unit.unit_type !== "department" || !unit.parent_unit_id) return "";
+  const parent = mainRepositoryFind_("OrganizationalUnits", "unit_id", unit.parent_unit_id);
+  return parent && parent.status === "active" && parent.unit_type === "faculty" &&
+    String(parent.institution_id) === String(tenant.institution_id) ? parent.unit_id : "";
+}
+
+function requireTenantActorPermission_(actor, permissionCode, tenantId) {
+  const userId = actor && (actor.userId || actor.user_id);
+  if (!userId) throw new Error("AUTH_REQUIRED");
+  if (!authorizeTenantAction_(userId, permissionCode, tenantId)) throw new Error("ACCESS_DENIED");
+}
