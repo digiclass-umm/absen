@@ -45,7 +45,7 @@ Tanggal pencatatan: 29 Desember 2026
 
 ## Validasi otomatis
 - Ditambahkan `scripts/validate-project.mjs` untuk memeriksa sintaks file GAS, permukaan fungsi publik, resolusi helper, jumlah/keunikan skema, target router, dan penguncian autentikasi.
-- Ditambahkan unit test pada `tests/attendance-geometry.test.mjs`, `tests/learning-workflows.test.mjs`, `tests/authorization-scope.test.mjs`, `tests/central-atomic-repository.test.mjs`, `tests/credential-lifecycle.test.mjs`, dan `services/auth-broker/security.test.mjs` untuk geofence, jendela tugas/kuis, scope tenant/institusi/fakultas, serta tanda tangan broker autentikasi.
+- Ditambahkan unit test pada `tests/attendance-geometry.test.mjs`, `tests/learning-workflows.test.mjs`, `tests/authorization-scope.test.mjs`, `tests/central-atomic-repository.test.mjs`, `tests/credential-lifecycle.test.mjs`, `tests/session-credential-version.test.mjs`, dan `services/auth-broker/security.test.mjs` untuk geofence, jendela tugas/kuis, scope tenant/institusi/fakultas, serta tanda tangan broker autentikasi.
 - Presensi kini mengulang validasi sesi, membership, mahasiswa, offering, ruangan, akurasi GPS, dan geofence di dalam lock yang sama dengan pengecekan duplikasi, pencatatan, serta konsumsi challenge. Pembukaan sesi dan penerbitan challenge juga memeriksa ulang status sesi di dalam lock.
 - Alur tugas/kuis kini memvalidasi membership tenant dan kelompok kelas, menghitung versi submission serta nomor attempt di dalam lock, memeriksa ulang deadline, mencegah jawaban ganda, membatasi grading dosen pada offering yang ditugaskan, dan mengikuti enum status yang ditetapkan pada skema.
 - Audit kontrak scope menemukan ketidaksesuaian penggunaan nilai `class` dengan enum skema RoleAssignments. Seluruh assignment tenant dan pemeriksaan layanan diselaraskan menjadi `tenant`; Dekan menggunakan `faculty` dan Rektorat/Admin Utama menggunakan `institution`.
@@ -55,13 +55,13 @@ Tanggal pencatatan: 29 Desember 2026
 - Provisioning credential memakai row reservasi reset_required dan dapat dilanjutkan setelah timeout provider; penulisan reservasi dilakukan langsung di dalam lock untuk menghindari nested ScriptLock. Aktivasi akun menolak jika credential aktif atau role assignment yang masih berlaku belum tersedia.
 - Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
-- GitHub Actions berhasil pada commit `2b4112948f2ac3f416eadf3b18c210b6ca2a1e43`: instalasi 231 dependency broker berhasil, 19 unit test lulus, 47 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup seluruh file GAS dan JavaScript broker.
+- GitHub Actions terakhir berhasil pada commit `a5a539e90849cfb7b821e6505a0cbe9bdd44fff2`: instalasi 231 dependency broker berhasil, 29 unit test lulus, 53 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup seluruh file GAS dan JavaScript broker.
 
 ## Autentikasi eksternal
 - Keputusan arsitektur tercatat pada `docs/ADR_EXTERNAL_AUTH_BROKER.md`: Firebase Authentication sebagai verifier, melalui broker Cloud Run yang hanya menerima permintaan HMAC bertimestamp dan nonce unik.
 - Sumber broker tersedia pada `services/auth-broker/`; mencakup verifikasi, provisioning, rotasi secret setelah verifikasi secret lama, disable akun, dan penolakan replay menggunakan nonce Firestore. Gangguan Firestore dibedakan dari replay dan tetap fail-closed.
 - Adapter server-side GAS tersedia pada `gas/CredentialBrokerService.gs`. Kredensial awal disimpan di provider, bukan Spreadsheet; row Credentials dibuat dengan status reservasi agar provisioning dapat dipulihkan saat jaringan gagal.
-- Perubahan secret wajib memverifikasi secret lama, menandai credential tidak lagi wajib diganti, dan mencabut seluruh sesi DigiClass. API membatasi pengguna yang wajib mengganti secret hanya pada auth.me, auth.logout, dan auth.changeSecret.
+- Perubahan secret wajib memverifikasi secret lama, menolak secret baru yang sama, menandai credential tidak lagi wajib diganti, dan mencabut seluruh sesi DigiClass. SessionService juga membandingkan versi waktu credential dengan waktu penerbitan sesi sehingga sesi lama tetap ditolak meski proses pencabutan sesi parsial. API membatasi pengguna yang wajib mengganti secret hanya pada auth.me, auth.logout, dan auth.changeSecret.
 - Aktivasi akun terkelola mensyaratkan tepat satu credential aktif dan minimal satu role assignment aktif.
 - Panduan konfigurasi/deployment broker: `services/auth-broker/README.md`.
 
