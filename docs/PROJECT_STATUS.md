@@ -47,13 +47,13 @@ Tanggal pencatatan: 29 Desember 2026
 - Ditambahkan `scripts/validate-project.mjs` untuk memeriksa sintaks file GAS, permukaan fungsi publik, resolusi helper, jumlah/keunikan skema, target router, dan penguncian autentikasi.
 - Ditambahkan unit test pada `tests/attendance-geometry.test.mjs`, `tests/learning-workflows.test.mjs`, dan `tests/authorization-scope.test.mjs` untuk geofence, jendela tugas/kuis, serta scope tenant/institusi/fakultas.
 - Presensi kini mengulang validasi sesi, membership, mahasiswa, offering, ruangan, akurasi GPS, dan geofence di dalam lock yang sama dengan pengecekan duplikasi, pencatatan, serta konsumsi challenge. Pembukaan sesi dan penerbitan challenge juga memeriksa ulang status sesi di dalam lock.
-- Alur tugas/kuis kini memvalidasi membership tenant dan kelompok kelas, menghitung versi submission serta nomor attempt di dalam lock, memeriksa ulang deadline, mencegah jawaban ganda, dan membatasi grading dosen pada offering yang ditugaskan.
+- Alur tugas/kuis kini memvalidasi membership tenant dan kelompok kelas, menghitung versi submission serta nomor attempt di dalam lock, memeriksa ulang deadline, mencegah jawaban ganda, membatasi grading dosen pada offering yang ditugaskan, dan mengikuti enum status yang ditetapkan pada skema.
 - Audit kontrak scope menemukan ketidaksesuaian penggunaan nilai `class` dengan enum skema RoleAssignments. Seluruh assignment tenant dan pemeriksaan layanan diselaraskan menjadi `tenant`; Dekan menggunakan `faculty` dan Rektorat/Admin Utama menggunakan `institution`.
 - Otorisasi tenant kini mendukung scope induk secara eksplisit dan terbatas: SUPER_ADMIN/RECTORATE hanya dalam institusinya, DEAN hanya pada fakultasnya dengan izin read-only, sedangkan CLASS_ADMIN/LECTURER/STUDENT harus cocok dengan tenant. Penugasan role diperiksa terhadap institusi, jenis scope, dan status entitas.
 - Riwayat presensi milik sendiri, pengumpulan tugas, pengerjaan kuis, dan pengiriman presensi kini mewajibkan permission role yang sesuai.
 - Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
-- GitHub Actions berhasil pada commit `66e1d3f1c8bf85149974e0f799736bd516cef280`: 16 unit test lulus, 38 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup 19 file GAS; kontrak scope tenant/faculty/institution juga diuji.
+- GitHub Actions berhasil pada commit `7367cdf9d98e064949789115a28d176a98eb6d26`: 16 unit test lulus, 38 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup 19 file GAS; kontrak scope tenant/faculty/institution juga diuji.
 
 ## Batas kesiapan
 - Login masih **fail-closed**: verifier kredensial belum dikonfigurasi. Tidak ada fallback SHA-256/HMAC yang tidak layak untuk password/PIN.
