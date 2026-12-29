@@ -7,6 +7,7 @@ Proyek menyediakan pemeriksaan statis yang dapat dijalankan lokal maupun otomati
 Prasyarat: Node.js 22 atau lebih baru.
 
 ```bash
+npm install --prefix services/auth-broker --package-lock=false --no-audit --no-fund
 node --test tests/*.test.mjs services/auth-broker/*.test.mjs
 node scripts/validate-project.mjs
 ```
