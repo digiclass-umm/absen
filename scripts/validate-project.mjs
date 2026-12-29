@@ -29,7 +29,7 @@ function schemaFrom(source, constantName) {
     const c = source[i];
     if (inString) {
       if (escaped) escaped = false;
-      else if (c === "\\\\") escaped = true;
+      else if (c === "\\") escaped = true;
       else if (c === '"') inString = false;
       continue;
     }
