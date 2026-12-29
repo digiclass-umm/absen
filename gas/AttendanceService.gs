@@ -1,6 +1,6 @@
 /** Server-authoritative attendance session and geofence validation. */
 function openAttendanceSession_(tenantId, sessionId, actor, openMinutes) {
-  requireActorPermission_(actor, "attendance.session.open", "class", tenantId);
+  requireActorPermission_(actor, "attendance.session.open", "tenant", tenantId);
   const db = getClassDatabaseForTenant_(tenantId);
   const sessions = getRequiredSheet_(db, "ClassSessions");
   const initial = repositoryFindOne_(sessions, "session_id", sessionId);
@@ -122,7 +122,7 @@ function submitGeofenceAttendance_(tenantId, sessionId, actor, position, challen
 }
 
 function issueAttendanceChallenge_(tenantId, sessionId, actor) {
-  requireActorPermission_(actor, "attendance.submit", "class", tenantId);
+  requireActorPermission_(actor, "attendance.submit", "tenant", tenantId);
   const db = getClassDatabaseForTenant_(tenantId);
   const session = repositoryFindOne_(getRequiredSheet_(db, "ClassSessions"), "session_id", sessionId);
   if (!isAttendanceSessionOpen_(session)) throw new Error("ATTENDANCE_CLOSED");
