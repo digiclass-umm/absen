@@ -1,9 +1,9 @@
 /**
  * DigiClass UMM - Absen | Main Database initializer
- * Schema 1.1.0 (19 sheets). Run initializeMainDatabase() manually once.
+ * Schema 1.2.0 (19 sheets). Run initializeMainDatabase() manually once.
  * Safe retry: stored Spreadsheet ID is reused; mismatched headers are never overwritten.
  */
-const MAIN_DATABASE_SCHEMA_VERSION = "1.1.0";
+const MAIN_DATABASE_SCHEMA_VERSION = "1.2.0";
 const MAIN_DATABASE_PROPERTY_KEY = "DIGICLASS_MAIN_DATABASE_ID";
 const MAIN_DATABASE_NAME = "DIGICLASS UMM - DATABASE UTAMA";
 const MAIN_DATABASE_SCHEMA = [
@@ -174,7 +174,7 @@ const MAIN_DATABASE_SCHEMA = [
     "headers": [
       "request_id", "tenant_id", "institution_id", "organizational_unit_id",
       "full_name", "student_number", "email", "normalized_identifier",
-      "request_status", "reviewed_by", "reviewed_at", "review_note",
+      "user_id", "membership_id", "student_record_id", "request_status", "reviewed_by", "reviewed_at", "review_note",
       "created_at", "updated_at"
     ]
   },
