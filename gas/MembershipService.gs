@@ -10,8 +10,9 @@ function submitStudentRegistration_(input) {
   if(!tenant||tenant.tenant_status!=="active") throw new Error("TENANT_NOT_AVAILABLE");
   const settingDb=getClassDatabaseForTenant_(tenantId);
   const setting=repositoryFindOne_(getRequiredSheet_(settingDb,"TenantSettings"),"setting_key","student_self_registration");
-  if(setting && String(setting.setting_value).toLowerCase()==="false") throw new Error("REGISTRATION_DISABLED");
+  if(!setting || String(setting.setting_value).toLowerCase()!=="true") throw new Error("REGISTRATION_DISABLED");
   const identifier=normalizeLoginIdentifier_(email||studentNo);
+  enforceStudentRegistrationRateLimit_(tenantId,identifier);
   const duplicate=mainRepositoryList_("UserIdentifiers",{institution_id:tenant.institution_id,normalized_value:identifier,status:"active"},1);
   const pending=mainRepositoryList_("MembershipRequests",{tenant_id:tenantId,normalized_identifier:identifier,request_status:"pending"},1);
   if(duplicate.length||pending.length) throw new Error("IDENTIFIER_ALREADY_EXISTS");
