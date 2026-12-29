@@ -13,7 +13,7 @@ function isCredentialBrokerConfigured_() {
 }
 
 function callCredentialBroker_(operation, payload) {
-  if (!/^(verify|provision|disable)$/.test(String(operation))) throw new Error("AUTH_BROKER_OPERATION_INVALID");
+  if (!/^(verify|provision|rotate|disable)$/.test(String(operation))) throw new Error("AUTH_BROKER_OPERATION_INVALID");
   const props = PropertiesService.getScriptProperties();
   const baseUrl = String(props.getProperty(AUTH_BROKER_URL_PROPERTY_) || "").trim().replace(/\/+$/, "");
   const secret = String(props.getProperty(AUTH_BROKER_SECRET_PROPERTY_) || "");
