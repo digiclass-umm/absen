@@ -10,6 +10,13 @@ function createAuthSession_(userId, options) {
   if (!userId) throw new Error("AUTH_INVALID_USER");
   const user = mainRepositoryFind_("Users", "user_id", userId);
   if (!user || user.account_status !== "active") throw new Error("AUTH_ACCOUNT_UNAVAILABLE");
+  const credentials = mainRepositoryList_("Credentials", {
+    user_id: userId,
+    credential_status: "active"
+  }, 2);
+  if (credentials.length !== 1 || credentials[0].verifier !== "FIREBASE_AUTH") {
+    throw new Error("AUTH_CREDENTIAL_VERIFIER_NOT_CONFIGURED");
+  }
   const token = createSessionBearerToken_();
   const issuedAt = new Date();
   const ttl = Math.max(300, Math.min(Number(options.ttlSeconds) || AUTH_SESSION_DEFAULT_TTL_SECONDS, 86400));
