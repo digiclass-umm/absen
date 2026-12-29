@@ -92,6 +92,7 @@ assert(/function verifyCredentialSecret_\([\s\S]*?throw new Error\("AUTH_CREDENT
 assert(/AUTH_TRANSPORT_NOT_ENABLED/.test(router), "Login API tetap terkunci sampai transport autentikasi disiapkan");
 assert(/id="loginButton"[^>]*disabled/.test(index), "Tombol login UI tidak aktif sebelum autentikasi siap");
 const clientExecutable = client.split("\n").filter((line) => !line.trim().startsWith("//") && !line.trim().startsWith("/*") && !line.trim().startsWith("*")).join("\n");
+assert(!clientExecutable.includes("localStorage") && !clientExecutable.includes("sessionStorage"), "Token sesi tidak disimpan di Web Storage browser");
 assert(/\.apiDispatch\(/.test(client), "Client hanya menggunakan dispatcher API terpusat");
 
 console.log(`\nDigiClass static validation: ${checks.length} checks passed, ${failures.length} failed.\n`);
