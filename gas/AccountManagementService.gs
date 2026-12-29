@@ -269,7 +269,7 @@ function provisionManagedCredential_(userId, initialSecret, credentialType, acto
         revoked_at: "",
         created_by: actor.userId
       };
-      mainRepositoryInsert_("Credentials", credential);
+      repositoryAppend_(getRequiredSheet_(getMainDatabase_(), "Credentials"), credential);
     }
   } finally {
     lock.releaseLock();
