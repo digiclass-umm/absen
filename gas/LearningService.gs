@@ -47,6 +47,14 @@ function submitQuizAttempt_(tenantId,attemptId,answers,actor) {
   const now=new Date(); if(Date.parse(attempt.deadline_at)<now.getTime()) throw new Error("QUIZ_DEADLINE_PASSED");
   const questionSheet=getRequiredSheet_(db,"QuizQuestions"), questions=repositoryList_(questionSheet,{quiz_id:attempt.quiz_id},500);
   const allowed={}; questions.forEach(function(q){allowed[q.question_id]=true;});
-  answers.forEach(function(a){if(!allowed[a.questionId]) throw new Error("INVALID_QUIZ_ANSWER"); repositoryAppend_(getRequiredSheet_(db,"QuizAnswers"),{answer_id:Utilities.getUuid(),attempt_id:attemptId,question_id:a.questionId,answer_payload:JSON.stringify(a.answer),awarded_points:"",is_correct:"",feedback:"",answered_at:now.toISOString(),evaluated_at:"",evaluated_by:"",created_at:now.toISOString(),updated_at:now.toISOString()});});
-  repositoryWithLock_(function(){repositoryUpdateByKey_(attempts,"attempt_id",attemptId,{attempt_status:"submitted",submitted_at:now.toISOString(),updated_at:now.toISOString()});}); return {success:true,submittedAt:now.toISOString()};
+  repositoryWithLock_(function(){
+    const current=repositoryFindOne_(attempts,"attempt_id",attemptId);
+    if(!current||current.attempt_status!=="in_progress"||current.student_user_id!==actor.userId) throw new Error("RESOURCE_NOT_AVAILABLE");
+    answers.forEach(function(a){
+      if(!allowed[a.questionId]) throw new Error("INVALID_QUIZ_ANSWER");
+      repositoryAppend_(getRequiredSheet_(db,"QuizAnswers"),{answer_id:Utilities.getUuid(),attempt_id:attemptId,question_id:a.questionId,answer_payload:JSON.stringify(a.answer),awarded_points:"",is_correct:"",feedback:"",answered_at:now.toISOString(),evaluated_at:"",evaluated_by:"",created_at:now.toISOString(),updated_at:now.toISOString()});
+    });
+    repositoryUpdateByKey_(attempts,"attempt_id",attemptId,{attempt_status:"submitted",submitted_at:now.toISOString(),updated_at:now.toISOString()});
+  });
+ return {success:true,submittedAt:now.toISOString()};
 }
