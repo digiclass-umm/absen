@@ -34,6 +34,7 @@ function startQuizAttempt_(tenantId,quizId,actor) {
   if(!actor||!actor.userId) throw new Error("AUTH_REQUIRED");
   const db=getClassDatabaseForTenant_(tenantId), quiz=repositoryFindOne_(getRequiredSheet_(db,"Quizzes"),"quiz_id",quizId);
   const now=new Date(); if(!quiz||quiz.quiz_status!=="published"||(quiz.available_from&&Date.parse(quiz.available_from)>now.getTime())||(quiz.available_until&&Date.parse(quiz.available_until)<now.getTime())) throw new Error("RESOURCE_NOT_AVAILABLE");
+  if(!repositoryList_(getRequiredSheet_(db,"Memberships"),{user_id:actor.userId,membership_status:"active"},1).length) throw new Error("ACTIVE_MEMBERSHIP_REQUIRED");
   const existing=repositoryList_(getRequiredSheet_(db,"QuizAttempts"),{quiz_id:quizId,student_user_id:actor.userId},500);
   const attemptNo=existing.length+1; if(attemptNo>Number(quiz.max_attempts||1)) throw new Error("QUIZ_ATTEMPTS_EXHAUSTED");
   const deadline=new Date(now.getTime()+Math.max(1,Number(quiz.duration_minutes)||30)*60000);
