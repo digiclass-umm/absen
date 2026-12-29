@@ -1,10 +1,10 @@
 /**
  * DigiClass UMM - Absen | Class Database schema
- * Schema 1.0.0 (26 sheets).
+ * Schema 1.1.0 (26 sheets).
  * Tenant Spreadsheet IDs must be resolved by trusted server-side provisioning,
  * never accepted from browser input.
  */
-const CLASS_DATABASE_SCHEMA_VERSION = "1.0.0";
+const CLASS_DATABASE_SCHEMA_VERSION = "1.1.0";
 const CLASS_DATABASE_SCHEMA = [
   {
     "name": "TenantMetadata",
