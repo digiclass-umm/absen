@@ -102,7 +102,7 @@ function changeOwnCredentialSecret_(currentSecret, newSecret, actor) {
   if (typeof currentSecret !== "string" || currentSecret.length < 6 || currentSecret.length > 512) {
     throw new Error("AUTH_INVALID_CREDENTIALS");
   }
-  if (typeof newSecret !== "string" || newSecret.length > 128) throw new Error("VALIDATION_CREDENTIAL_SECRET");
+  if (typeof newSecret !== "string" || newSecret.length > 128 || newSecret === currentSecret) throw new Error("VALIDATION_CREDENTIAL_SECRET");
   if (type === "pin") {
     if (!/^\d{6,12}$/.test(newSecret)) throw new Error("VALIDATION_CREDENTIAL_SECRET");
   } else if (newSecret.length < 12) {
