@@ -14,8 +14,10 @@ function submitStudentRegistration_(input) {
   const identifier=normalizeLoginIdentifier_(studentNo||email);
   enforceStudentRegistrationRateLimit_(tenantId,identifier);
   const duplicate=mainRepositoryList_("UserIdentifiers",{institution_id:tenant.institution_id,normalized_value:identifier,status:"active"},1);
-  const pending=mainRepositoryList_("MembershipRequests",{tenant_id:tenantId,normalized_identifier:identifier,request_status:"pending"},1);
-  if(duplicate.length||pending.length) throw new Error("IDENTIFIER_ALREADY_EXISTS");
+  const pending=mainRepositoryList_("MembershipRequests",{tenant_id:tenantId},5000).some(function(r){return r.normalized_identifier===identifier&&["pending","provisioning","needs_reconciliation","approved"].indexOf(r.request_status)>=0;});
+  if(email) enforceStudentRegistrationRateLimit_(tenantId,email);
+  const emailDuplicate=email?mainRepositoryList_("UserIdentifiers",{institution_id:tenant.institution_id,normalized_value:normalizeLoginIdentifier_(email),status:"active"},1):[];
+  if(duplicate.length||pending||emailDuplicate.length) throw new Error("IDENTIFIER_ALREADY_EXISTS");
   const now=new Date().toISOString(), requestId=Utilities.getUuid();
   mainRepositoryInsert_("MembershipRequests",{request_id:requestId,tenant_id:tenantId,institution_id:tenant.institution_id,organizational_unit_id:tenant.organizational_unit_id,full_name:fullName,student_number:studentNo,email:email,normalized_identifier:identifier,user_id:"",membership_id:"",student_record_id:"",request_status:"pending",reviewed_by:"",reviewed_at:"",review_note:"",created_at:now,updated_at:now});
   return {requestId:requestId,status:"pending"};
