@@ -7,12 +7,13 @@ Proyek menyediakan pemeriksaan statis yang dapat dijalankan lokal maupun otomati
 Prasyarat: Node.js 22 atau lebih baru.
 
 ```bash
+node --test tests/*.test.mjs
 node scripts/validate-project.mjs
 ```
 
 ## Pemeriksaan yang dilakukan
 
-- Unit test geometri presensi untuk jarak Haversine, koordinat geografis, dan status waktu sesi melalui `node --test tests/*.test.mjs`.
+- Unit test geometri presensi (Haversine, koordinat, status sesi), jendela tugas/kuis, dan otorisasi scope tenant/institusi/fakultas melalui `node --test tests/*.test.mjs`.
 
 - Sintaks seluruh file `gas/*.gs` menggunakan parser JavaScript Node.js.
 - Permukaan fungsi publik GAS dibatasi pada `doGet` dan `apiDispatch`.
@@ -20,6 +21,7 @@ node scripts/validate-project.mjs
 - Database Utama harus mendefinisikan 19 sheet; Database Kelas 26 sheet.
 - Tidak boleh ada nama sheet atau header duplikat dalam masing-masing skema.
 - Target fungsi yang dipanggil oleh router harus tersedia.
+- Otorisasi tenant harus memakai scope skema `tenant`, `institution`, dan `faculty`; bukan nilai `class`.
 - Verifier autentikasi harus tetap fail-closed sampai konfigurasi keamanan siap.
 - Login API dan tombol login UI harus tetap terkunci selama transport autentikasi belum diaktifkan.
 - Token sesi tidak boleh disimpan di `localStorage` atau `sessionStorage`.
