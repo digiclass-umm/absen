@@ -12,6 +12,8 @@ node scripts/validate-project.mjs
 
 ## Pemeriksaan yang dilakukan
 
+- Unit test geometri presensi untuk jarak Haversine, koordinat geografis, dan status waktu sesi melalui `node --test tests/*.test.mjs`.
+
 - Sintaks seluruh file `gas/*.gs` menggunakan parser JavaScript Node.js.
 - Permukaan fungsi publik GAS dibatasi pada `doGet` dan `apiDispatch`.
 - Seluruh pemanggilan helper internal bersuffix underscore harus memiliki definisi.
