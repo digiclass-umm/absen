@@ -1,6 +1,6 @@
 /** Scoped reporting projections. Never expose credentials, session hashes, or raw GPS coordinates. */
 function getAttendanceReport_(tenantId,sessionId,actor) {
-  requireActorPermission_(actor,"report.read","tenant",tenantId);
+  requireTenantActorPermission_(actor,"report.read",tenantId);
   const db=getClassDatabaseForTenant_(tenantId), session=repositoryFindOne_(getRequiredSheet_(db,"ClassSessions"),"session_id",sessionId);
   if(!session) throw new Error("SESSION_NOT_FOUND");
   assertAttendanceReportAccess_(db,session,tenantId,actor.userId);
@@ -15,7 +15,7 @@ function getMyAttendanceHistory_(tenantId,actor) {
   return rows.map(function(r){return {attendanceId:r.attendance_id,sessionId:r.session_id,status:r.attendance_status,submittedAt:r.submitted_at};});
 }
 function exportAttendanceSummary_(tenantId,sessionId,actor) {
-  requireActorPermission_(actor,"report.export","tenant",tenantId);
+  requireTenantActorPermission_(actor,"report.export",tenantId);
   const report=getAttendanceReport_(tenantId,sessionId,actor);
   const csv=["attendance_id,student_user_id,status,submitted_at,validation_method"].concat(report.map(function(r){return [r.attendanceId,r.studentUserId,r.status,r.submittedAt,r.validationMethod].map(csvCell_).join(",");})).join("\n");
   return {fileName:"attendance-"+sessionId+".csv",mimeType:"text/csv",content:csv};
