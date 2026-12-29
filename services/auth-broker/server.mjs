@@ -61,7 +61,7 @@ app.post('/v1/:operation', express.raw({ type: 'application/json', limit: '16kb'
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email: syntheticEmail(uid), password: secret, returnSecureToken: false })
+          body: JSON.stringify({ email: syntheticEmail(uid), password: secret, returnSecureToken: true })
         }
       );
       const result = await response.json().catch(() => ({}));
@@ -83,7 +83,7 @@ app.post('/v1/:operation', express.raw({ type: 'application/json', limit: '16kb'
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email: syntheticEmail(uid), password: currentSecret, returnSecureToken: false })
+          body: JSON.stringify({ email: syntheticEmail(uid), password: currentSecret, returnSecureToken: true })
         }
       );
       const verifyResult = await verifyResponse.json().catch(() => ({}));
