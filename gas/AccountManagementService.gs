@@ -6,16 +6,10 @@ function createManagedAccount_(input, actor) {
   const identifier = normalizeLoginIdentifier_(input.identifier);
   const type = String(input.identifierType || "").toUpperCase();
   if (["EMAIL", "NIM", "NIDN", "USERNAME"].indexOf(type) < 0) throw new Error("VALIDATION_IDENTIFIER_TYPE");
-  const existing = mainRepositoryList_("UserIdentifiers", {
-    normalized_value: identifier,
-    institution_id: input.institutionId,
-    status: "active"
-  }, 1);
-  if (existing.length) throw new Error("IDENTIFIER_ALREADY_EXISTS");
 
   const now = new Date().toISOString();
   const userId = Utilities.getUuid();
-  mainRepositoryInsert_("Users", {
+  const user = {
     user_id: userId,
     full_name: name,
     preferred_name: cleanText_(input.preferredName || name, 1, 80),
@@ -30,8 +24,8 @@ function createManagedAccount_(input, actor) {
     updated_at: now,
     created_by: actor.userId,
     updated_by: actor.userId
-  });
-  mainRepositoryInsert_("UserIdentifiers", {
+  };
+  const identifierRecord = {
     identifier_id: Utilities.getUuid(),
     user_id: userId,
     institution_id: input.institutionId,
@@ -48,8 +42,8 @@ function createManagedAccount_(input, actor) {
     created_at: now,
     updated_at: now,
     verified_by: ""
-  });
-  mainRepositoryInsert_("AccountSecurity", {
+  };
+  const accountSecurity = {
     user_id: userId,
     failed_attempt_count: 0,
     first_failed_at: "",
@@ -60,7 +54,19 @@ function createManagedAccount_(input, actor) {
     last_password_change_at: "",
     last_security_review_at: "",
     updated_at: now
-  });
+  };
+
+  const inserted = mainRepositoryInsertBatchIfUnique_("UserIdentifiers", {
+    normalized_value: identifier,
+    institution_id: input.institutionId,
+    status: "active"
+  }, [
+    { sheetName: "Users", record: user },
+    { sheetName: "UserIdentifiers", record: identifierRecord },
+    { sheetName: "AccountSecurity", record: accountSecurity }
+  ]);
+  if (!inserted.inserted) throw new Error("IDENTIFIER_ALREADY_EXISTS");
+
   writeAuditEvent_({
     actorUserId: actor.userId,
     actionCode: "ACCOUNT_CREATED",
