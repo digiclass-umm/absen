@@ -3,7 +3,13 @@ function publishLearningResource_(tenantId, sheetName, id, status, actor) {
   if (["LearningMaterials", "Assignments", "Quizzes", "Announcements"].indexOf(sheetName) < 0) {
     throw new Error("ENTITY_NOT_SUPPORTED");
   }
-  if (["published", "draft", "archived"].indexOf(String(status)) < 0) {
+  const allowedStatuses = {
+    LearningMaterials: ["draft", "published", "archived"],
+    Assignments: ["draft", "published", "closed", "archived"],
+    Quizzes: ["draft", "published", "closed", "archived"],
+    Announcements: ["draft", "published", "archived"]
+  };
+  if (allowedStatuses[sheetName].indexOf(String(status)) < 0) {
     throw new Error("VALIDATION_PUBLICATION_STATUS");
   }
   requireTenantActorPermission_(actor, "content.manage", tenantId);
