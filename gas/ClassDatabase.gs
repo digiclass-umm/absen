@@ -215,6 +215,7 @@ const CLASS_DATABASE_SCHEMA = [
     "headers": [
       "challenge_id",
       "session_id",
+      "student_user_id",
       "challenge_hash",
       "challenge_status",
       "issued_at",
