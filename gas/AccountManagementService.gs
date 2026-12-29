@@ -25,8 +25,10 @@ function assignUserRole_(input, actor) {
   writeAuditEvent_({actorUserId:actor.userId,actionCode:"ROLE_ASSIGNED",targetType:"role_assignment",targetId:assignment.assignment_id,outcome:"success",detail:{roleCode:input.roleCode,scopeType:input.scopeType,scopeId:input.scopeId}});
   return {assignmentId:assignment.assignment_id};
 }
-function setManagedAccountStatus_(userId, status, actor, reason) {
-  requireActorPermission_(actor, "account.update", "institution", actor.institutionId);
+function setManagedAccountStatus_(userId, status, actor, institutionId, reason) {
+  requireActorPermission_(actor, "account.update", "institution", institutionId);
+  const identifiers=mainRepositoryList_("UserIdentifiers",{user_id:userId,institution_id:institutionId,status:"active"},1);
+  if(!identifiers.length) throw new Error("USER_NOT_IN_INSTITUTION");
   if (["active","suspended","disabled"].indexOf(status)<0) throw new Error("INVALID_ACCOUNT_STATUS");
   mainRepositoryUpdate_("Users","user_id",userId,{account_status:status,updated_at:new Date().toISOString(),updated_by:actor.userId});
   if (status!=="active") revokeAllUserSessions_(userId,"account_"+status);
