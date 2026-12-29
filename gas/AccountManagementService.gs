@@ -26,7 +26,7 @@ function assignUserRole_(input, actor) {
   return {assignmentId:assignment.assignment_id};
 }
 function setManagedAccountStatus_(userId, status, actor, reason) {
-  requireActorPermission_(actor, "account.manage", "institution", actor.institutionId);
+  requireActorPermission_(actor, "account.update", "institution", actor.institutionId);
   if (["active","suspended","disabled"].indexOf(status)<0) throw new Error("INVALID_ACCOUNT_STATUS");
   mainRepositoryUpdate_("Users","user_id",userId,{account_status:status,updated_at:new Date().toISOString(),updated_by:actor.userId});
   if (status!=="active") revokeAllUserSessions_(userId,"account_"+status);
@@ -34,8 +34,8 @@ function setManagedAccountStatus_(userId, status, actor, reason) {
   return {success:true};
 }
 function requireActorPermission_(actor, permission, scopeType, scopeId) {
-  if (!actor || !actor.userId) throw new Error("AUTH_REQUIRED");
-  const result = authorizeAction_(actor.userId,permission,scopeType,scopeId);
-  if (!result || result.allowed!==true) throw new Error("ACCESS_DENIED");
+  const userId = actor && (actor.userId || actor.user_id);
+  if (!userId) throw new Error("AUTH_REQUIRED");
+  if (authorizeAction_(userId, permission, scopeType, scopeId) !== true) throw new Error("ACCESS_DENIED");
 }
 function cleanText_(value,min,max) { const s=String(value||"").trim(); if(s.length<min||s.length>max) throw new Error("VALIDATION_TEXT"); return s; }
