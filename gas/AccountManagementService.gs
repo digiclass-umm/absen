@@ -81,11 +81,11 @@ function assignUserRole_(input, actor) {
   requireActorPermission_(actor, "role.assign", scopeType, scopeId);
 
   const allowedScopes = {
-    CLASS_ADMIN: "class",
-    LECTURER: "class",
-    STUDENT: "class",
+    CLASS_ADMIN: "tenant",
+    LECTURER: "tenant",
+    STUDENT: "tenant",
     RECTORATE: "institution",
-    DEAN: "department"
+    DEAN: "faculty"
   };
   if (!allowedScopes[roleCode]) throw new Error("ROLE_NOT_ASSIGNABLE");
   if (allowedScopes[roleCode] !== scopeType) throw new Error("ROLE_SCOPE_MISMATCH");
@@ -151,14 +151,14 @@ function resolveRoleAssignmentScope_(scopeType, scopeId) {
     if (!institution || institution.status !== "active") throw new Error("ROLE_SCOPE_NOT_AVAILABLE");
     return { institution_id: institution.institution_id };
   }
-  if (scopeType === "department") {
+  if (scopeType === "faculty" || scopeType === "department") {
     const unit = mainRepositoryFind_("OrganizationalUnits", "unit_id", scopeId);
-    if (!unit || unit.status !== "active" || unit.unit_type !== "department") {
+    if (!unit || unit.status !== "active" || unit.unit_type !== scopeType) {
       throw new Error("ROLE_SCOPE_NOT_AVAILABLE");
     }
     return { institution_id: unit.institution_id };
   }
-  if (scopeType === "class") {
+  if (scopeType === "tenant") {
     const tenant = mainRepositoryFind_("TenantDirectory", "tenant_id", scopeId);
     if (!tenant || tenant.tenant_status !== "active") throw new Error("ROLE_SCOPE_NOT_AVAILABLE");
     return { institution_id: tenant.institution_id };
