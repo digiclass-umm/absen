@@ -18,11 +18,18 @@ function submitGeofenceAttendance_(tenantId,sessionId,actor,position,challengeTo
   const lat=Number(position&&position.latitude),lon=Number(position&&position.longitude),accuracy=Number(position&&position.accuracy);
   if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||!isFinite(accuracy)||accuracy<0||accuracy>Number(room.location_accuracy_limit_m||100)) throw new Error("LOCATION_UNRELIABLE");
   const distance=haversineMeters_(lat,lon,Number(room.latitude),Number(room.longitude)),radius=Number(room.geofence_radius_m||50);
-  const challenge=verifyAttendanceChallenge_(db,sessionId,challengeToken);
+  const distance=haversineMeters_(lat,lon,Number(room.latitude),Number(room.longitude)),radius=Number(room.geofence_radius_m||50);
   if(distance>radius) throw new Error("OUTSIDE_GEOFENCE");
-  const duplicate=repositoryList_(getRequiredSheet_(db,"AttendanceRecords"),{session_id:sessionId,student_user_id:actor.userId},1); if(duplicate.length) throw new Error("ATTENDANCE_ALREADY_SUBMITTED");
-  const now=new Date().toISOString(), record={attendance_id:Utilities.getUuid(),session_id:sessionId,student_user_id:actor.userId,student_record_id:student.student_record_id,membership_id:membership.membership_id,attendance_status:"present",submitted_at:now,validated_at:now,validation_method:"GPS_GEOFENCE_CHALLENGE",challenge_id:challenge.challenge_id,latitude:lat,longitude:lon,location_accuracy_m:accuracy,distance_from_room_m:Math.round(distance*10)/10,location_validation:"passed",device_time_at_submission:String(position.deviceTime||""),server_decision_code:"ACCEPTED",correction_reason:"",corrected_by:"",corrected_at:"",created_at:now,updated_at:now};
-  repositoryWithLock_(function(){repositoryAppend_(getRequiredSheet_(db,"AttendanceRecords"),record);consumeAttendanceChallenge_(db,challenge);});
+  const now=new Date().toISOString();
+  const record={attendance_id:Utilities.getUuid(),session_id:sessionId,student_user_id:actor.userId,student_record_id:student.student_record_id,membership_id:membership.membership_id,attendance_status:"present",submitted_at:now,validated_at:now,validation_method:"GPS_GEOFENCE_CHALLENGE",challenge_id:"",latitude:"",longitude:"",location_accuracy_m:accuracy,distance_from_room_m:Math.round(distance*10)/10,location_validation:"passed",device_time_at_submission:String(position.deviceTime||""),server_decision_code:"ACCEPTED",correction_reason:"",corrected_by:"",corrected_at:"",created_at:now,updated_at:now};
+  repositoryWithLock_(function(){
+    const challenge=verifyAttendanceChallenge_(db,sessionId,challengeToken);
+    const duplicate=repositoryList_(getRequiredSheet_(db,"AttendanceRecords"),{session_id:sessionId,student_user_id:actor.userId},1);
+    if(duplicate.length) throw new Error("ATTENDANCE_ALREADY_SUBMITTED");
+    record.challenge_id=challenge.challenge_id;
+    repositoryAppend_(getRequiredSheet_(db,"AttendanceRecords"),record);
+    consumeAttendanceChallenge_(db,challenge);
+  });
   writeTenantAudit_(db,actor.userId,"ATTENDANCE_SUBMITTED","attendance",record.attendance_id,"success");
   return {success:true,status:"present",submittedAt:now};
 }
