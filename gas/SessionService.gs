@@ -45,6 +45,15 @@ function validateAuthSession_(token) {
   if (session.revoked_at) return null;
   const user = mainRepositoryFind_("Users", "user_id", session.user_id);
   if (!user || user.account_status !== "active") return null;
+  const credentials = mainRepositoryList_("Credentials", {
+    user_id: session.user_id,
+    credential_status: "active"
+  }, 2);
+  if (credentials.length !== 1 || credentials[0].verifier !== "FIREBASE_AUTH") return null;
+  const credentialUpdatedAt = Date.parse(credentials[0].updated_at);
+  const sessionIssuedAt = Date.parse(session.issued_at);
+  if (!isFinite(credentialUpdatedAt) || !isFinite(sessionIssuedAt) ||
+      credentialUpdatedAt > sessionIssuedAt) return null;
   return { sessionId: session.session_id, userId: session.user_id, issuedAt: session.issued_at, expiresAt: session.expires_at };
 }
 
