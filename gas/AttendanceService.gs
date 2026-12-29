@@ -18,7 +18,6 @@ function submitGeofenceAttendance_(tenantId,sessionId,actor,position,challengeTo
   const lat=Number(position&&position.latitude),lon=Number(position&&position.longitude),accuracy=Number(position&&position.accuracy);
   if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||!isFinite(accuracy)||accuracy<0||accuracy>Number(room.location_accuracy_limit_m||100)) throw new Error("LOCATION_UNRELIABLE");
   const distance=haversineMeters_(lat,lon,Number(room.latitude),Number(room.longitude)),radius=Number(room.geofence_radius_m||50);
-  const distance=haversineMeters_(lat,lon,Number(room.latitude),Number(room.longitude)),radius=Number(room.geofence_radius_m||50);
   if(distance>radius) throw new Error("OUTSIDE_GEOFENCE");
   const now=new Date().toISOString();
   const record={attendance_id:Utilities.getUuid(),session_id:sessionId,student_user_id:actor.userId,student_record_id:student.student_record_id,membership_id:membership.membership_id,attendance_status:"present",submitted_at:now,validated_at:now,validation_method:"GPS_GEOFENCE_CHALLENGE",challenge_id:"",latitude:"",longitude:"",location_accuracy_m:accuracy,distance_from_room_m:Math.round(distance*10)/10,location_validation:"passed",device_time_at_submission:String(position.deviceTime||""),server_decision_code:"ACCEPTED",correction_reason:"",corrected_by:"",corrected_at:"",created_at:now,updated_at:now};
