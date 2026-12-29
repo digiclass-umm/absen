@@ -49,14 +49,28 @@ function authenticateWithSecret_(identifier, secret, context) {
   return {
     success: true,
     session: session,
-    profile: { userId: identity.user.user_id, fullName: identity.user.full_name, email: identity.user.primary_email || "" }
+    profile: {
+      userId: identity.user.user_id,
+      fullName: identity.user.full_name,
+      email: identity.user.primary_email || "",
+      mustChangeAtNextLogin: verification.mustChangeAtNextLogin === true
+    }
   };
 }
 
 function verifyCredentialSecret_(userId, secret) {
-  // Security gate: never substitute SHA-256/HMAC for a password KDF.
-  // Implement only after selecting and testing a secure KDF or external IdP.
-  throw new Error("AUTH_CREDENTIAL_VERIFIER_NOT_CONFIGURED");
+  const credentials = mainRepositoryList_("Credentials", {
+    user_id: userId,
+    credential_status: "active"
+  }, 2);
+  if (credentials.length !== 1 || credentials[0].verifier !== "FIREBASE_AUTH") {
+    throw new Error("AUTH_CREDENTIAL_VERIFIER_NOT_CONFIGURED");
+  }
+  const providerResult = callCredentialBroker_("verify", { uid: userId, secret: secret });
+  return {
+    verified: providerResult.verified === true && providerResult.uid === userId,
+    mustChangeAtNextLogin: String(credentials[0].must_change_at_next_login).toLowerCase() === "true"
+  };
 }
 
 function logoutCurrentSession_(sessionToken) {
