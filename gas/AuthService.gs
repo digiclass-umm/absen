@@ -85,9 +85,7 @@ function isCredentialChangeRequired_(userId) {
     user_id: userId,
     credential_status: "active"
   }, 2);
-  if (credentials.length !== 1 || credentials[0].verifier !== "FIREBASE_AUTH") {
-    throw new Error("AUTH_CREDENTIAL_VERIFIER_NOT_CONFIGURED");
-  }
+  if (credentials.length !== 1 || credentials[0].verifier !== "FIREBASE_AUTH") return true;
   return String(credentials[0].must_change_at_next_login).toLowerCase() === "true";
 }
 
