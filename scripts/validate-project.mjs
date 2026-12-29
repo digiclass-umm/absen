@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+/**
+ * Static contract checks for the DigiClass UMM - Absen GAS project.
+ * No Google services are called and no Spreadsheet/GAS code is executed.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+
+const root = process.cwd();
+const gasDir = path.join(root, "gas");
+const files = fs.readdirSync(gasDir).filter((name) => name.endsWith(".gs"));
+const sources = new Map(files.map((name) => [name, fs.readFileSync(path.join(gasDir, name), "utf8")]));
+const allSource = [...sources.values()].join("\n");
+const failures = [];
+const checks = [];
+
+function assert(condition, message) {
+  if (condition) checks.push(message);
+  else failures.push(message);
+}
+function schemaFrom(source, constantName) {
+  const marker = `const ${constantName} = [`;
+  const start = source.indexOf(marker);
+  if (start < 0) throw new Error(`Tidak menemukan ${constantName}`);
+  const arrayStart = source.indexOf("[", start);
+  let depth = 0, inString = false, escaped = false;
+  for (let i = arrayStart; i < source.length; i++) {
+    const c = source[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (c === "\\\\") escaped = true;
+      else if (c === '"') inString = false;
+      continue;
+    }
+    if (c === '"') inString = true;
+    else if (c === "[") depth++;
+    else if (c === "]" && --depth === 0) return JSON.parse(source.slice(arrayStart, i + 1));
+  }
+  throw new Error(`Array skema ${constantName} tidak tertutup`);
+}
+
+assert(files.length > 0, "File GAS ditemukan");
+for (const [name, source] of sources) {
+  const result = spawnSync(process.execPath, ["--check"], { input: source, encoding: "utf8" });
+  assert(result.status === 0, `Sintaks JavaScript: gas/${name}${result.status === 0 ? "" : " — " + (result.stderr || result.stdout).trim()}`);
+}
+
+const declarations = [...allSource.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
+const publicFunctions = declarations.filter((name) => !name.endsWith("_"));
+assert(JSON.stringify([...new Set(publicFunctions)].sort()) === JSON.stringify(["apiDispatch", "doGet"]),
+  "Permukaan fungsi publik GAS hanya doGet dan apiDispatch");
+
+const helpers = new Set(declarations);
+const helperCalls = new Set([...allSource.matchAll(/\b([A-Za-z_$][\w$]*_)\s*\(/g)].map((m) => m[1]));
+const unresolved = [...helperCalls].filter((name) => !helpers.has(name));
+assert(unresolved.length === 0, "Seluruh pemanggilan helper internal memiliki definisi" + (unresolved.length ? ": " + unresolved.join(", ") : ""));
+
+const mainSource = sources.get("MainDatabase.gs") || "";
+const classSource = sources.get("ClassDatabase.gs") || "";
+for (const [source, constant, expected, label] of [
+  [mainSource, "MAIN_DATABASE_SCHEMA", 19, "Database Utama"],
+  [classSource, "CLASS_DATABASE_SCHEMA", 26, "Database Kelas"]
+]) {
+  try {
+    const schema = schemaFrom(source, constant);
+    const names = schema.map((item) => item.name);
+    const duplicateSheets = names.filter((name, i) => names.indexOf(name) !== i);
+    const duplicateHeaders = schema.flatMap((item) => {
+      const seen = new Set();
+      return item.headers.filter((header) => seen.has(header) || !seen.add(header)).map((header) => item.name + "." + header);
+    });
+    assert(schema.length === expected, `${label}: jumlah sheet ${expected}`);
+    assert(duplicateSheets.length === 0, `${label}: tidak ada nama sheet duplikat`);
+    assert(duplicateHeaders.length === 0, `${label}: tidak ada header duplikat`);
+    assert(schema.every((item) => item.headers.length > 0), `${label}: setiap sheet memiliki header`);
+  } catch (error) {
+    failures.push(`${label}: parsing skema gagal — ${error.message}`);
+  }
+}
+
+const router = sources.get("Router.gs") || "";
+const routeTargets = [...router.matchAll(/apiResponse_\(true,\s*([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
+const missingTargets = [...new Set(routeTargets)].filter((name) => !helpers.has(name));
+assert(missingTargets.length === 0, "Seluruh target fungsi API terdefinisi" + (missingTargets.length ? ": " + missingTargets.join(", ") : ""));
+
+const auth = sources.get("AuthService.gs") || "";
+const index = fs.readFileSync(path.join(gasDir, "Index.html"), "utf8");
+const client = fs.readFileSync(path.join(gasDir, "Client.js.html"), "utf8");
+assert(/function verifyCredentialSecret_\([\s\S]*?throw new Error\("AUTH_CREDENTIAL_VERIFIER_NOT_CONFIGURED"\)/.test(auth),
+  "Verifier kredensial tetap fail-closed");
+assert(/AUTH_TRANSPORT_NOT_ENABLED/.test(router), "Login API tetap terkunci sampai transport autentikasi disiapkan");
+assert(/id="loginButton"[^>]*disabled/.test(index), "Tombol login UI tidak aktif sebelum autentikasi siap");
+assert(!/localStorage|sessionStorage/.test(client), "Token sesi tidak disimpan pada Web Storage browser");
+assert(/\.apiDispatch\(/.test(client), "Client hanya menggunakan dispatcher API terpusat");
+
+console.log(`\nDigiClass static validation: ${checks.length} checks passed, ${failures.length} failed.\n`);
+for (const item of checks) console.log("PASS  " + item);
+for (const item of failures) console.error("FAIL  " + item);
+if (failures.length) process.exit(1);
