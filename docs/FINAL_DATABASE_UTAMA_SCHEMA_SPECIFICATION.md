@@ -337,12 +337,13 @@ Kendala:
 
 Tujuan: antrean pendaftaran mahasiswa ke tenant. Data ini dipisahkan dari TenantRequests yang khusus untuk permintaan provisioning tenant.
 
-Kolom: request_id (PK), tenant_id, institution_id, organizational_unit_id, full_name, student_number, email, normalized_identifier, request_status, reviewed_by, reviewed_at, review_note, created_at, updated_at.
+Kolom: request_id (PK), tenant_id, institution_id, organizational_unit_id, full_name, student_number, email, normalized_identifier, user_id, membership_id, student_record_id, request_status, reviewed_by, reviewed_at, review_note, created_at, updated_at.
 
 Aturan:
 - Satu permintaan terikat pada satu tenant aktif.
 - normalized_identifier diperiksa terhadap UserIdentifiers dan permintaan pending.
-- Status: pending, approved, rejected.
+- Status: pending, provisioning, needs_reconciliation, approved, rejected.
+- user_id, membership_id, dan student_record_id dicadangkan sebelum penulisan lintas database agar retry idempoten.
 - Persetujuan harus dilakukan aktor dengan membership.approve pada scope tenant.
 - Persetujuan membuat identitas global, role STUDENT, dan Memberships pada Database Kelas.
 - TenantRequests tetap hanya untuk provisioning tenant.
