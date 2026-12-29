@@ -14,6 +14,7 @@ function apiDispatch(request) {
       case "account.assignRole": return apiResponse_(true,assignUserRole_(payload,actor));
       case "account.setStatus": return apiResponse_(true,setManagedAccountStatus_(payload.userId,payload.status,actor,payload.institutionId,payload.reason));
       case "membership.review": return apiResponse_(true,reviewStudentMembership_(payload.requestId,payload.decision,payload.tenantId,actor,payload.note));
+      case "tenant.provision": return apiResponse_(true,provisionTenantForUser_(payload.requestId,session.userId));
       case "academic.create": return apiResponse_(true,tenantCreateRecord_(payload.tenantId,payload.sheetName,payload.record,actor,payload.permission));
       case "academic.update": return apiResponse_(true,tenantUpdateRecord_(payload.tenantId,payload.sheetName,payload.keyValue,payload.patch,actor,payload.permission));
       case "academic.list": return apiResponse_(true,tenantListRecords_(payload.tenantId,payload.sheetName,payload.filters,actor,payload.permission,payload.limit));
@@ -35,5 +36,5 @@ function apiDispatch(request) {
     return apiResponse_(false,null,SAFE_API_ERRORS_[safe]?safe:"INTERNAL_ERROR");
   }
 }
-const SAFE_API_ERRORS_={"AUTH_REQUIRED":1,"ACCESS_DENIED":1,"AUTH_TRANSPORT_NOT_ENABLED":1,"INVALID_REQUEST":1,"ACTION_NOT_SUPPORTED":1,"VALIDATION_TEXT":1,"VALIDATION_IDENTIFIER_TYPE":1,"IDENTIFIER_ALREADY_EXISTS":1,"REGISTRATION_DISABLED":1,"USER_NOT_IN_INSTITUTION":1,"INVALID_REVIEW_DECISION":1,"REQUEST_NOT_REVIEWABLE":1,"TENANT_NOT_AVAILABLE":1,"ATTENDANCE_CLOSED":1,"OUTSIDE_GEOFENCE":1,"LOCATION_UNRELIABLE":1,"CHALLENGE_INVALID":1,"CHALLENGE_REQUIRED":1,"ATTENDANCE_ALREADY_SUBMITTED":1,"ACTIVE_MEMBERSHIP_REQUIRED":1,"SESSION_NOT_FOUND":1,"SESSION_NOT_OPENABLE":1,"ROOM_UNAVAILABLE":1,"STUDENT_RECORD_REQUIRED":1,"INTERNAL_ERROR":1};
+const SAFE_API_ERRORS_={"AUTH_REQUIRED":1,"ACCESS_DENIED":1,"AUTH_TRANSPORT_NOT_ENABLED":1,"INVALID_REQUEST":1,"ACTION_NOT_SUPPORTED":1,"VALIDATION_TEXT":1,"VALIDATION_IDENTIFIER_TYPE":1,"IDENTIFIER_ALREADY_EXISTS":1,"REGISTRATION_DISABLED":1,"USER_NOT_IN_INSTITUTION":1,"INVALID_REVIEW_DECISION":1,"REQUEST_NOT_REVIEWABLE":1,"TENANT_REQUEST_NOT_FOUND":1,"TENANT_NOT_AVAILABLE":1,"ATTENDANCE_CLOSED":1,"OUTSIDE_GEOFENCE":1,"LOCATION_UNRELIABLE":1,"CHALLENGE_INVALID":1,"CHALLENGE_REQUIRED":1,"ATTENDANCE_ALREADY_SUBMITTED":1,"ACTIVE_MEMBERSHIP_REQUIRED":1,"SESSION_NOT_FOUND":1,"SESSION_NOT_OPENABLE":1,"ROOM_UNAVAILABLE":1,"STUDENT_RECORD_REQUIRED":1,"INTERNAL_ERROR":1};
 function apiResponse_(success,data,error) { return {success:success,data:data||null,error:error||null,serverTime:new Date().toISOString()}; }
