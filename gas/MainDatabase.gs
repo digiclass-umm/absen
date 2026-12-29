@@ -1,9 +1,9 @@
 /**
  * DigiClass UMM - Absen | Main Database initializer
- * Schema 1.0.0 (18 sheets). Run initializeMainDatabase() manually once.
+ * Schema 1.1.0 (19 sheets). Run initializeMainDatabase() manually once.
  * Safe retry: stored Spreadsheet ID is reused; mismatched headers are never overwritten.
  */
-const MAIN_DATABASE_SCHEMA_VERSION = "1.0.0";
+const MAIN_DATABASE_SCHEMA_VERSION = "1.1.0";
 const MAIN_DATABASE_PROPERTY_KEY = "DIGICLASS_MAIN_DATABASE_ID";
 const MAIN_DATABASE_NAME = "DIGICLASS UMM - DATABASE UTAMA";
 const MAIN_DATABASE_SCHEMA = [
