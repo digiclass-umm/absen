@@ -340,7 +340,7 @@ const MAIN_DATABASE_SCHEMA = [
   }
 ];
 
-function initializeMainDatabase() {
+function initializeMainDatabase_() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error("Database Utama sedang diproses.");
   try {
@@ -452,7 +452,7 @@ function validateSchemaSheets_(spreadsheet, schema) {
 }
 
 /** Read-only manual check; it never creates or changes a Spreadsheet. */
-function validateMainDatabaseSchema() {
+function validateMainDatabaseSchema_() {
   const spreadsheet = getMainDatabase_();
   return validateSchemaSheets_(spreadsheet, MAIN_DATABASE_SCHEMA);
 }
