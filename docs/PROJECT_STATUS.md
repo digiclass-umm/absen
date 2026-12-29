@@ -53,7 +53,7 @@ Tanggal pencatatan: 29 Desember 2026
 - Riwayat presensi milik sendiri, pengumpulan tugas, pengerjaan kuis, dan pengiriman presensi kini mewajibkan permission role yang sesuai.
 - Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
-- GitHub Actions berhasil pada commit `8b32710fb98f8c0c7aa207d4b1645f9599918685`: 5 unit test lulus, 36 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup 19 file GAS.
+- GitHub Actions berhasil pada commit `66e1d3f1c8bf85149974e0f799736bd516cef280`: 16 unit test lulus, 38 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup 19 file GAS; kontrak scope tenant/faculty/institution juga diuji.
 
 ## Batas kesiapan
 - Login masih **fail-closed**: verifier kredensial belum dikonfigurasi. Tidak ada fallback SHA-256/HMAC yang tidak layak untuk password/PIN.
