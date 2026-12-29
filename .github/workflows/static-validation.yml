@@ -19,7 +19,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run attendance geometry unit tests
+      - name: Install auth broker dependencies
+        run: npm install --prefix services/auth-broker --package-lock=false --no-audit --no-fund
+      - name: Run unit tests
         run: node --test tests/*.test.mjs services/auth-broker/*.test.mjs
       - name: Validate GAS source and contracts
         run: node scripts/validate-project.mjs
