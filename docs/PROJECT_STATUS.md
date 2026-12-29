@@ -9,7 +9,7 @@ Tanggal pencatatan: 29 Desember 2026
 
 ## Database
 - Database Utama: 19 sheet, skema versi 1.1.0. Penambahan `MembershipRequests` memisahkan pendaftaran mahasiswa dari `TenantRequests` yang khusus provisioning tenant.
-- Database Kelas: 26 sheet, skema versi 1.0.0.
+- Database Kelas: 26 sheet, skema versi 1.1.0 (challenge presensi ditambah student_user_id).
 - Tenant Spreadsheet ID hanya di-resolve dari `TenantDirectory`.
 - Spreadsheet lama telah dihapus pengguna; tidak ada migrasi data lama yang diasumsikan.
 
@@ -32,6 +32,10 @@ Tanggal pencatatan: 29 Desember 2026
 - Persetujuan membership membuat record Memberships dan Students.
 - Field publikasi materi/tugas/kuis disesuaikan dengan header Database Kelas.
 - Presensi mengunci pemeriksaan duplikat, validasi challenge, pencatatan, dan konsumsi challenge dalam satu critical section.
+- Challenge presensi kini terikat pada user mahasiswa, hanya berlaku 90 detik, dan single-use; permintaan challenge memerlukan permission mahasiswa dan sesi yang masih terbuka.
+- Presensi memeriksa membership aktif, record mahasiswa, kelayakan kelompok pada offering, serta assignment dosen untuk membuka sesi.
+- Laporan presensi dosen dibatasi pada offering yang ditugaskan; Admin Kelas dapat melihat laporan tenant sesuai scope.
+- Pendaftaran publik memakai rate limit berbasis fingerprint HMAC dan menolak secara default bila pengaturan student_self_registration belum diaktifkan.
 - Koordinat GPS mentah tidak disimpan pada AttendanceRecords; akurasi dan jarak validasi tetap dicatat.
 - Submit kuis mengunci penulisan jawaban dan penutupan attempt.
 - Provisioning tenant memiliki adapter API yang membangun scope institusi dari request server-side.
@@ -44,7 +48,7 @@ Tanggal pencatatan: 29 Desember 2026
 - Pemeriksaan terakhir adalah review statis dan perbaikan kontrak integrasi; bukan bukti siap produksi.
 
 ## Tahap berikutnya
-1. Menetapkan dan mengimplementasikan verifier kredensial serta transport sesi yang aman untuk GAS.
+1. Menetapkan verifier kredensial produksi yang layak dan menyelesaikan transport sesi; login tetap fail-closed sampai komponen ini tersedia.
 2. Menyelesaikan kontrol scope lintas institusi/tenant dan ketahanan operasi multi-sheet.
 3. Melengkapi UI berbasis role setelah autentikasi aktif.
 4. Menjalankan pengujian terkontrol pada lingkungan GAS sebelum penerapan produksi.
