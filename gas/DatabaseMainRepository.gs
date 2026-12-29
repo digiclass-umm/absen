@@ -25,7 +25,8 @@ function mainRepositoryInsertBatchIfUnique_(uniqueSheetName, filters, entries) {
   return repositoryWithLock_(function() {
     const uniqueSheet = getRequiredSheet_(getMainDatabase_(), uniqueSheetName);
     const matches = repositoryList_(uniqueSheet, filters || {}, 2);
-    if (matches.length) return { inserted: false, existing: matches[0] };
+    if (matches.length > 1) throw new Error("REPOSITORY_DUPLICATE_LOGICAL_KEY");
+    if (matches.length === 1) return { inserted: false, existing: matches[0] };
     (entries || []).forEach(function(entry) {
       repositoryAppend_(getRequiredSheet_(getMainDatabase_(), entry.sheetName), entry.record);
     });
