@@ -1,0 +1,4 @@
+<script>
+/** Client RPC wrapper. Never persist session tokens in localStorage. */
+const DigiClassApi={call:function(action,payload,sessionToken){return new Promise(function(resolve,reject){google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).apiDispatch({action:action,payload:payload||{},sessionToken:sessionToken||""});});}};
+</script>
