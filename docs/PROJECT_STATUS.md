@@ -40,6 +40,9 @@ Tanggal pencatatan: 29 Desember 2026
 - Submit kuis mengunci penulisan jawaban dan penutupan attempt.
 - Provisioning tenant memiliki adapter API yang membangun scope institusi dari request server-side.
 
+- Permukaan fungsi publik GAS dibatasi pada `doGet` dan `apiDispatch`; helper, initializer, dan validator memakai suffix underscore.
+- Review statis terakhir: 19 file GAS, 85 fungsi terdefinisi, 0 pemanggilan helper internal yang belum terdefinisi; 19 sheet Database Utama dan 26 sheet Database Kelas.
+
 ## Batas kesiapan
 - Login masih **fail-closed**: verifier kredensial belum dikonfigurasi. Tidak ada fallback SHA-256/HMAC yang tidak layak untuk password/PIN.
 - Mekanisme transport autentikasi produksi belum diaktifkan.
