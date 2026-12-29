@@ -25,7 +25,7 @@ function submitStudentRegistration_(input) {
 
 function reviewStudentMembership_(requestId,decision,tenantId,actor,note) {
   if(["approved","rejected"].indexOf(decision)<0) throw new Error("INVALID_REVIEW_DECISION");
-  requireActorPermission_(actor,"membership.approve","tenant",tenantId);
+  requireTenantActorPermission_(actor,decision==="approved"?"membership.approve":"membership.reject",tenantId);
   const reservation=repositoryWithLock_(function(){
     const sheet=getRequiredSheet_(getMainDatabase_(),"MembershipRequests");
     const request=repositoryFindOne_(sheet,"request_id",requestId);
