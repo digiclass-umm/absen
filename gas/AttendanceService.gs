@@ -22,7 +22,7 @@ function submitGeofenceAttendance_(tenantId,sessionId,actor,position,challengeTo
   const now=new Date().toISOString();
   const record={attendance_id:Utilities.getUuid(),session_id:sessionId,student_user_id:actor.userId,student_record_id:student.student_record_id,membership_id:membership.membership_id,attendance_status:"present",submitted_at:now,validated_at:now,validation_method:"GPS_GEOFENCE_CHALLENGE",challenge_id:"",latitude:"",longitude:"",location_accuracy_m:accuracy,distance_from_room_m:Math.round(distance*10)/10,location_validation:"passed",device_time_at_submission:String(position.deviceTime||""),server_decision_code:"ACCEPTED",correction_reason:"",corrected_by:"",corrected_at:"",created_at:now,updated_at:now};
   repositoryWithLock_(function(){
-    const challenge=verifyAttendanceChallenge_(db,sessionId,challengeToken);
+    const challenge=verifyAttendanceChallenge_(db,sessionId,challengeToken,actor.userId);
     const duplicate=repositoryList_(getRequiredSheet_(db,"AttendanceRecords"),{session_id:sessionId,student_user_id:actor.userId},1);
     if(duplicate.length) throw new Error("ATTENDANCE_ALREADY_SUBMITTED");
     record.challenge_id=challenge.challenge_id;
@@ -33,14 +33,16 @@ function submitGeofenceAttendance_(tenantId,sessionId,actor,position,challengeTo
   return {success:true,status:"present",submittedAt:now};
 }
 function issueAttendanceChallenge_(tenantId,sessionId,actor) {
-  requireActorPermission_(actor,"attendance.session.open","class",tenantId); const db=getClassDatabaseForTenant_(tenantId);
+  requireActorPermission_(actor,"attendance.submit","class",tenantId); const db=getClassDatabaseForTenant_(tenantId);
+  const session=repositoryFindOne_(getRequiredSheet_(db,"ClassSessions"),"session_id",sessionId);
+  if(!session||session.session_status!=="open"||Date.parse(session.attendance_close_at)<=Date.now()) throw new Error("ATTENDANCE_CLOSED");
   const token=[Utilities.getUuid(),Utilities.getUuid()].join("").replace(/-/g,""), now=new Date(), hash=hashSessionToken_(token);
-  const row={challenge_id:Utilities.getUuid(),session_id:sessionId,challenge_hash:hash,challenge_status:"active",issued_at:now.toISOString(),expires_at:new Date(now.getTime()+90000).toISOString(),max_uses:100,use_count:0,issued_by:actor.userId,created_at:now.toISOString()};
+  const row={challenge_id:Utilities.getUuid(),session_id:sessionId,student_user_id:actor.userId,challenge_hash:hash,challenge_status:"active",issued_at:now.toISOString(),expires_at:new Date(now.getTime()+90000).toISOString(),max_uses:1,use_count:0,issued_by:actor.userId,created_at:now.toISOString()};
   repositoryWithLock_(function(){repositoryAppend_(getRequiredSheet_(db,"AttendanceChallenges"),row);}); return {challengeToken:token,expiresAt:row.expires_at};
 }
-function verifyAttendanceChallenge_(db,sessionId,token) {
+function verifyAttendanceChallenge_(db,sessionId,token,userId) {
   if(typeof token!=="string"||!token) throw new Error("CHALLENGE_REQUIRED");
-  const rows=repositoryList_(getRequiredSheet_(db,"AttendanceChallenges"),{session_id:sessionId,challenge_status:"active"},100);
+  const rows=repositoryList_(getRequiredSheet_(db,"AttendanceChallenges"),{session_id:sessionId,student_user_id:userId,challenge_status:"active"},100);
   const hash=hashSessionToken_(token), found=rows.filter(function(x){return x.challenge_hash===hash;});
   if(found.length!==1||Date.parse(found[0].expires_at)<=Date.now()||Number(found[0].use_count)>=Number(found[0].max_uses)) throw new Error("CHALLENGE_INVALID"); return found[0];
 }
