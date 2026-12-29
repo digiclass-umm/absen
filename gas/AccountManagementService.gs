@@ -193,8 +193,11 @@ function setManagedAccountStatus_(userId, status, actor, institutionId, reason) 
   if (status === "active") {
     const credentials = mainRepositoryList_("Credentials", { user_id: userId, credential_status: "active" }, 2);
     const assignments = mainRepositoryList_("RoleAssignments", { user_id: userId, assignment_status: "active" }, 20);
+    const currentAssignments = assignments.filter(function(item) {
+      return isRoleAssignmentCurrentlyActive_(item, Date.now());
+    });
     if (credentials.length !== 1) throw new Error("ACCOUNT_CREDENTIAL_REQUIRED");
-    if (!assignments.length) throw new Error("ACCOUNT_ROLE_ASSIGNMENT_REQUIRED");
+    if (!currentAssignments.length) throw new Error("ACCOUNT_ROLE_ASSIGNMENT_REQUIRED");
   }
   mainRepositoryUpdate_("Users", "user_id", userId, {
     account_status: status,
