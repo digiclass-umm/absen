@@ -60,8 +60,15 @@ function provisionApprovedTenant_(requestId, actorContext) {
     } else {
       if (!tenant || tenant.data.tenant_id !== operation.data.tenant_id) throw new Error("PROVISIONING_RECORDS_INCONSISTENT");
       if (operation.data.operation_status === "succeeded") throw new Error("PROVISIONING_STATE_INCONSISTENT");
+      if (operation.data.operation_status === "running") {
+        const lastUpdate = Date.parse(operation.data.updated_at || operation.data.started_at || "");
+        if (lastUpdate && Date.now() - lastUpdate < 15 * 60 * 1000) {
+          throw new Error("PROVISIONING_ALREADY_RUNNING");
+        }
+      }
       updateObjectRow_(operations, operation.rowNumber, {
-        operation_status:"running", attempt_count:Number(operation.data.attempt_count || 0)+1,
+        operation_status:"running", current_step:"retrying",
+        attempt_count:Number(operation.data.attempt_count || 0)+1,
         updated_at:new Date().toISOString(), last_error_code:"", last_error_summary:""
       });
     }
@@ -93,7 +100,7 @@ function provisionApprovedTenant_(requestId, actorContext) {
     if (!schemaResult.valid) throw new Error("TENANT_SCHEMA_VALIDATION_FAILED");
     const metadataSheet = getRequiredSheet_(tenantDb, "TenantMetadata");
     const metadata = findUniqueRowByValue_(metadataSheet, "tenant_id", reservation.tenantId);
-    if (!metadata || metadata.data.tenant_status !== "provisioning") throw new Error("TENANT_METADATA_VALIDATION_FAILED");
+    if (!metadata || ["provisioning","active"].indexOf(metadata.data.tenant_status) < 0) throw new Error("TENANT_METADATA_VALIDATION_FAILED");
     const now = new Date().toISOString();
     metadataSheet.getRange(metadata.rowNumber, 8).setValue("active");
     metadataSheet.getRange(metadata.rowNumber, 10).setValue(now);
