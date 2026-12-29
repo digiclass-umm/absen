@@ -8,7 +8,7 @@ function getAttendanceReport_(tenantId,sessionId,actor) {
   return rows.map(function(r){return {attendanceId:r.attendance_id,studentUserId:r.student_user_id,status:r.attendance_status,submittedAt:r.submitted_at,validationMethod:r.validation_method,locationValidation:r.location_validation,distanceMeters:r.distance_from_room_m};});
 }
 function getMyAttendanceHistory_(tenantId,actor) {
-  if(!actor||!actor.userId) throw new Error("AUTH_REQUIRED");
+  requireTenantActorPermission_(actor,"attendance.read_own",tenantId);
   const db=getClassDatabaseForTenant_(tenantId), membership=repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:tenantId,user_id:actor.userId,membership_status:"active"},1)[0];
   if(!membership) throw new Error("ACTIVE_MEMBERSHIP_REQUIRED");
   const rows=repositoryList_(getRequiredSheet_(db,"AttendanceRecords"),{student_user_id:actor.userId},5000);
