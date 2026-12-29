@@ -79,3 +79,61 @@ function logoutCurrentSession_(sessionToken) {
   revokeAuthSession_(context.sessionId, "user_logout");
   return { success: true };
 }
+
+function isCredentialChangeRequired_(userId) {
+  const credentials = mainRepositoryList_("Credentials", {
+    user_id: userId,
+    credential_status: "active"
+  }, 2);
+  return credentials.length === 1 &&
+    String(credentials[0].must_change_at_next_login).toLowerCase() === "true";
+}
+
+function changeOwnCredentialSecret_(currentSecret, newSecret, actor) {
+  if (!actor || !actor.userId) throw new Error("AUTH_REQUIRED");
+  const credentials = mainRepositoryList_("Credentials", {
+    user_id: actor.userId,
+    credential_status: "active"
+  }, 2);
+  if (credentials.length !== 1 || credentials[0].verifier !== "FIREBASE_AUTH") {
+    throw new Error("AUTH_CREDENTIAL_VERIFIER_NOT_CONFIGURED");
+  }
+  const type = String(credentials[0].credential_type || "password").toLowerCase();
+  if (typeof currentSecret !== "string" || currentSecret.length < 6 || currentSecret.length > 512) {
+    throw new Error("AUTH_INVALID_CREDENTIALS");
+  }
+  if (typeof newSecret !== "string" || newSecret.length > 128) throw new Error("VALIDATION_CREDENTIAL_SECRET");
+  if (type === "pin") {
+    if (!/^\d{6,12}$/.test(newSecret)) throw new Error("VALIDATION_CREDENTIAL_SECRET");
+  } else if (newSecret.length < 12) {
+    throw new Error("VALIDATION_CREDENTIAL_SECRET");
+  }
+
+  const result = callCredentialBroker_("rotate", {
+    uid: actor.userId,
+    currentSecret: currentSecret,
+    newSecret: newSecret
+  });
+  if (result.rotated !== true || result.uid !== actor.userId) throw new Error("AUTH_PROVIDER_UNAVAILABLE");
+
+  const now = new Date().toISOString();
+  mainRepositoryUpdate_("Credentials", "credential_id", credentials[0].credential_id, {
+    must_change_at_next_login: false,
+    updated_at: now
+  });
+  const security = mainRepositoryFind_("AccountSecurity", "user_id", actor.userId);
+  if (security) mainRepositoryUpdate_("AccountSecurity", "user_id", actor.userId, {
+    last_password_change_at: now,
+    updated_at: now
+  });
+  revokeAllUserSessions_(actor.userId, "credential_changed");
+  writeAuditEvent_({
+    actorUserId: actor.userId,
+    actionCode: "CREDENTIAL_CHANGED",
+    targetType: "user",
+    targetId: actor.userId,
+    outcome: "success",
+    detail: { credentialType: type, provider: "firebase_auth" }
+  });
+  return { success: true, reauthenticate: true };
+}
