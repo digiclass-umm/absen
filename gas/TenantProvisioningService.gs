@@ -22,6 +22,7 @@ function provisionApprovedTenant_(requestId, actorContext) {
     const request = findUniqueRowByValue_(requests, "request_id", requestId);
     if (!request) throw new Error("TENANT_REQUEST_NOT_FOUND");
     if (request.data.request_status !== "approved") throw new Error("TENANT_REQUEST_NOT_APPROVED");
+    if (String(actorContext.scope_type) !== "institution" || String(actorContext.scope_id) !== String(request.data.institution_id)) throw new Error("FORBIDDEN_SCOPE");
     const operations = getRequiredSheet_(main, "TenantOperations");
     const idempotencyKey = "TENANT_PROVISION:" + requestId;
     let operation = findRowByValue_(operations, "idempotency_key", idempotencyKey);
