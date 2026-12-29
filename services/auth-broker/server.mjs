@@ -141,7 +141,7 @@ function requireSecret(value) {
 }
 
 function syntheticEmail(uid) {
-  return 'dc-' + uid + '@auth.digiclass.invalid';
+  return 'dc-' + uid + '@' + PROJECT_ID + '.firebaseapp.com';
 }
 
 app.listen(PORT, () => {
