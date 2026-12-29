@@ -13,11 +13,11 @@ const ROLE_PERMISSION_MAP_ = {
   CLASS_ADMIN: [
     "class.read","membership.read","membership.approve","membership.reject","membership.revoke",
     "course.read","course.manage","schedule.read","schedule.manage","attendance.read_class",
-    "content.read","report.read"
+    "content.read","report.read","report.export"
   ],
   LECTURER: [
     "course.read","schedule.read","attendance.session.open","attendance.session.close",
-    "attendance.read_class","content.read","content.manage","assignment_work.grade","quiz.manage","quiz.grade","report.read"
+    "attendance.read_class","content.read","content.manage","assignment_work.grade","quiz.manage","quiz.grade","report.read","report.export"
   ],
   STUDENT: [
     "course.read","schedule.read","attendance.submit","attendance.read_own",
