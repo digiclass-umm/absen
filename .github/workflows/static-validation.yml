@@ -20,6 +20,6 @@ jobs:
         with:
           node-version: 22
       - name: Run attendance geometry unit tests
-        run: node --test tests/*.test.mjs
+        run: node --test tests/*.test.mjs services/auth-broker/*.test.mjs
       - name: Validate GAS source and contracts
         run: node scripts/validate-project.mjs
