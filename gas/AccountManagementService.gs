@@ -235,35 +235,59 @@ function provisionManagedCredential_(userId, initialSecret, credentialType, acto
   }, 2);
   if (!identifiers.length) throw new Error("USER_NOT_IN_INSTITUTION");
 
-  const existing = mainRepositoryList_("Credentials", { user_id: userId }, 2);
-  if (existing.length) throw new Error("CREDENTIAL_ALREADY_PROVISIONED");
+  // Reserve a credential row under a short lock before calling the external provider.
+  // A retry can resume a reserved row after an uncertain network outcome.
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new Error("RATE_LIMIT_BUSY");
+  let credential;
+  try {
+    const existing = mainRepositoryList_("Credentials", { user_id: userId }, 2);
+    if (existing.length > 1) throw new Error("CREDENTIAL_CONFIGURATION_INVALID");
+    if (existing.length === 1) {
+      credential = existing[0];
+      if (credential.credential_status !== "reset_required" ||
+          credential.verifier !== "FIREBASE_AUTH_PROVISIONING" ||
+          String(credential.credential_type).toUpperCase() !== type) {
+        throw new Error("CREDENTIAL_ALREADY_PROVISIONED");
+      }
+    } else {
+      const now = new Date().toISOString();
+      credential = {
+        credential_id: Utilities.getUuid(),
+        user_id: userId,
+        credential_type: type.toLowerCase(),
+        verifier: "FIREBASE_AUTH_PROVISIONING",
+        salt: "",
+        algorithm: "EXTERNAL",
+        parameters_json: JSON.stringify({ provider: "firebase_auth", uid: userId, version: 1 }),
+        pepper_version: "",
+        credential_status: "reset_required",
+        must_change_at_next_login: true,
+        created_at: now,
+        updated_at: now,
+        expires_at: "",
+        revoked_at: "",
+        created_by: actor.userId
+      };
+      mainRepositoryInsert_("Credentials", credential);
+    }
+  } finally {
+    lock.releaseLock();
+  }
 
-  // Provider provisioning is idempotent by stable user UUID; a retry can safely recover
-  // if the provider succeeded but the subsequent central-sheet write timed out.
+  // Provider provisioning is idempotent by stable user UUID.
   const provider = callCredentialBroker_("provision", { uid: userId, secret: initialSecret });
   if (provider.provisioned !== true || provider.uid !== userId) {
     throw new Error("AUTH_PROVIDER_UNAVAILABLE");
   }
 
   const now = new Date().toISOString();
-  const credential = {
-    credential_id: Utilities.getUuid(),
-    user_id: userId,
-    credential_type: type.toLowerCase(),
+  mainRepositoryUpdate_("Credentials", "credential_id", credential.credential_id, {
     verifier: "FIREBASE_AUTH",
-    salt: "",
-    algorithm: "EXTERNAL",
-    parameters_json: JSON.stringify({ provider: "firebase_auth", uid: userId, version: 1 }),
-    pepper_version: "",
     credential_status: "active",
     must_change_at_next_login: true,
-    created_at: now,
-    updated_at: now,
-    expires_at: "",
-    revoked_at: "",
-    created_by: actor.userId
-  };
-  mainRepositoryInsert_("Credentials", credential);
+    updated_at: now
+  });
   writeAuditEvent_({
     actorUserId: actor.userId,
     actionCode: "ACCOUNT_CREDENTIAL_PROVISIONED",
