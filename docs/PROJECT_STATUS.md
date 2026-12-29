@@ -53,11 +53,11 @@ Tanggal pencatatan: 29 Desember 2026
 - Riwayat presensi milik sendiri, pengumpulan tugas, pengerjaan kuis, dan pengiriman presensi kini mewajibkan permission role yang sesuai.
 - Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
-- GitHub Actions berhasil pada commit `24f91cd73e8ea571e33c750ceef0c8f7943ecf15`: 19 unit test lulus, 47 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup seluruh file GAS dan JavaScript broker.
+- GitHub Actions berhasil pada commit `2b4112948f2ac3f416eadf3b18c210b6ca2a1e43`: instalasi 231 dependency broker berhasil, 19 unit test lulus, 47 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup seluruh file GAS dan JavaScript broker.
 
 ## Autentikasi eksternal
 - Keputusan arsitektur tercatat pada `docs/ADR_EXTERNAL_AUTH_BROKER.md`: Firebase Authentication sebagai verifier, melalui broker Cloud Run yang hanya menerima permintaan HMAC bertimestamp dan nonce unik.
-- Sumber broker tersedia pada `services/auth-broker/`; mencakup verifikasi, provisioning, rotasi secret, disable akun, dan penolakan replay menggunakan Firestore.
+- Sumber broker tersedia pada `services/auth-broker/`; mencakup verifikasi, provisioning, rotasi secret setelah verifikasi secret lama, disable akun, dan penolakan replay menggunakan nonce Firestore. Gangguan Firestore dibedakan dari replay dan tetap fail-closed.
 - Adapter server-side GAS tersedia pada `gas/CredentialBrokerService.gs`. Kredensial awal disimpan di provider, bukan Spreadsheet; row Credentials dibuat dengan status reservasi agar provisioning dapat dipulihkan saat jaringan gagal.
 - Perubahan secret wajib memverifikasi secret lama, menandai credential tidak lagi wajib diganti, dan mencabut seluruh sesi DigiClass. API membatasi pengguna yang wajib mengganti secret hanya pada auth.me, auth.logout, dan auth.changeSecret.
 - Aktivasi akun terkelola mensyaratkan tepat satu credential aktif dan minimal satu role assignment aktif.
