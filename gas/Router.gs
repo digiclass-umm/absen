@@ -15,9 +15,9 @@ function apiDispatch(request) {
       case "account.setStatus": return apiResponse_(true,setManagedAccountStatus_(payload.userId,payload.status,actor,payload.institutionId,payload.reason));
       case "membership.review": return apiResponse_(true,reviewStudentMembership_(payload.requestId,payload.decision,payload.tenantId,actor,payload.note));
       case "tenant.provision": return apiResponse_(true,provisionTenantForUser_(payload.requestId,session.userId));
-      case "academic.create": return apiResponse_(true,tenantCreateRecord_(payload.tenantId,payload.sheetName,payload.record,actor,payload.permission));
-      case "academic.update": return apiResponse_(true,tenantUpdateRecord_(payload.tenantId,payload.sheetName,payload.keyValue,payload.patch,actor,payload.permission));
-      case "academic.list": return apiResponse_(true,tenantListRecords_(payload.tenantId,payload.sheetName,payload.filters,actor,payload.permission,payload.limit));
+      case "academic.create": return apiResponse_(true,tenantCreateRecord_(payload.tenantId,payload.sheetName,payload.record,actor));
+      case "academic.update": return apiResponse_(true,tenantUpdateRecord_(payload.tenantId,payload.sheetName,payload.keyValue,payload.patch,actor));
+      case "academic.list": return apiResponse_(true,tenantListRecords_(payload.tenantId,payload.sheetName,payload.filters,actor,undefined,payload.limit));
       case "learning.publish": return apiResponse_(true,publishLearningResource_(payload.tenantId,payload.sheetName,payload.id,payload.status,actor));
       case "assignment.submit": return apiResponse_(true,submitAssignment_(payload.tenantId,payload.assignmentId,actor,payload.submission));
       case "assignment.grade": return apiResponse_(true,gradeAssignmentSubmission_(payload.tenantId,payload.submissionId,payload.score,payload.feedback,actor));
