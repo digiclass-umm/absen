@@ -11,7 +11,7 @@ const sheets = {
   RoleAssignments: { rows: [] }
 };
 const sandbox = {
-  repositoryWithLock(callback) { return callback(); },
+  repositoryWithLock_(callback) { return callback(); },
   getMainDatabase_() { return {}; },
   getRequiredSheet_(_db, name) { return sheets[name]; },
   repositoryList_(sheet, filters) {
