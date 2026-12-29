@@ -30,7 +30,7 @@ function openAttendanceSession_(tenantId, sessionId, actor, openMinutes) {
 }
 
 function submitGeofenceAttendance_(tenantId, sessionId, actor, position, challengeToken) {
-  if (!actor || !actor.userId) throw new Error("AUTH_REQUIRED");
+  requireTenantActorPermission_(actor, "attendance.submit", tenantId);
   const db = getClassDatabaseForTenant_(tenantId);
   const sessions = getRequiredSheet_(db, "ClassSessions");
   const initialSession = repositoryFindOne_(sessions, "session_id", sessionId);
