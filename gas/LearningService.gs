@@ -26,7 +26,7 @@ function publishLearningResource_(tenantId, sheetName, id, status, actor) {
 }
 
 function submitAssignment_(tenantId, assignmentId, actor, submission) {
-  if (!actor || !actor.userId) throw new Error("AUTH_REQUIRED");
+  requireTenantActorPermission_(actor, "assignment_work.submit", tenantId);
   submission = submission || {};
   const db = getClassDatabaseForTenant_(tenantId);
   const assignments = getRequiredSheet_(db, "Assignments");
@@ -113,7 +113,7 @@ function gradeAssignmentSubmission_(tenantId, submissionId, score, feedback, act
 }
 
 function startQuizAttempt_(tenantId, quizId, actor) {
-  if (!actor || !actor.userId) throw new Error("AUTH_REQUIRED");
+  requireTenantActorPermission_(actor, "quiz.take", tenantId);
   const db = getClassDatabaseForTenant_(tenantId);
   const quizzes = getRequiredSheet_(db, "Quizzes");
   const initial = repositoryFindOne_(quizzes, "quiz_id", quizId);
@@ -160,9 +160,8 @@ function startQuizAttempt_(tenantId, quizId, actor) {
 }
 
 function submitQuizAttempt_(tenantId, attemptId, answers, actor) {
-  if (!actor || !actor.userId || !Array.isArray(answers) || answers.length > 200) {
-    throw new Error("VALIDATION_FAILED");
-  }
+  requireTenantActorPermission_(actor, "quiz.take", tenantId);
+  if (!Array.isArray(answers) || answers.length > 200) throw new Error("VALIDATION_FAILED");
   const questionIds = answers.map(function(answer) {
     return answer && String(answer.questionId || "");
   });
