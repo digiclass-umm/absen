@@ -98,6 +98,22 @@ const clientExecutable = client.split("\n").filter((line) => !line.trim().starts
 assert(!clientExecutable.includes("localStorage") && !clientExecutable.includes("sessionStorage"), "Token sesi tidak disimpan di Web Storage browser");
 assert(/\.apiDispatch\(/.test(client), "Client hanya menggunakan dispatcher API terpusat");
 
+const brokerDir = path.join(root, "services", "auth-broker");
+const brokerFiles = fs.readdirSync(brokerDir).filter((name) => name.endsWith(".mjs"));
+for (const name of brokerFiles) {
+  const source = fs.readFileSync(path.join(brokerDir, name), "utf8");
+  const result = spawnSync(process.execPath, ["--check", path.join(brokerDir, name)], { encoding: "utf8" });
+  assert(result.status === 0, `Sintaks broker: services/auth-broker/${name}${result.status === 0 ? "" : " — " + (result.stderr || result.stdout).trim()}`);
+}
+const brokerSecurity = fs.readFileSync(path.join(brokerDir, "security.mjs"), "utf8");
+const brokerServer = fs.readFileSync(path.join(brokerDir, "server.mjs"), "utf8");
+const gasBroker = sources.get("CredentialBrokerService.gs") || "";
+assert(brokerFiles.includes("server.mjs") && brokerFiles.includes("security.mjs"), "Sumber broker autentikasi tersedia");
+assert(/timingSafeEqual/.test(brokerSecurity) && /nowSeconds - time/.test(brokerSecurity), "Broker memeriksa HMAC secara konstan dan timestamp");
+assert(/_digiclassBrokerNonces/.test(brokerServer) && /\.create\(/.test(brokerServer), "Broker menolak replay melalui nonce Firestore");
+assert(/computeHmacSha256Signature/.test(gasBroker) && /X-DigiClass-Signature/.test(gasBroker), "GAS menandatangani permintaan broker dari server");
+assert(/function changeOwnCredentialSecret_/.test(auth) === false, "");
+
 console.log(`\nDigiClass static validation: ${checks.length} checks passed, ${failures.length} failed.\n`);
 for (const item of checks) console.log("PASS  " + item);
 for (const item of failures) console.error("FAIL  " + item);
