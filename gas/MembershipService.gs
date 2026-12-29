@@ -26,18 +26,16 @@ function reviewStudentMembership_(requestId,decision,tenantId,actor,note) {
   const tenant=mainRepositoryFind_("TenantDirectory","tenant_id",tenantId);
   if(!request||!tenant||request.tenant_id!==tenantId||request.request_status!=="pending") throw new Error("REQUEST_NOT_REVIEWABLE");
   const now=new Date().toISOString();
-  repositoryWithLock_(function(){
-    mainRepositoryUpdate_("MembershipRequests","request_id",requestId,{request_status:decision,reviewed_by:actor.userId,reviewed_at:now,review_note:cleanText_(note||decision,2,500),updated_at:now});
-    if(decision!=="approved") return;
+  mainRepositoryUpdate_("MembershipRequests","request_id",requestId,{request_status:decision,reviewed_by:actor.userId,reviewed_at:now,review_note:cleanText_(note||decision,2,500),updated_at:now});
+  if(decision!=="approved") { writeAuditEvent_({actorUserId:actor.userId,actionCode:"STUDENT_REGISTRATION_REJECTED",targetType:"membership_request",targetId:requestId,outcome:"success"}); return {success:true,status:decision}; }
     const identifier=request.normalized_identifier;
     if(mainRepositoryList_("UserIdentifiers",{institution_id:request.institution_id,normalized_value:identifier,status:"active"},1).length) throw new Error("IDENTIFIER_ALREADY_EXISTS");
     const userId=Utilities.getUuid(), identifierType=request.email?"EMAIL":"NIM";
     mainRepositoryInsert_("Users",{user_id:userId,full_name:request.full_name,preferred_name:request.full_name,primary_email:request.email||"",phone_number:"",account_status:"pending_activation",profile_version:1,email_verified_at:"",phone_verified_at:"",last_profile_update_at:now,created_at:now,updated_at:now,created_by:actor.userId,updated_by:actor.userId});
     mainRepositoryInsert_("UserIdentifiers",{identifier_id:Utilities.getUuid(),user_id:userId,institution_id:request.institution_id,identifier_type:identifierType,identifier_value:identifier,normalized_value:identifier,is_login_identifier:true,is_primary:true,verification_status:"unverified",verified_at:"",valid_from:now,valid_until:"",status:"active",created_at:now,updated_at:now,verified_by:""});
     mainRepositoryInsert_("RoleAssignments",{assignment_id:Utilities.getUuid(),user_id:userId,role_code:"STUDENT",scope_type:"class",scope_id:tenantId,institution_id:request.institution_id,assignment_status:"active",valid_from:now,valid_until:"",granted_by:actor.userId,grant_reason:"approved student registration",revoked_at:"",revoked_by:"",created_at:now,updated_at:now});
-    const db=getClassDatabaseForTenant_(tenantId);
-    repositoryAppend_(getRequiredSheet_(db,"Memberships"),{membership_id:Utilities.getUuid(),tenant_id:tenantId,user_id:userId,membership_type:"STUDENT",membership_status:"active",joined_at:now,ended_at:"",source_request_id:requestId,profile_version:1,created_at:now,updated_at:now,approved_by:actor.userId,approved_at:now});
-  });
+  const db=getClassDatabaseForTenant_(tenantId);
+  repositoryAppend_(getRequiredSheet_(db,"Memberships"),{membership_id:Utilities.getUuid(),tenant_id:tenantId,user_id:userId,membership_type:"STUDENT",membership_status:"active",joined_at:now,ended_at:"",source_request_id:requestId,profile_version:1,created_at:now,updated_at:now,approved_by:actor.userId,approved_at:now});
   writeAuditEvent_({actorUserId:actor.userId,actionCode:"STUDENT_REGISTRATION_"+decision.toUpperCase(),targetType:"membership_request",targetId:requestId,outcome:"success"});
   return {success:true,status:decision};
 }
