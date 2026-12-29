@@ -78,7 +78,7 @@ function assignUserRole_(input, actor) {
   const scopeType = String(input.scopeType || "").toLowerCase();
   const scopeId = cleanText_(input.scopeId, 1, 120);
   const institutionId = cleanText_(input.institutionId, 1, 120);
-  requireActorPermission_(actor, "role.assign", scopeType, scopeId);
+  requireActorPermission_(actor, "role.assign", "institution", institutionId);
 
   const allowedScopes = {
     CLASS_ADMIN: "tenant",
