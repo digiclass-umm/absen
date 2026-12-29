@@ -1,5 +1,7 @@
 import express from 'express';
-import admin from 'firebase-admin';
+import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { verifyBrokerSignature } from './security.mjs';
 
 const app = express();
@@ -11,9 +13,9 @@ const SIGNING_SECRET = process.env.DIGICLASS_BROKER_HMAC_SECRET;
 if (!PROJECT_ID || !WEB_API_KEY || !SIGNING_SECRET || Buffer.byteLength(SIGNING_SECRET, 'utf8') < 32) {
   throw new Error('Required broker configuration is missing.');
 }
-if (!admin.apps.length) admin.initializeApp({ projectId: PROJECT_ID });
-const firestore = admin.firestore();
-const auth = admin.auth();
+initializeApp({ projectId: PROJECT_ID });
+const firestore = getFirestore();
+const auth = getAuth();
 
 app.disable('x-powered-by');
 app.get('/healthz', (_req, res) => res.status(200).json({ ok: true }));
@@ -30,7 +32,7 @@ app.post('/v1/:operation', express.raw({ type: 'application/json', limit: '16kb'
 
   try {
     await firestore.collection('_digiclassBrokerNonces').doc(nonce).create({
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
       expiresAt: new Date(Date.now() + 10 * 60 * 1000)
     });
   } catch (_error) {
