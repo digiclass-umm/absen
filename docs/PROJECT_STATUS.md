@@ -3,60 +3,48 @@
 Tanggal pencatatan: 29 Desember 2026
 
 ## Repository
+- Repository aktif: `digiclass-umm/absen`, branch `main`.
+- Repository referensi `digiclass-umm/absensi` tetap read-only.
+- Target backend tetap proyek Google Apps Script yang sudah ada.
 
-- Repository aktif: `digiclass-umm/absen`
-- Branch utama: `main`
-- Repository referensi: `digiclass-umm/absensi` (read-only; tidak diubah).
-- Backend tetap menggunakan proyek Google Apps Script yang sudah ada.
+## Database
+- Database Utama: 19 sheet, skema versi 1.1.0. Penambahan `MembershipRequests` memisahkan pendaftaran mahasiswa dari `TenantRequests` yang khusus provisioning tenant.
+- Database Kelas: 26 sheet, skema versi 1.0.0.
+- Tenant Spreadsheet ID hanya di-resolve dari `TenantDirectory`.
+- Spreadsheet lama telah dihapus pengguna; tidak ada migrasi data lama yang diasumsikan.
 
-## Database dan spesifikasi
+## Modul GAS tersedia di repository
+- Fondasi skema dan provisioning: `MainDatabase.gs`, `ClassDatabase.gs`, `TenantProvisioningService.gs`.
+- Repository: `RepositoryCore.gs`, `DatabaseMainRepository.gs`, `DatabaseClassRepository.gs`.
+- Identitas, autentikasi, sesi, dan izin: `AccountManagementService.gs`, `AuthService.gs`, `SessionService.gs`, `AuthorizationService.gs`, `AuthRateLimitService.gs`.
+- Membership: `MembershipService.gs`.
+- Akademik: `AcademicService.gs`.
+- Presensi GPS: `AttendanceService.gs`.
+- Materi, tugas, dan kuis: `LearningService.gs`.
+- Audit dan laporan: `AuditService.gs`, `ReportService.gs`.
+- API dan antarmuka awal: `Router.gs`, `EntryPoint.gs`, `Index.html`, `Styles.html`, `Client.js.html`.
 
-- Database Utama: spesifikasi final 18 sheet.
-- Database Kelas: spesifikasi final 26 sheet.
-- Matriks relasi lintas database, validasi, integritas, provisioning, dan rekonsiliasi tersedia di `docs/CROSS_DATABASE_RELATIONSHIP_INTEGRITY_MATRIX.md`.
-- Dua Spreadsheet lama telah dihapus oleh pengguna; implementasi baru tidak mengasumsikan migrasi data lama.
+## Perbaikan integrasi terakhir
+- Pemeriksaan izin diselaraskan dengan hasil boolean `authorizeAction_`.
+- Permission tidak lagi dapat diturunkan melalui parameter browser pada endpoint CRUD akademik.
+- Status akun dibatasi pada scope institusi dan diverifikasi terhadap identifier pengguna.
+- Pendaftaran mahasiswa menggunakan sheet `MembershipRequests`, bukan `TenantRequests`.
+- Persetujuan membership membuat record Memberships dan Students.
+- Field publikasi materi/tugas/kuis disesuaikan dengan header Database Kelas.
+- Presensi mengunci pemeriksaan duplikat, validasi challenge, pencatatan, dan konsumsi challenge dalam satu critical section.
+- Koordinat GPS mentah tidak disimpan pada AttendanceRecords; akurasi dan jarak validasi tetap dicatat.
+- Submit kuis mengunci penulisan jawaban dan penutupan attempt.
+- Provisioning tenant memiliki adapter API yang membangun scope institusi dari request server-side.
 
-## Implementasi GAS di repository
+## Batas kesiapan
+- Login masih **fail-closed**: verifier kredensial belum dikonfigurasi. Tidak ada fallback SHA-256/HMAC yang tidak layak untuk password/PIN.
+- Mekanisme transport autentikasi produksi belum diaktifkan.
+- Kode belum diuji di runtime Google Apps Script.
+- Belum diterapkan ke editor GAS aktif, belum membuat/mengubah Spreadsheet, dan belum dideploy.
+- Pemeriksaan terakhir adalah review statis dan perbaikan kontrak integrasi; bukan bukti siap produksi.
 
-### Selesai pada tahap ini
-
-- `gas/MainDatabase.gs`
-  - Mendefinisikan 18 sheet sesuai spesifikasi final.
-  - Menyediakan `initializeMainDatabase()` yang dapat dijalankan ulang dengan ID Spreadsheet dari Script Properties.
-  - Menolak header yang tidak cocok dan tidak menghapus data.
-  - Menyediakan `validateMainDatabaseSchema()` untuk pemeriksaan read-only.
-  - Menyediakan validator skema bersama yang juga digunakan Database Kelas.
-- `gas/ClassDatabase.gs`
-  - Mendefinisikan 26 sheet sesuai spesifikasi final.
-  - Menyediakan initializer internal untuk provisioning tenant tepercaya.
-  - Memeriksa metadata tenant secara idempoten dan menolak metadata ganda/tidak cocok.
-  - Menyelesaikan Spreadsheet tenant hanya melalui `TenantDirectory` pusat dan status tenant aktif.
-- Pemeriksaan statis terhadap spesifikasi final menemukan kecocokan nama sheet dan seluruh header:
-  - Database Utama: 18/18 sheet cocok; tidak ada header yang berbeda.
-  - Database Kelas: 26/26 sheet cocok; tidak ada header yang berbeda.
-  - Tidak ditemukan nama sheet atau kolom duplikat dalam definisi skema.
-
-## Pemeriksaan integrasi yang masih berjalan
-
-- Resolver Database Kelas telah memakai `TenantDirectory` pusat sebagai sumber Spreadsheet ID.
-- Otorisasi pengguna wajib dilakukan oleh layanan autentikasi/akses sebelum resolver tenant digunakan; resolver bukan pengganti RBAC.
-- Orkestrator provisioning, sinkronisasi membership, autentikasi, audit terintegrasi, dan pengujian runtime masih perlu dibangun.
-- Temuan integrasi akan dicatat dan ditangani paralel; tidak menghentikan pembangunan modul aplikasi yang tidak bergantung pada temuan tersebut.
-
-## Batas eksekusi
-
-- Kode pada tahap ini telah disimpan di repository, tetapi belum disalin/diterapkan ke editor GAS aktif.
-- Tidak ada fungsi GAS yang dijalankan.
-- Tidak ada Spreadsheet baru yang dibuat atau diubah.
-- Tidak ada deployment.
-- Pemeriksaan yang telah dilakukan adalah pemeriksaan statis isi repository dan kesesuaian skema, bukan pengujian runtime Google Apps Script.
-
-## Langkah implementasi berikutnya
-
-1. Bangun layanan provisioning tenant yang idempoten dan dapat dipulihkan.
-2. Bangun repository/service layer untuk Database Utama.
-3. Bangun autentikasi, sesi, dan pemeriksaan role/scope.
-4. Bangun repository/service layer Database Kelas dan sinkronisasi membership.
-5. Bangun API dispatcher dan kontrak respons.
-6. Bangun frontend dan integrasikan per modul.
-7. Jalankan pengujian integrasi/runtime sebelum deployment produksi.
+## Tahap berikutnya
+1. Menetapkan dan mengimplementasikan verifier kredensial serta transport sesi yang aman untuk GAS.
+2. Menyelesaikan kontrol scope lintas institusi/tenant dan ketahanan operasi multi-sheet.
+3. Melengkapi UI berbasis role setelah autentikasi aktif.
+4. Menjalankan pengujian terkontrol pada lingkungan GAS sebelum penerapan produksi.
