@@ -23,16 +23,28 @@ function authenticateWithSecret_(identifier, secret, context) {
   if (typeof secret !== "string" || !secret || secret.length > 512) {
     return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
   }
-  const identity = resolveLoginIdentity_(identifier);
-  if (!identity) return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
+  let normalizedIdentifier;
+  try { normalizedIdentifier = normalizeLoginIdentifier_(identifier); } catch (error) {
+    return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
+  }
+  if (isAuthIdentifierRateLimited_(normalizedIdentifier)) {
+    return { success: false, error: "AUTH_TEMPORARILY_UNAVAILABLE" };
+  }
+  const identity = resolveLoginIdentity_(normalizedIdentifier);
+  if (!identity) {
+    recordAuthRateEvent_(normalizedIdentifier, "failure", "LOGIN_INVALID");
+    return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
+  }
   const accountSecurity = mainRepositoryFind_("AccountSecurity", "user_id", identity.user.user_id);
   if (accountSecurity && accountSecurity.locked_until && Date.parse(accountSecurity.locked_until) > Date.now()) {
     return { success: false, error: "AUTH_TEMPORARILY_UNAVAILABLE" };
   }
   const verification = verifyCredentialSecret_(identity.user.user_id, secret);
   if (!verification || verification.verified !== true) {
+    recordAuthRateEvent_(normalizedIdentifier, "failure", "LOGIN_INVALID");
     return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
   }
+  recordAuthRateEvent_(normalizedIdentifier, "success", "LOGIN_SUCCESS");
   const session = createAuthSession_(identity.user.user_id, context || {});
   return {
     success: true,
