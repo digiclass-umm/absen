@@ -66,6 +66,30 @@ app.post('/v1/:operation', express.raw({ type: 'application/json', limit: '16kb'
       return res.status(200).json({ ok: true, verified: true, uid: uid });
     }
 
+    if (req.params.operation === 'rotate') {
+      const uid = requireUid(payload.uid);
+      const currentSecret = requireSecret(payload.currentSecret);
+      const newSecret = requireSecret(payload.newSecret);
+      if (currentSecret === newSecret) return res.status(400).json({ ok: false, error: 'INVALID_SECRET' });
+      const user = await auth.getUser(uid);
+      if (user.disabled) return res.status(401).json({ ok: false, error: 'INVALID_CREDENTIALS' });
+      const verifyResponse = await fetch(
+        'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + encodeURIComponent(WEB_API_KEY),
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: syntheticEmail(uid), password: currentSecret, returnSecureToken: false })
+        }
+      );
+      const verifyResult = await verifyResponse.json().catch(() => ({}));
+      if (!verifyResponse.ok || verifyResult.localId !== uid) {
+        return res.status(401).json({ ok: false, error: 'INVALID_CREDENTIALS' });
+      }
+      await auth.updateUser(uid, { password: newSecret });
+      await auth.revokeRefreshTokens(uid);
+      return res.status(200).json({ ok: true, rotated: true, uid: uid });
+    }
+
     if (req.params.operation === 'provision') {
       const uid = requireUid(payload.uid);
       const secret = requireSecret(payload.secret);
