@@ -1,0 +1,202 @@
+/**
+ * DigiClass UMM - Absen | Tenant provisioning saga.
+ * Internal-only entry points: names ending in underscore are not exposed to google.script.run.
+ * Call only after the server has authenticated the actor and authorized class.provision.
+ */
+const TENANT_PROVISIONING_PERMISSION = "class.provision";
+
+/**
+ * Provisions one tenant from an approved central TenantRequest.
+ * Safe to retry with the same requestId. A tenant is activated only after
+ * all tenant sheets and TenantMetadata have been initialized successfully.
+ */
+function provisionApprovedTenant_(requestId, actorContext) {
+  if (!requestId || typeof requestId !== "string") throw new Error("REQUEST_ID_REQUIRED");
+  assertTenantProvisioningActor_(actorContext);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error("PROVISIONING_BUSY");
+  let reservation;
+  try {
+    const main = getMainDatabase_();
+    const requests = getRequiredSheet_(main, "TenantRequests");
+    const request = findUniqueRowByValue_(requests, "request_id", requestId);
+    if (!request) throw new Error("TENANT_REQUEST_NOT_FOUND");
+    if (request.data.request_status !== "approved") throw new Error("TENANT_REQUEST_NOT_APPROVED");
+    const operations = getRequiredSheet_(main, "TenantOperations");
+    const idempotencyKey = "TENANT_PROVISION:" + requestId;
+    let operation = findRowByValue_(operations, "idempotency_key", idempotencyKey);
+    const directory = getRequiredSheet_(main, "TenantDirectory");
+    let tenant = findRowByValue_(directory, "request_id", requestId);
+    if (operation && operation.data.operation_status === "succeeded" && tenant && tenant.data.tenant_status === "active") {
+      return {success:true, tenantId:tenant.data.tenant_id, status:"active", resumed:false};
+    }
+    if (!operation) {
+      const now = new Date().toISOString();
+      const tenantId = Utilities.getUuid();
+      const operationId = Utilities.getUuid();
+      const tenantCode = String(request.data.requested_tenant_code || "").trim();
+      const tenantName = String(request.data.requested_tenant_name || "").trim();
+      if (!tenantCode || !tenantName) throw new Error("TENANT_REQUEST_DATA_INCOMPLETE");
+      if (findRowByValue_(directory, "tenant_code", tenantCode)) throw new Error("TENANT_CODE_ALREADY_EXISTS");
+      appendObjectRow_(directory, {
+        tenant_id:tenantId, institution_id:request.data.institution_id,
+        organizational_unit_id:request.data.organizational_unit_id, request_id:requestId,
+        tenant_code:tenantCode, tenant_name:tenantName, spreadsheet_id:"",
+        schema_version:CLASS_DATABASE_SCHEMA_VERSION, tenant_status:"provisioning",
+        provisioning_operation_id:operationId, activated_at:"", suspended_at:"",
+        last_health_check_at:"", last_health_status:"pending", created_at:now,
+        updated_at:now, created_by:actorContext.user_id, updated_by:actorContext.user_id
+      });
+      appendObjectRow_(operations, {
+        operation_id:operationId, tenant_id:tenantId, request_id:requestId,
+        operation_type:"tenant_provision", idempotency_key:idempotencyKey,
+        operation_status:"running", current_step:"reserved", attempt_count:1,
+        started_at:now, completed_at:"", last_error_code:"", last_error_summary:"",
+        correlation_id:Utilities.getUuid(), created_at:now, updated_at:now,
+        initiated_by:actorContext.user_id
+      });
+      operation = findRowByValue_(operations, "idempotency_key", idempotencyKey);
+      tenant = findRowByValue_(directory, "request_id", requestId);
+    } else {
+      if (!tenant || tenant.data.tenant_id !== operation.data.tenant_id) throw new Error("PROVISIONING_RECORDS_INCONSISTENT");
+      if (operation.data.operation_status === "succeeded") throw new Error("PROVISIONING_STATE_INCONSISTENT");
+      updateObjectRow_(operations, operation.rowNumber, {
+        operation_status:"running", attempt_count:Number(operation.data.attempt_count || 0)+1,
+        updated_at:new Date().toISOString(), last_error_code:"", last_error_summary:""
+      });
+    }
+    reservation = {tenantId:tenant.data.tenant_id, operationId:operation.data.operation_id,
+      tenantCode:tenant.data.tenant_code, tenantName:tenant.data.tenant_name,
+      institutionId:tenant.data.institution_id, organizationalUnitId:tenant.data.organizational_unit_id,
+      spreadsheetId:tenant.data.spreadsheet_id || "", operationRow:operation.rowNumber,
+      directoryRow:tenant.rowNumber};
+  } finally {
+    lock.releaseLock();
+  }
+
+  try {
+    let spreadsheetId = reservation.spreadsheetId;
+    if (!spreadsheetId) {
+      const ss = SpreadsheetApp.create("DigiClass UMM - " + reservation.tenantName);
+      spreadsheetId = ss.getId();
+      updateTenantProvisioningProgress_(reservation, {spreadsheet_id:spreadsheetId}, "spreadsheet_created");
+    }
+    const tenantMetadata = {
+      tenant_id:reservation.tenantId, tenant_code:reservation.tenantCode,
+      tenant_name:reservation.tenantName, institution_id:reservation.institutionId,
+      organizational_unit_id:reservation.organizationalUnitId
+    };
+    initializeClassDatabaseForProvisioning_(spreadsheetId, tenantMetadata);
+    updateTenantProvisioningProgress_(reservation, {}, "schema_initialized");
+    const tenantDb = SpreadsheetApp.openById(spreadsheetId);
+    const schemaResult = validateSchemaSheets_(tenantDb, CLASS_DATABASE_SCHEMA);
+    if (!schemaResult.valid) throw new Error("TENANT_SCHEMA_VALIDATION_FAILED");
+    const metadataSheet = getRequiredSheet_(tenantDb, "TenantMetadata");
+    const metadata = findUniqueRowByValue_(metadataSheet, "tenant_id", reservation.tenantId);
+    if (!metadata || metadata.data.tenant_status !== "provisioning") throw new Error("TENANT_METADATA_VALIDATION_FAILED");
+    const now = new Date().toISOString();
+    metadataSheet.getRange(metadata.rowNumber, 8).setValue("active");
+    metadataSheet.getRange(metadata.rowNumber, 10).setValue(now);
+    metadataSheet.getRange(metadata.rowNumber, 11).setValue(now);
+    const main = getMainDatabase_();
+    const directory = getRequiredSheet_(main, "TenantDirectory");
+    updateObjectRow_(directory, reservation.directoryRow, {
+      spreadsheet_id:spreadsheetId, tenant_status:"active", activated_at:now,
+      last_health_check_at:now, last_health_status:"healthy", updated_at:now, updated_by:actorContext.user_id
+    });
+    const operations = getRequiredSheet_(main, "TenantOperations");
+    updateObjectRow_(operations, reservation.operationRow, {
+      operation_status:"succeeded", current_step:"completed", completed_at:now,
+      updated_at:now, last_error_code:"", last_error_summary:""
+    });
+    appendObjectRow_(getRequiredSheet_(main, "AuditLog"), {
+      audit_id:Utilities.getUuid(), occurred_at:now, actor_user_id:actorContext.user_id,
+      actor_role_snapshot:"SUPER_ADMIN", action_code:"tenant.provision", target_type:"tenant",
+      target_id:reservation.tenantId, outcome:"success", reason_code:"APPROVED_REQUEST",
+      correlation_id:"", source_component:"TenantProvisioningService",
+      detail_json:JSON.stringify({request_id:requestId, operation_id:reservation.operationId})
+    });
+    return {success:true, tenantId:reservation.tenantId, status:"active", sheetCount:schemaResult.sheetCount, resumed:true};
+  } catch (error) {
+    markTenantProvisioningNeedsReconciliation_(reservation, error);
+    throw new Error("TENANT_PROVISIONING_NEEDS_RECONCILIATION");
+  }
+}
+
+/** Internal guard. actorContext must come from the trusted authorization service. */
+function assertTenantProvisioningActor_(actorContext) {
+  if (!actorContext || !actorContext.user_id || !Array.isArray(actorContext.permissions) ||
+      actorContext.permissions.indexOf(TENANT_PROVISIONING_PERMISSION) < 0) {
+    throw new Error("FORBIDDEN");
+  }
+}
+
+function updateTenantProvisioningProgress_(reservation, directoryPatch, step) {
+  const main = getMainDatabase_();
+  if (directoryPatch && Object.keys(directoryPatch).length) {
+    updateObjectRow_(getRequiredSheet_(main, "TenantDirectory"), reservation.directoryRow,
+      Object.assign({}, directoryPatch, {updated_at:new Date().toISOString()}));
+  }
+  updateObjectRow_(getRequiredSheet_(main, "TenantOperations"), reservation.operationRow, {
+    current_step:step, updated_at:new Date().toISOString()
+  });
+}
+
+function markTenantProvisioningNeedsReconciliation_(reservation, error) {
+  try {
+    const main = getMainDatabase_();
+    const now = new Date().toISOString();
+    updateObjectRow_(getRequiredSheet_(main, "TenantOperations"), reservation.operationRow, {
+      operation_status:"needs_reconciliation", current_step:"needs_reconciliation",
+      last_error_code:"PROVISIONING_STEP_FAILED",
+      last_error_summary:String(error && error.message || "Unknown error").slice(0,240), updated_at:now
+    });
+    updateObjectRow_(getRequiredSheet_(main, "TenantDirectory"), reservation.directoryRow, {
+      tenant_status:"provisioning", last_health_check_at:now, last_health_status:"needs_reconciliation", updated_at:now
+    });
+  } catch (ignored) { /* Preserve the original failure; recovery can inspect persisted operation rows. */ }
+}
+
+function getRequiredSheet_(spreadsheet, name) {
+  const sheet = spreadsheet.getSheetByName(name);
+  if (!sheet) throw new Error("REQUIRED_SHEET_MISSING:" + name);
+  return sheet;
+}
+
+function readSheetObjects_(sheet) {
+  const values = sheet.getDataRange().getValues();
+  if (!values.length) return {headers:[], rows:[]};
+  const headers = values[0].map(String);
+  return {headers:headers, rows:values.slice(1).map(function(row, index) {
+    const data = {}; headers.forEach(function(header, col) { data[header] = row[col]; });
+    return {rowNumber:index + 2, data:data};
+  }).filter(function(item) { return item.data[headers[0]] !== ""; })};
+}
+
+function findRowByValue_(sheet, columnName, value) {
+  const table = readSheetObjects_(sheet);
+  if (table.headers.indexOf(columnName) < 0) throw new Error("COLUMN_NOT_FOUND:" + columnName);
+  const matches = table.rows.filter(function(item) { return String(item.data[columnName]) === String(value); });
+  if (matches.length > 1) throw new Error("DUPLICATE_KEY:" + columnName);
+  return matches.length ? matches[0] : null;
+}
+
+function findUniqueRowByValue_(sheet, columnName, value) {
+  return findRowByValue_(sheet, columnName, value);
+}
+
+function appendObjectRow_(sheet, data) {
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0];
+  const row = headers.map(function(header) { return Object.prototype.hasOwnProperty.call(data, header) ? data[header] : ""; });
+  sheet.appendRow(row);
+}
+
+function updateObjectRow_(sheet, rowNumber, patch) {
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0];
+  const range = sheet.getRange(rowNumber, 1, 1, headers.length);
+  const row = range.getValues()[0];
+  headers.forEach(function(header, index) {
+    if (Object.prototype.hasOwnProperty.call(patch, header)) row[index] = patch[header];
+  });
+  range.setValues([row]);
+}
