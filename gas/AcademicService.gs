@@ -1,6 +1,6 @@
 /** Academic master data and teaching workflow operations within a tenant. */
 function tenantCreateRecord_(tenantId, sheetName, record, actor, permission) {
-  requireActorPermission_(actor,permission||"course.manage","tenant",tenantId);
+  requireTenantActorPermission_(actor,permission||"course.manage",tenantId);
   const db=getClassDatabaseForTenant_(tenantId), now=new Date().toISOString();
   const safe=Object.assign({},record); const headers=repositoryReadTable_(getRequiredSheet_(db,sheetName)).headers; if(headers.indexOf("created_at")>=0)safe.created_at=now; if(headers.indexOf("updated_at")>=0)safe.updated_at=now; if(headers.indexOf("created_by")>=0)safe.created_by=actor.userId;
   const keyField=CLASS_RECORD_KEYS_[sheetName]; if(!keyField) throw new Error("ENTITY_NOT_SUPPORTED");
@@ -10,13 +10,13 @@ function tenantCreateRecord_(tenantId, sheetName, record, actor, permission) {
   return {id:safe[keyField]};
 }
 function tenantUpdateRecord_(tenantId,sheetName,keyValue,patch,actor,permission) {
-  requireActorPermission_(actor,permission||"course.manage","tenant",tenantId);
+  requireTenantActorPermission_(actor,permission||"course.manage",tenantId);
   const key=CLASS_RECORD_KEYS_[sheetName]; if(!key) throw new Error("ENTITY_NOT_SUPPORTED");
   const safe=Object.assign({},patch); delete safe.created_at; delete safe.created_by; const db=getClassDatabaseForTenant_(tenantId); if(repositoryReadTable_(getRequiredSheet_(db,sheetName)).headers.indexOf("updated_at")>=0)safe.updated_at=new Date().toISOString(); repositoryWithLock_(function(){repositoryUpdateByKey_(getRequiredSheet_(db,sheetName),key,keyValue,safe);});
   writeTenantAudit_(db,actor.userId,"UPDATE_"+sheetName.toUpperCase(),key,keyValue,"success"); return {success:true};
 }
 function tenantListRecords_(tenantId,sheetName,filters,actor,permission,limit) {
-  requireActorPermission_(actor,permission||"course.read","tenant",tenantId);
+  requireTenantActorPermission_(actor,permission||"course.read",tenantId);
   if(!CLASS_RECORD_KEYS_[sheetName]) throw new Error("ENTITY_NOT_SUPPORTED");
   return repositoryList_(getRequiredSheet_(getClassDatabaseForTenant_(tenantId),sheetName),filters||{},limit||500);
 }
