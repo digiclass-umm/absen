@@ -35,8 +35,11 @@ app.post('/v1/:operation', express.raw({ type: 'application/json', limit: '16kb'
       createdAt: FieldValue.serverTimestamp(),
       expiresAt: new Date(Date.now() + 10 * 60 * 1000)
     });
-  } catch (_error) {
-    return res.status(409).json({ ok: false, error: 'REQUEST_REPLAYED' });
+  } catch (error) {
+    if (error && (error.code === 6 || error.code === 'already-exists')) {
+      return res.status(409).json({ ok: false, error: 'REQUEST_REPLAYED' });
+    }
+    return res.status(503).json({ ok: false, error: 'AUTH_PROVIDER_UNAVAILABLE' });
   }
 
   let payload;
