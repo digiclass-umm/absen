@@ -257,7 +257,11 @@ function assertAssignmentSubmissionWindow_(assignment, nowMs) {
   if (!assignment || assignment.assignment_status !== "published") throw new Error("RESOURCE_NOT_AVAILABLE");
   const opensAt = assignment.available_from ? Date.parse(assignment.available_from) : 0;
   const dueAt = assignment.due_at ? Date.parse(assignment.due_at) : Infinity;
-  if ((opensAt && nowMs < opensAt) || (!assignment.late_submission_allowed && nowMs > dueAt)) {
+  if ((assignment.available_from && !isFinite(opensAt)) || (assignment.due_at && !isFinite(dueAt))) {
+    throw new Error("VALIDATION_DATE");
+  }
+  const lateAllowed = String(assignment.late_submission_allowed).toLowerCase() === "true";
+  if ((opensAt && nowMs < opensAt) || (!lateAllowed && nowMs > dueAt)) {
     throw new Error("SUBMISSION_WINDOW_CLOSED");
   }
 }
