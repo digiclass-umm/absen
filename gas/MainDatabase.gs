@@ -170,6 +170,15 @@ const MAIN_DATABASE_SCHEMA = [
     ]
   },
   {
+    "name": "MembershipRequests",
+    "headers": [
+      "request_id", "tenant_id", "institution_id", "organizational_unit_id",
+      "full_name", "student_number", "email", "normalized_identifier",
+      "request_status", "reviewed_by", "reviewed_at", "review_note",
+      "created_at", "updated_at"
+    ]
+  },
+  {
     "name": "TenantDirectory",
     "headers": [
       "tenant_id",
