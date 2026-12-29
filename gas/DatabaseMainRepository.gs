@@ -16,3 +16,19 @@ function mainRepositoryUpdate_(sheetName, key, value, patch) {
     return repositoryUpdateByKey_(getRequiredSheet_(getMainDatabase_(), sheetName), key, value, patch);
   });
 }
+
+/**
+ * Atomically checks a logical uniqueness key and appends one or more central rows.
+ * Callers must not wrap this helper in another repositoryWithLock_ block.
+ */
+function mainRepositoryInsertBatchIfUnique_(uniqueSheetName, filters, entries) {
+  return repositoryWithLock_(function() {
+    const uniqueSheet = getRequiredSheet_(getMainDatabase_(), uniqueSheetName);
+    const matches = repositoryList_(uniqueSheet, filters || {}, 2);
+    if (matches.length) return { inserted: false, existing: matches[0] };
+    (entries || []).forEach(function(entry) {
+      repositoryAppend_(getRequiredSheet_(getMainDatabase_(), entry.sheetName), entry.record);
+    });
+    return { inserted: true, existing: null };
+  });
+}
