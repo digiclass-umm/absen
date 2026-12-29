@@ -45,9 +45,11 @@ Tanggal pencatatan: 29 Desember 2026
 
 ## Validasi otomatis
 - Ditambahkan `scripts/validate-project.mjs` untuk memeriksa sintaks file GAS, permukaan fungsi publik, resolusi helper, jumlah/keunikan skema, target router, dan penguncian autentikasi.
+- Ditambahkan unit test geometri presensi pada `tests/attendance-geometry.test.mjs` (Haversine, batas koordinat, dan status sesi).
+- Presensi kini mengulang validasi sesi, membership, mahasiswa, offering, ruangan, akurasi GPS, dan geofence di dalam lock yang sama dengan pengecekan duplikasi, pencatatan, serta konsumsi challenge. Pembukaan sesi dan penerbitan challenge juga memeriksa ulang status sesi di dalam lock.
 - Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
-- Workflow akan memberikan hasil eksekusi CI setelah commit tersedia; pembuatan workflow belum dianggap sebagai bukti bahwa pemeriksaan telah lulus.
+- Status CI terbaru perlu dibaca dari hasil workflow setelah commit terakhir; kegagalan awal berasal dari pemeriksaan Web Storage yang terlalu luas dan ekspresi regex pada skrip validasi, lalu diperbaiki.
 
 ## Batas kesiapan
 - Login masih **fail-closed**: verifier kredensial belum dikonfigurasi. Tidak ada fallback SHA-256/HMAC yang tidak layak untuk password/PIN.
