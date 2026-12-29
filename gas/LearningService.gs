@@ -6,7 +6,7 @@ function publishLearningResource_(tenantId, sheetName, id, status, actor) {
   if (["published", "draft", "archived"].indexOf(String(status)) < 0) {
     throw new Error("VALIDATION_PUBLICATION_STATUS");
   }
-  requireActorPermission_(actor, "content.manage", "tenant", tenantId);
+  requireTenantActorPermission_(actor, "content.manage", tenantId);
   const key = CLASS_RECORD_KEYS_[sheetName];
   const db = getClassDatabaseForTenant_(tenantId);
   const now = new Date().toISOString();
@@ -74,7 +74,7 @@ function submitAssignment_(tenantId, assignmentId, actor, submission) {
 }
 
 function gradeAssignmentSubmission_(tenantId, submissionId, score, feedback, actor) {
-  requireActorPermission_(actor, "assignment_work.grade", "tenant", tenantId);
+  requireTenantActorPermission_(actor, "assignment_work.grade", tenantId);
   const db = getClassDatabaseForTenant_(tenantId);
   const submissions = getRequiredSheet_(db, "AssignmentSubmissions");
   const initial = repositoryFindOne_(submissions, "submission_id", submissionId);
