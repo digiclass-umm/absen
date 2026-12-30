@@ -348,3 +348,115 @@ function listAssignmentSubmissions_(tenantId, assignmentId, actor) {
     return (Date.parse(b.submittedAt || "") || 0)-(Date.parse(a.submittedAt || "") || 0);
   });
 }
+
+
+/** Lecturer quiz authoring. Quizzes remain drafts until explicitly published. */
+function createQuiz_(tenantId, input, actor) {
+  requireTenantActorPermission_(actor, "quiz.manage", tenantId);
+  input=input||{};
+  const offeringId=String(input.offeringId||"").trim();
+  const title=cleanText_(input.title,2,160);
+  const instructions=String(input.instructions||"").trim().slice(0,4000);
+  const duration=Number(input.durationMinutes||30);
+  const attempts=Number(input.maxAttempts||1);
+  const maxScore=Number(input.maxScore||100);
+  if(!isFinite(duration)||duration<1||duration>240||!Number.isInteger(duration))throw new Error("VALIDATION_FAILED");
+  if(!isFinite(attempts)||attempts<1||attempts>10||!Number.isInteger(attempts))throw new Error("VALIDATION_FAILED");
+  if(!isFinite(maxScore)||maxScore<=0||maxScore>1000)throw new Error("VALIDATION_SCORE");
+  const db=getClassDatabaseForTenant_(tenantId);
+  const offering=repositoryFindOne_(getRequiredSheet_(db,"CourseOfferings"),"offering_id",offeringId);
+  if(!offering)throw new Error("RESOURCE_NOT_AVAILABLE");
+  assertLecturerAssignedToOffering_(db,offeringId,actor.userId);
+  const now=new Date().toISOString();
+  const quiz={
+    quiz_id:Utilities.getUuid(),offering_id:offeringId,title:title,instructions:instructions,
+    version_number:1,available_from:String(input.availableFrom||""),available_until:String(input.availableUntil||""),
+    duration_minutes:duration,max_attempts:attempts,shuffle_questions:false,shuffle_options:false,
+    result_release_policy:"manual",max_score:maxScore,quiz_status:"draft",created_by:actor.userId,
+    published_at:"",created_at:now,updated_at:now
+  };
+  repositoryWithLock_(function(){repositoryAppend_(getRequiredSheet_(db,"Quizzes"),quiz);});
+  writeTenantAudit_(db,actor.userId,"QUIZ_CREATED","quiz",quiz.quiz_id,"success");
+  return {quizId:quiz.quiz_id,status:"draft"};
+}
+
+/** Add one question to a draft quiz; answer keys are retained server-side only. */
+function addQuizQuestion_(tenantId, input, actor) {
+  requireTenantActorPermission_(actor,"quiz.manage",tenantId);
+  input=input||{};
+  const db=getClassDatabaseForTenant_(tenantId);
+  const quiz=repositoryFindOne_(getRequiredSheet_(db,"Quizzes"),"quiz_id",String(input.quizId||""));
+  if(!quiz||quiz.quiz_status!=="draft")throw new Error("RESOURCE_NOT_AVAILABLE");
+  assertLecturerAssignedToOffering_(db,quiz.offering_id,actor.userId);
+  const text=cleanText_(input.questionText,2,4000);
+  const type=String(input.questionType||"essay");
+  if(["single_choice","multiple_choice","short_answer","essay"].indexOf(type)<0)throw new Error("VALIDATION_FAILED");
+  const points=Number(input.points||1);
+  if(!isFinite(points)||points<=0||points>1000)throw new Error("VALIDATION_SCORE");
+  const options=Array.isArray(input.options)?input.options:[];
+  if((type==="single_choice"||type==="multiple_choice")&&(options.length<2||options.length>12))throw new Error("VALIDATION_FAILED");
+  const answerKey=input.answerKey;
+  if((type==="single_choice"||type==="multiple_choice")&&(answerKey===undefined||answerKey===null||String(answerKey).trim()===""))throw new Error("VALIDATION_FAILED");
+  const sheet=getRequiredSheet_(db,"QuizQuestions");
+  const existing=repositoryList_(sheet,{quiz_id:quiz.quiz_id},500);
+  const now=new Date().toISOString();
+  const question={
+    question_id:Utilities.getUuid(),quiz_id:quiz.quiz_id,question_version:Number(quiz.version_number)||1,
+    sequence_number:existing.length+1,question_type:type,question_text:text,
+    options_json:JSON.stringify(options),answer_key_json:answerKey===undefined?"":JSON.stringify(answerKey),
+    points:points,is_required:input.required!==false,explanation:String(input.explanation||"").slice(0,2000),
+    created_at:now,updated_at:now
+  };
+  repositoryWithLock_(function(){repositoryAppend_(sheet,question);});
+  writeTenantAudit_(db,actor.userId,"QUIZ_QUESTION_ADDED","quiz_question",question.question_id,"success");
+  return {questionId:question.question_id,sequence:question.sequence_number};
+}
+
+/** Lecturer-scoped quiz attempt and answer projection for manual grading. */
+function listQuizSubmissions_(tenantId,quizId,actor) {
+  requireTenantActorPermission_(actor,"quiz.grade",tenantId);
+  const db=getClassDatabaseForTenant_(tenantId);
+  const quiz=repositoryFindOne_(getRequiredSheet_(db,"Quizzes"),"quiz_id",quizId);
+  if(!quiz)throw new Error("RESOURCE_NOT_AVAILABLE");
+  assertLecturerAssignedToOffering_(db,quiz.offering_id,actor.userId);
+  const questions=repositoryList_(getRequiredSheet_(db,"QuizQuestions"),{quiz_id:quizId},500);
+  const qById={};questions.forEach(function(q){qById[String(q.question_id)]=q;});
+  const attempts=repositoryList_(getRequiredSheet_(db,"QuizAttempts"),{quiz_id:quizId},5000)
+    .filter(function(a){return ["submitted","graded"].indexOf(String(a.attempt_status))>=0;});
+  const answers=repositoryList_(getRequiredSheet_(db,"QuizAnswers"),{},10000);
+  const users=mainRepositoryList_("Users",{});
+  const userById={};users.forEach(function(u){userById[String(u.user_id)]=u;});
+  return attempts.map(function(attempt){
+    const user=userById[String(attempt.student_user_id)]||{};
+    return {
+      attemptId:attempt.attempt_id,studentName:user.preferred_name||user.full_name||"Mahasiswa",
+      status:attempt.attempt_status,submittedAt:attempt.submitted_at,score:attempt.final_score,
+      answers:answers.filter(function(a){return String(a.attempt_id)===String(attempt.attempt_id);}).map(function(a){
+        const q=qById[String(a.question_id)]||{};let value=a.answer_payload;
+        try{value=JSON.parse(value);}catch(ignored){}
+        return {questionId:a.question_id,questionText:q.question_text||"",questionType:q.question_type||"",
+          points:Number(q.points)||0,answer:value,feedback:a.feedback||""};
+      })
+    };
+  });
+}
+
+/** Finalize lecturer-reviewed quiz score within the quiz maximum. */
+function gradeQuizAttempt_(tenantId,attemptId,score,feedback,actor) {
+  requireTenantActorPermission_(actor,"quiz.grade",tenantId);
+  const db=getClassDatabaseForTenant_(tenantId);
+  const attempts=getRequiredSheet_(db,"QuizAttempts");
+  const attempt=repositoryFindOne_(attempts,"attempt_id",attemptId);
+  if(!attempt||["submitted","graded"].indexOf(String(attempt.attempt_status))<0)throw new Error("RESOURCE_NOT_AVAILABLE");
+  const quiz=repositoryFindOne_(getRequiredSheet_(db,"Quizzes"),"quiz_id",attempt.quiz_id);
+  if(!quiz)throw new Error("RESOURCE_NOT_AVAILABLE");
+  assertLecturerAssignedToOffering_(db,quiz.offering_id,actor.userId);
+  const numeric=Number(score),maximum=Number(quiz.max_score)||100;
+  if(!isFinite(numeric)||numeric<0||numeric>maximum)throw new Error("VALIDATION_SCORE");
+  const now=new Date().toISOString();
+  repositoryWithLock_(function(){repositoryUpdateByKey_(attempts,"attempt_id",attemptId,{
+    attempt_status:"graded",final_score:numeric,graded_by:actor.userId,graded_at:now,updated_at:now
+  });});
+  writeTenantAudit_(db,actor.userId,"QUIZ_ATTEMPT_GRADED","quiz_attempt",attemptId,"success");
+  return {attemptId:attemptId,score:numeric,gradedAt:now};
+}
