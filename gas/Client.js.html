@@ -551,14 +551,23 @@ const DigiClassApi = {
       quiz.questions.forEach(function(question,index){
         const wrap=document.createElement("label");wrap.className="quiz-question";
         const prompt=document.createElement("strong");prompt.textContent=(index+1)+". "+question.text;
-        const answer=document.createElement("textarea");answer.required=question.required===true;answer.rows=3;answer.placeholder="Tulis jawaban Anda…";
         wrap.append(prompt);
-        if(Array.isArray(question.options)&&question.options.length){
-          const options=document.createElement("small");
-          options.textContent="Pilihan: "+question.options.map(function(option){return typeof option==="string"?option:(option.label||option.text||option.value||JSON.stringify(option));}).join(" • ");
-          wrap.appendChild(options);
+        let readValue,hasValue;
+        const options=Array.isArray(question.options)?question.options:[];
+        if(question.type==="single_choice"){
+          const select=document.createElement("select");select.required=question.required===true;
+          const blank=document.createElement("option");blank.value="";blank.textContent="Pilih jawaban";select.appendChild(blank);
+          options.forEach(function(option){const value=typeof option==="string"?option:(option.value||option.id||option.label||option.text||"");const label=typeof option==="string"?option:(option.label||option.text||String(value));const opt=document.createElement("option");opt.value=String(value);opt.textContent=String(label);select.appendChild(opt);});
+          wrap.appendChild(select);readValue=function(){return select.value;};hasValue=function(){return !!select.value;};
+        } else if(question.type==="multiple_choice"){
+          const choices=document.createElement("div");choices.className="quiz-options";const boxes=[];
+          options.forEach(function(option){const value=typeof option==="string"?option:(option.value||option.id||option.label||option.text||"");const label=typeof option==="string"?option:(option.label||option.text||String(value));const row=document.createElement("label"),box=document.createElement("input");box.type="checkbox";box.value=String(value);row.append(box,document.createTextNode(String(label)));choices.appendChild(row);boxes.push(box);});
+          wrap.appendChild(choices);readValue=function(){return boxes.filter(function(box){return box.checked;}).map(function(box){return box.value;});};hasValue=function(){return boxes.some(function(box){return box.checked;});};
+        } else {
+          const answer=document.createElement("textarea");answer.required=question.required===true;answer.rows=3;answer.placeholder="Tulis jawaban Anda…";
+          wrap.appendChild(answer);readValue=function(){return answer.value.trim();};hasValue=function(){return answer.value.trim()!=="";};
         }
-        wrap.appendChild(answer);form.appendChild(wrap);fields.push({questionId:question.questionId,input:answer});
+        form.appendChild(wrap);fields.push({questionId:question.questionId,read:readValue,hasValue:hasValue,required:question.required===true});
       });
       const submit=actionButton("Kirim jawaban",function(){}, "primary-button");
       submit.type="submit";form.appendChild(submit);
@@ -566,7 +575,8 @@ const DigiClassApi = {
         event.preventDefault();
         if(!window.confirm("Kirim jawaban sekarang? Jawaban yang sudah dikirim tidak dapat diubah."))return;
         submit.disabled=true;
-        const answers=fields.filter(function(field){return field.input.value.trim()!=="";}).map(function(field){return {questionId:field.questionId,answer:field.input.value};});
+        if(fields.some(function(field){return field.required&&!field.hasValue();})){submit.disabled=false;window.alert("Lengkapi semua soal wajib sebelum mengirim.");return;}
+        const answers=fields.filter(function(field){return field.hasValue();}).map(function(field){return {questionId:field.questionId,answer:field.read()};});
         api("quiz.submit",{tenantId:state.tenantId,attemptId:attempt.attemptId,answers:answers}).then(function(saved){
           if(!saved||!saved.success)throw new Error(saved&&saved.error||"QUIZ_SUBMIT_FAILED");
           form.replaceChildren();form.appendChild(makeEmpty("Jawaban kuis berhasil dikirim. Waktu pengiriman: "+new Date(saved.data.submittedAt||saved.serverTime).toLocaleString("id-ID")+"."));
