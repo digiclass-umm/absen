@@ -318,17 +318,30 @@ const DigiClassApi = {
       if(!r||!r.success)throw new Error(r&&r.error||"TENANT_REQUEST_LIST_FAILED");
       const rows=Array.isArray(r.data)?r.data:[].filter(function(x){return x.status==="pending";});
       requestList.replaceChildren();
-      const pending=rows.filter(function(x){return x.status==="pending";});
-      if(!pending.length)requestList.appendChild(makeEmpty("Tidak ada permohonan tenant yang menunggu peninjauan."));
-      pending.forEach(function(row){
+      const actionable=rows.filter(function(x){return x.status==="pending"||x.status==="approved";});
+      if(!actionable.length)requestList.appendChild(makeEmpty("Tidak ada permohonan tenant yang menunggu peninjauan atau provisioning."));
+      actionable.forEach(function(row){
         const item=document.createElement("section");item.className="data-item";
         const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
-        title.textContent=row.tenantName||row.tenantCode;meta.textContent="Kode: "+row.tenantCode+" • Alasan: "+(row.reason||"Tidak dicantumkan");
+        title.textContent=row.tenantName||row.tenantCode;meta.textContent="Kode: "+row.tenantCode+" • Status: "+row.status+" • Alasan: "+(row.reason||"Tidak dicantumkan");
         info.append(title,meta);item.appendChild(info);
         const actions=document.createElement("div");actions.className="item-actions";
-        const approve=actionButton("Setujui",function(){reviewTenant(row,"approved",approve,reject);},"primary-button");
-        const reject=actionButton("Tolak",function(){reviewTenant(row,"rejected",approve,reject);},"secondary-button");
-        actions.append(approve,reject);item.appendChild(actions);requestList.appendChild(item);
+        if(row.status==="pending"){
+          const approve=actionButton("Setujui",function(){reviewTenant(row,"approved",approve,reject);},"primary-button");
+          const reject=actionButton("Tolak",function(){reviewTenant(row,"rejected",approve,reject);},"secondary-button");
+          actions.append(approve,reject);
+        } else {
+          const provision=actionButton("Buat ruang kelas",function(){
+            provision.disabled=true;provision.textContent="Sedang diproses…";
+            api("tenant.provision",{requestId:row.requestId}).then(function(result){
+              if(!result||!result.success)throw new Error(result&&result.error||"TENANT_PROVISION_FAILED");
+              window.alert("Ruang kelas berhasil disiapkan. Status: "+result.data.status);renderPage();
+            }).catch(function(err){provision.disabled=false;provision.textContent="Coba provisioning lagi";window.alert("Provisioning belum berhasil: "+err.message);});
+          },"primary-button");
+          actions.appendChild(provision);
+        }
+        if(actions.childNodes.length)item.appendChild(actions);
+        requestList.appendChild(item);
       });
     }).catch(function(err){requestList.replaceChildren(makeEmpty("Permohonan tidak dapat dimuat: "+err.message));});
     function reviewTenant(row,decision,approve,reject){
