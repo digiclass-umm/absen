@@ -277,3 +277,6 @@ Tanggal pencatatan: 31 Desember 2026
 - Pengiriman notifikasi dijalankan sebagai efek samping best-effort: tenant yang belum menjalankan migrasi 1.4.0 atau mengalami gangguan penulisan notifikasi tidak akan menghambat presensi, penilaian, publikasi materi, pengumuman, maupun agenda akademik.
 
 - Dashboard presensi dosen menyediakan daftar mahasiswa per sesi beserta rekap jumlah hadir (termasuk terlambat), izin/sakit, dan tanpa keterangan. Data roster dibatasi pada mahasiswa aktif di kelas, keanggotaan tenant aktif, serta penugasan dosen pada sesi yang dipilih.
+
+- Rekap presensi dosen kini menolak data ambigu apabila ditemukan lebih dari satu membership aktif per pengguna dalam tenant, lebih dari satu record mahasiswa aktif untuk pengguna yang sama pada kelas, atau lebih dari satu catatan presensi per mahasiswa pada sesi yang sama. API mengembalikan kode aman `ATTENDANCE_ROSTER_INCONSISTENT` alih-alih memilih salah satu baris secara diam-diam.
+- Tes kontrak memverifikasi perlindungan data ganda pada membership, roster, dan catatan presensi. GitHub Actions berhasil pada commit validasi integritas dan pengujian terkait; belum ada perubahan data produksi atau deployment GAS.
