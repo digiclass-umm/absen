@@ -98,3 +98,45 @@ test("akun nonaktif tidak memperoleh akses walau role masih aktif", () => {
   assert.equal(sandbox.authorizeTenantAction_("u1", "course.manage", "t1"), false);
   fixtures.users[0].account_status = "active";
 });
+
+
+test("kewenangan presensi mengikuti peran dan prinsip least privilege", () => {
+  const permissions = sandbox.ROLE_PERMISSION_MAP_;
+  assert.ok(permissions.STUDENT.includes("attendance.submit"));
+  assert.ok(permissions.STUDENT.includes("attendance.read_own"));
+  assert.ok(!permissions.STUDENT.includes("attendance.session.open"));
+  assert.ok(!permissions.STUDENT.includes("attendance.read_class"));
+  assert.ok(!permissions.STUDENT.includes("report.read"));
+
+  assert.ok(permissions.LECTURER.includes("attendance.session.open"));
+  assert.ok(permissions.LECTURER.includes("attendance.session.close"));
+  assert.ok(permissions.LECTURER.includes("attendance.read_class"));
+  assert.ok(!permissions.LECTURER.includes("attendance.submit"));
+  assert.ok(!permissions.LECTURER.includes("attendance.correct"));
+
+  assert.ok(permissions.CLASS_ADMIN.includes("attendance.read_class"));
+  assert.ok(permissions.CLASS_ADMIN.includes("report.read"));
+  assert.ok(!permissions.CLASS_ADMIN.includes("attendance.session.open"));
+  assert.ok(!permissions.CLASS_ADMIN.includes("attendance.submit"));
+  assert.ok(!permissions.CLASS_ADMIN.includes("attendance.correct"));
+
+  assert.ok(permissions.SUPER_ADMIN.includes("attendance.session.open"));
+  assert.ok(permissions.SUPER_ADMIN.includes("attendance.correct"));
+  assert.ok(!permissions.SUPER_ADMIN.includes("attendance.submit"));
+});
+
+test("dosen hanya dapat membuka presensi pada tenant yang menjadi scope penugasannya", () => {
+  fixtures.assignments = [assignment("LECTURER", "tenant", "t1")];
+  assert.equal(sandbox.authorizeTenantAction_("u1", "attendance.session.open", "t1"), true);
+  assert.equal(sandbox.authorizeTenantAction_("u1", "attendance.session.open", "t2"), false);
+  assert.equal(sandbox.authorizeTenantAction_("u1", "attendance.read_class", "t1"), true);
+  assert.equal(sandbox.authorizeTenantAction_("u1", "attendance.read_class", "t3"), false);
+});
+
+test("Admin Kelas dapat membaca laporan tenantnya tetapi tidak membuka atau mengirim presensi", () => {
+  fixtures.assignments = [assignment("CLASS_ADMIN", "tenant", "t1")];
+  assert.equal(sandbox.authorizeTenantAction_("u1", "report.read", "t1"), true);
+  assert.equal(sandbox.authorizeTenantAction_("u1", "attendance.read_class", "t1"), true);
+  assert.equal(sandbox.authorizeTenantAction_("u1", "attendance.session.open", "t1"), false);
+  assert.equal(sandbox.authorizeTenantAction_("u1", "attendance.submit", "t1"), false);
+});
