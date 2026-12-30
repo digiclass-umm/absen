@@ -32,6 +32,10 @@ function apiDispatch(request) {
       case "assignment.listSubmissions": return apiResponse_(true,listAssignmentSubmissions_(payload.tenantId,payload.assignmentId,actor));
       case "assignment.submit": return apiResponse_(true,submitAssignment_(payload.tenantId,payload.assignmentId,actor,payload.submission));
       case "assignment.grade": return apiResponse_(true,gradeAssignmentSubmission_(payload.tenantId,payload.submissionId,payload.score,payload.feedback,actor));
+      case "quiz.create": return apiResponse_(true,createQuiz_(payload.tenantId,payload.quiz,actor));
+      case "quiz.addQuestion": return apiResponse_(true,addQuizQuestion_(payload.tenantId,payload.question,actor));
+      case "quiz.listSubmissions": return apiResponse_(true,listQuizSubmissions_(payload.tenantId,payload.quizId,actor));
+      case "quiz.grade": return apiResponse_(true,gradeQuizAttempt_(payload.tenantId,payload.attemptId,payload.score,payload.feedback,actor));
       case "quiz.get": return apiResponse_(true,getStudentQuiz_(payload.tenantId,payload.quizId,actor));
       case "quiz.start": return apiResponse_(true,startQuizAttempt_(payload.tenantId,payload.quizId,actor));
       case "quiz.submit": return apiResponse_(true,submitQuizAttempt_(payload.tenantId,payload.attemptId,payload.answers,actor));
