@@ -14,6 +14,7 @@ test("tenant directory returns safe student and lecturer projections with separa
   assert.match(body, /requireTenantActorPermission_\(actor,"course\.manage",tenantId\)/);
   assert.match(body, /membership_status:"active"/);
   assert.match(body, /account_status==="active"/);
+  assert.match(academic, /byId\[String\(row\.user_id\)\]\.account_status==="active"/);
   assert.doesNotMatch(body, /credential|password|secret|token/i);
   assert.match(router, /case "directory\.list":/);
 });
