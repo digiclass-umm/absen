@@ -319,8 +319,6 @@ const DigiClassApi = {
       (cached.periods||[]).forEach(function(x){periodList.appendChild(makeItem(x.name,(x.startDate||"—")+" sampai "+(x.endDate||"—")+" • "+x.status));});
       if(!(cached.periods||[]).length)periodList.appendChild(makeEmpty("Belum ada periode akademik."));
     }
-    previous.addEventListener("click",function(){});
-    next.addEventListener("click",function(){});
     periodSelect.addEventListener("change",load);
     load();
   }
