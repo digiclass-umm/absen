@@ -106,9 +106,9 @@ test("assignment and released quiz outcomes create in-app notifications", () => 
 });
 
 test("academic publication notifies active tenant users on first publication", () => {
-  assert.match(academic, /notifyAcademicPublication_\\(tenantId,row,recordType\\)/);
-  assert.match(academic, /before\\.publication_status!=="published"/);
-  assert.match(notifications, /function notifyAcademicPublication_\\(/);
+  assert.match(academic, /notifyAcademicPublication_\(tenantId,row,recordType\)/);
+  assert.match(academic, /before\.publication_status!=="published"/);
+  assert.match(notifications, /function notifyAcademicPublication_\(/);
   assert.match(notifications, /getAcademicEventReminderRecipients_\\(/);
   assert.match(notifications, /user\\.account_status!=="active"/);
   assert.match(notifications, /academic_event_published/);
