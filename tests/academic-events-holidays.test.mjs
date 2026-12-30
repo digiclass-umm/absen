@@ -45,6 +45,7 @@ test("calendar API exposes migration, management list, CRUD and reminders", () =
   assert.match(router, /academic\.calendar\.list/);
   assert.match(router, /academic\.calendar\.reminders\.enable/);
   assert.match(academic, /calendarSchemaReady:calendarSheetReady/);
+  assert.match(academic, /reminderSchemaReady:reminderSchemaReady/);
   assert.match(academic, /holidays:holidays/);
   assert.match(academic, /events:events/);
   assert.match(academic, /function listAcademicCalendarManagement_\(/);
