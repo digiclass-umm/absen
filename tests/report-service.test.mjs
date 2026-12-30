@@ -39,7 +39,7 @@ test("academic CSV export reuses server-scoped report and neutralizes spreadshee
   assert.match(report, /function exportAcademicSummary_\(/);
   assert.match(report, /getAcademicSummaryReport_\(tenantId,filters,actor\)/);
   assert.match(report, /function csvSafeCell_\(/);
-  assert.match(report, /report\\.export/);
-  assert.match(client, /report\\.exportAcademicSummary/);
+  assert.match(report, /report\.export/);
+  assert.match(client, /report\.exportAcademicSummary/);
   assert.match(client, /Ekspor CSV/);
 });
