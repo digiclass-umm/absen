@@ -13,6 +13,7 @@ function apiDispatch(request) {
       case "auth.logout": return apiResponse_(true,logoutCurrentSession_(token));
       case "auth.me": return apiResponse_(true,{userId:session.userId,mustChangeCredential:mustChangeCredential,authorization:getUserAuthorizationSnapshot_(session.userId)});
       case "auth.changeSecret": return apiResponse_(true,changeOwnCredentialSecret_(payload.currentSecret,payload.newSecret,actor));
+      case "account.list": return apiResponse_(true,listManagedAccounts_(payload.institutionId,actor));
       case "account.create": return apiResponse_(true,createManagedAccount_(payload,actor));
       case "account.provisionCredential": return apiResponse_(true,provisionManagedCredential_(payload.userId,payload.initialSecret,payload.credentialType,actor,payload.institutionId));
       case "account.recoverCredential": return apiResponse_(true,recoverManagedAccountCredential_(payload.userId,payload.temporarySecret,actor,payload.institutionId));
@@ -20,6 +21,7 @@ function apiDispatch(request) {
       case "account.setStatus": return apiResponse_(true,setManagedAccountStatus_(payload.userId,payload.status,actor,payload.institutionId,payload.reason));
       case "membership.review": return apiResponse_(true,reviewStudentMembership_(payload.requestId,payload.decision,payload.tenantId,actor,payload.note));
       case "membership.list": return apiResponse_(true,listMembershipRequests_(payload.tenantId,actor));
+      case "tenant.list": return apiResponse_(true,listManagedTenants_(payload.institutionId,actor));
       case "tenant.provision": return apiResponse_(true,provisionTenantForUser_(payload.requestId,session.userId));
       case "academic.create": return apiResponse_(true,tenantCreateRecord_(payload.tenantId,payload.sheetName,payload.record,actor));
       case "academic.update": return apiResponse_(true,tenantUpdateRecord_(payload.tenantId,payload.sheetName,payload.keyValue,payload.patch,actor));
