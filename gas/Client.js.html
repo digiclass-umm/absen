@@ -1,5 +1,5 @@
 <script>
-/* Session bearer stays in memory only. Never write it to localStorage/cookies. */
+/* Session bearer stays in memory only. */
 const DigiClassApi = {
   call: function(action, payload, sessionToken) {
     return new Promise(function(resolve, reject) {
@@ -165,7 +165,11 @@ const DigiClassApi = {
       if(role==="STUDENT") host.appendChild(makeCard("Aktivitas mahasiswa",makeEmpty("Periksa jadwal kuliah, materi, tugas, dan riwayat kehadiran melalui menu di bawah.")));
       if(role==="LECTURER") host.appendChild(makeCard("Aktivitas dosen",makeEmpty("Buka sesi perkuliahan dari menu Presensi. Fitur penerbitan QR akan dihubungkan setelah mekanisme QR bertanda tangan disiapkan di backend.")));
     }
-    if (role==="STUDENT" && state.activePage==="attendance") {\n      api("report.myAttendance",{tenantId:state.tenantId}).then(function(r){\n        const rows=Array.isArray(r.data)?r.data:[];\n        host.appendChild(listCard("Riwayat presensi",rows,"session_title","attendance_status"));\n      }).catch(function(){host.appendChild(makeCard("Riwayat presensi",makeEmpty("Riwayat presensi belum tersedia.")));});\n    } else if (["LECTURER","STUDENT","CLASS_ADMIN","DEAN","SUPER_ADMIN"].indexOf(role)>=0 && state.tenantId) {
+    if (state.activePage==="attendance" && role==="LECTURER") {
+      renderLecturerAttendance(host);
+    } else if (state.activePage==="attendance" && role==="STUDENT") {
+      renderStudentAttendance(host);
+    } else if (["LECTURER","STUDENT","CLASS_ADMIN","DEAN","SUPER_ADMIN"].indexOf(role)>=0 && state.tenantId) {
       const resources = state.activePage==="attendance" ? [["Sesi perkuliahan","ClassSessions","session_title","session_status"]] :
         state.activePage==="content" ? [["Materi pembelajaran","LearningMaterials","title","publication_status"],["Tugas","Assignments","title","publication_status"]] :
         [["Kelas","ClassGroups","class_name","class_code"],["Jadwal perkuliahan","ClassSchedules","schedule_name","day_of_week"]];
@@ -186,6 +190,70 @@ const DigiClassApi = {
       host.appendChild(makeCard("Ruang kerja "+ROLE_LABELS[role],makeEmpty(descriptions[role] || "Pilih menu untuk melanjutkan.")));
     }
   }
+
+  function actionButton(label, handler, cls) {
+    const b=document.createElement("button");b.type="button";b.className=cls||"primary-button";b.textContent=label;b.addEventListener("click",handler);return b;
+  }
+  function renderQrSvg(payload) {
+    if(!window.qrgen || !window.qrgen.QrCode) throw new Error("QR_LIBRARY_UNAVAILABLE");
+    const qr=window.qrgen.QrCode.encodeText(payload,window.qrgen.QrCode.Ecc.MEDIUM),border=4,size=qr.size+8,paths=[];
+    for(let y=0;y<qr.size;y++)for(let x=0;x<qr.size;x++)if(qr.getModule(x,y))paths.push("M"+(x+4)+" "+(y+4)+"h1v1h-1z");
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+size+' '+size+'" role="img" aria-label="QR presensi"><rect width="100%" height="100%" fill="#fff"/><path d="'+paths.join("")+'" fill="#07111f"/></svg>';
+  }
+  function renderLecturerAttendance(host) {
+    const card=document.createElement("section");card.className="content-card";const h=document.createElement("h2");h.textContent="Sesi perkuliahan";card.appendChild(h);
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat sesi perkuliahan…"));card.appendChild(list);host.appendChild(card);
+    loadTenantList("ClassSessions").then(function(rows){list.replaceChildren();const available=rows.filter(function(row){return ["scheduled","planned","open"].indexOf(String(row.session_status||"").toLowerCase())>=0;});
+      if(!available.length){list.appendChild(makeEmpty("Belum ada sesi terjadwal. Buat sesi melalui pengelolaan akademik."));return;}
+      available.slice(0,20).forEach(function(session){const item=document.createElement("div");item.className="data-item";const left=document.createElement("div"),title=document.createElement("strong"),small=document.createElement("small");title.textContent=session.session_title||session.session_id;small.textContent="Status: "+(session.session_status||"—");left.append(title,small);
+        item.append(left,actionButton(session.session_status==="open"?"Perbarui QR":"Buka sesi & buat QR",function(){startLecturerQr(session);},"secondary-button"));list.appendChild(item);});
+    }).catch(function(){list.replaceChildren(makeEmpty("Sesi tidak dapat dimuat. Periksa akses tenant."));});
+  }
+  function startLecturerQr(session) {
+    const host=$("dashboardContent"),card=makeCard("Menyiapkan QR presensi",makeEmpty("Memeriksa penugasan dosen dan status sesi…"));host.appendChild(card);
+    const opened=String(session.session_status).toLowerCase()==="open"?Promise.resolve({success:true}):api("attendance.open",{tenantId:state.tenantId,sessionId:session.session_id,openMinutes:120});
+    opened.then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"SESSION_OPEN_FAILED");return api("attendance.qrChallenge",{tenantId:state.tenantId,sessionId:session.session_id});})
+    .then(function(r){if(!r||!r.success||!r.data)throw new Error(r&&r.error||"QR_ISSUE_FAILED");
+      const payload=JSON.stringify({v:1,tenantId:state.tenantId,sessionId:session.session_id,qrToken:r.data.qrToken});card.replaceChildren();
+      const h=document.createElement("h2");h.textContent="QR presensi aktif";const qr=document.createElement("div");qr.className="qr-display";qr.innerHTML=renderQrSvg(payload);
+      const expiry=document.createElement("p");expiry.className="quick-action-hint";expiry.textContent="Berlaku sampai "+new Date(r.data.expiresAt).toLocaleTimeString("id-ID")+". Perbarui QR sebelum kedaluwarsa.";
+      card.append(h,qr,expiry,actionButton("Perbarui QR",function(){startLecturerQr(Object.assign({},session,{session_status:"open"}));},"secondary-button"));
+    }).catch(function(err){card.replaceChildren(makeEmpty("QR belum dapat diterbitkan: "+err.message));});
+  }
+  function renderStudentAttendance(host) {
+    const card=document.createElement("section");card.className="content-card";const h=document.createElement("h2");h.textContent="Pindai QR presensi dosen";card.appendChild(h);
+    const info=document.createElement("p");info.className="quick-action-hint";info.textContent="Pindai QR dosen. Jika kamera tidak tersedia, tempel isi QR secara manual.";card.appendChild(info);
+    const video=document.createElement("video");video.className="qr-camera";video.playsInline=true;video.hidden=true;card.appendChild(video);
+    const status=document.createElement("div");status.className="empty-state";status.textContent="Siap melakukan presensi.";card.appendChild(status);
+    const input=document.createElement("input");input.placeholder="Tempel isi QR presensi";input.autocomplete="off";card.appendChild(input);
+    card.appendChild(actionButton("Kirim kode QR",function(){processStudentQr(input.value,status);},"primary-button"));
+    card.appendChild(actionButton("Buka kamera",function(){startQrCamera(video,status);},"secondary-button"));
+    host.appendChild(card);
+    api("report.myAttendance",{tenantId:state.tenantId}).then(function(r){const rows=Array.isArray(r.data)?r.data:[];host.appendChild(listCard("Riwayat presensi",rows,"session_title","attendance_status"));}).catch(function(){host.appendChild(makeCard("Riwayat presensi",makeEmpty("Riwayat presensi belum tersedia.")));});
+  }
+  function processStudentQr(raw,status) {
+    let qr;try{qr=JSON.parse(raw);}catch(e){status.textContent="Format QR tidak dikenali.";return;}
+    if(!qr||qr.v!==1||qr.tenantId!==state.tenantId||!qr.sessionId||!qr.qrToken){status.textContent="QR tidak sesuai dengan ruang kelas akun ini.";return;}
+    status.textContent="Memvalidasi QR dan keanggotaan…";
+    api("attendance.exchangeQr",{tenantId:state.tenantId,sessionId:qr.sessionId,qrToken:qr.qrToken}).then(function(r){
+      if(!r||!r.success||!r.data||!r.data.challengeToken)throw new Error(r&&r.error||"CHALLENGE_INVALID");
+      if(!navigator.geolocation)throw new Error("GEOLOCATION_UNAVAILABLE");status.textContent="QR valid. Meminta izin lokasi perangkat…";
+      navigator.geolocation.getCurrentPosition(function(pos){
+        api("attendance.submit",{tenantId:state.tenantId,sessionId:qr.sessionId,challengeToken:r.data.challengeToken,position:{latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy:pos.coords.accuracy,deviceTime:new Date().toISOString()}})
+        .then(function(saved){if(!saved||!saved.success)throw new Error(saved&&saved.error||"ATTENDANCE_REJECTED");status.textContent="Presensi berhasil dicatat pada "+new Date(saved.serverTime).toLocaleTimeString("id-ID")+". Reload halaman untuk melihat riwayat terbaru.";})
+        .catch(function(err){status.textContent="Presensi ditolak: "+err.message;});
+      },function(err){status.textContent="Lokasi tidak dapat diperoleh: "+err.message;},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    }).catch(function(err){status.textContent="QR tidak dapat digunakan: "+err.message;});
+  }
+  function startQrCamera(video,status) {
+    if(!("BarcodeDetector" in window)||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status.textContent="Pemindai kamera belum didukung browser ini. Gunakan kolom kode QR.";return;}
+    navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false}).then(function(stream){
+      video.srcObject=stream;video.hidden=false;return video.play().then(function(){const detector=new BarcodeDetector({formats:["qr_code"]});
+        const scan=function(){if(video.hidden){stream.getTracks().forEach(function(t){t.stop();});return;}detector.detect(video).then(function(codes){if(codes.length){stream.getTracks().forEach(function(t){t.stop();});video.hidden=true;processStudentQr(codes[0].rawValue,status);}else requestAnimationFrame(scan);}).catch(function(){status.textContent="Pemindaian gagal. Gunakan input manual.";stream.getTracks().forEach(function(t){t.stop();});});};scan();
+      });
+    }).catch(function(err){status.textContent="Kamera tidak dapat dibuka: "+err.message;});
+  }
+
   function startSession(token) {
     state.token=token;
     return api("auth.me",{}).then(function (result) {
