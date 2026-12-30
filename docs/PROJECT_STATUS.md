@@ -118,3 +118,13 @@ Tanggal pencatatan: 30 Desember 2026
 - Ketua Kelas/Jurusan (role internal CLASS_ADMIN): tombol "PRESENSI" lingkaran besar berwarna jingga, disertai ringkasan administrasi kelas/jurusan, persetujuan mahasiswa, pemantauan presensi, dan pengingat kesiapan data akademik.
 - Admin Utama: dashboard memuat ringkasan tanggung jawab kendali institusi, manajemen akun, direktori tenant/provisioning, serta keamanan dan audit. Angka statistik operasional belum ditampilkan sebagai angka rekaan; perlu endpoint ringkasan terotorisasi untuk data aktual.
 - Semua tombol aksi memakai tampilan mobile-first, tetap menggunakan tema dark glassmorphism, dan tidak mengklaim operasi presensi/QR selesai sebelum backend menjalankan alur yang sesuai.
+
+## Implementasi modul antarmuka lanjutan — 30 Desember 2026
+- Ketua Kelas/Jurusan: daftar permohonan keanggotaan mahasiswa ditampilkan melalui endpoint tenant-scoped membership.list; persetujuan dan penolakan memanggil workflow backend membership.review.
+- Mahasiswa: halaman kuis terhubung ke daftar kuis terpublikasi, pembacaan soal yang disanitasi, pembuatan attempt, pengiriman jawaban, dan batas waktu attempt. Proyeksi soal tidak mengirim answer_key_json atau penjelasan jawaban ke browser.
+- Mahasiswa dan Dosen: halaman Materi & Tugas menampilkan materi, tugas, dan pengumuman. Mahasiswa dapat mengumpulkan tugas; Dosen dapat mengubah status publikasi.
+- Dosen: daftar pengumpulan tugas tersedia per assignment, dibatasi pada offering yang ditugaskan; dosen dapat memberi nilai dan umpan balik.
+- Admin Utama: direktori akun dan tenant ditambahkan dengan pembatasan scope institusi. UI pembuatan akun mengatur peran tenant Admin Kelas/Dosen; kredensial tetap menunggu provisioning broker dan tidak dibuat dengan PIN default.
+- Tautan lampiran materi dibatasi ke HTTP/HTTPS.
+- Tes kontrak ditambahkan untuk workflow membership, quiz, learning content, grading, account directory, dan tenant directory.
+- Perubahan ini sudah masuk ke branch main; validasi otomatis sedang dipantau per commit. Ini belum merupakan pengujian runtime Google Apps Script atau deployment.
