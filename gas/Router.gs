@@ -59,7 +59,6 @@ function apiDispatch(request) {
       case "report.myAttendance": return apiResponse_(true,getMyAttendanceHistory_(payload.tenantId,actor));
       case "report.exportAttendance": return apiResponse_(true,exportAttendanceSummary_(payload.tenantId,payload.sessionId,actor));
       case "attendance.open": return apiResponse_(true,openAttendanceSession_(payload.tenantId,payload.sessionId,actor,payload.openMinutes));
-      case "attendance.challenge": return apiResponse_(true,issueAttendanceChallenge_(payload.tenantId,payload.sessionId,actor));
       case "attendance.qrChallenge": return apiResponse_(true,issueAttendanceQrChallenge_(payload.tenantId,payload.sessionId,actor));
       case "attendance.exchangeQr": return apiResponse_(true,exchangeAttendanceQrChallenge_(payload.tenantId,payload.sessionId,actor,payload.qrToken));
       case "attendance.submit": return apiResponse_(true,submitQrAttendance_(payload.tenantId,payload.sessionId,actor,payload.challengeToken));
