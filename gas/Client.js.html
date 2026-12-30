@@ -101,8 +101,7 @@ const DigiClassApi = {
   }
   function renderStats() {
     const grid=document.createElement("div");grid.className="stat-grid";
-    [["Peran aktif",ROLE_LABELS[activeRole()]],["Ruang lingkup",state.tenantId ? "Tenant kelas" : "Institusi"],["Status sesi","Terlindungi"]];
-    const values=[["Peran aktif",ROLE_LABELS[activeRole()]],["Ruang lingkup",state.tenantId ? "Tenant kelas" : "Institusi"],["Sesi","Aktif"]];
+    const values=[["Peran aktif",ROLE_LABELS[activeRole()]],["Ruang lingkup",state.tenantId ? "Tenant kelas" : "Institusi"],["Sesi","Terverifikasi"]];
     values.forEach(function (v) {const card=document.createElement("div");card.className="stat-card";const small=document.createElement("small");small.textContent=v[0];const strong=document.createElement("strong");strong.textContent=v[1];card.append(small,strong);grid.appendChild(card);});
     return grid;
   }
@@ -188,7 +187,23 @@ const DigiClassApi = {
     }
     if (state.activePage==="security") host.appendChild(makeCard("Keamanan akun",makeEmpty("Pengelolaan sesi dan audit keamanan tersedia melalui layanan pusat. Fitur administrasi keamanan lanjutan menunggu konfigurasi autentikasi.")));
   function renderAcademicWorkspace(host,role) {
-    if(!state.tenantId){host.appendChild(makeCard("Data akademik",makeEmpty("Ruang kelas digital belum terhubung dengan penugasan akun.")));return;}
+    if(!state.tenantId){
+      if(role==="DEAN"){
+        const card=document.createElement("section");card.className="content-card";
+        const heading=document.createElement("h2");heading.textContent="Pilih ruang kelas dalam lingkup fakultas";
+        const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat ruang kelas fakultas…"));
+        card.append(heading,list);host.appendChild(card);
+        api("tenant.accessible",{}).then(function(r){
+          if(!r||!r.success)throw new Error(r&&r.error||"TENANT_ACCESS_LIST_FAILED");
+          list.replaceChildren();const rows=Array.isArray(r.data)?r.data:[];
+          if(!rows.length){list.appendChild(makeEmpty("Belum ada ruang kelas aktif dalam lingkup fakultas."));return;}
+          rows.forEach(function(row){const item=document.createElement("div");item.className="data-item";const info=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");name.textContent=row.tenantName;meta.textContent="Kode: "+row.tenantCode;info.append(name,meta);item.append(info,actionButton("Buka kelas",function(){state.tenantId=row.tenantId;renderPage();},"secondary-button"));list.appendChild(item);});
+        }).catch(function(err){list.replaceChildren(makeEmpty("Daftar kelas fakultas gagal dimuat: "+err.message));});
+        return;
+      }
+      host.appendChild(makeCard("Data akademik",makeEmpty("Ruang kelas digital belum terhubung dengan penugasan akun.")));return;
+    }
+    if(role==="DEAN")host.appendChild(actionButton("Kembali ke daftar fakultas",function(){state.tenantId="";renderPage();},"secondary-button"));
     if(role!=="CLASS_ADMIN"){
       const card=document.createElement("section");card.className="content-card";
       const heading=document.createElement("h2");heading.textContent="Kelas dan jadwal perkuliahan";
