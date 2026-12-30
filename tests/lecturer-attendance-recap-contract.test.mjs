@@ -61,6 +61,11 @@ test("lecturer recap keeps late attendance in the present total and exposes thre
   assert.match(attendance, /summary\.present\+\+/);
   assert.match(attendance, /summary\.excused\+\+/);
   assert.match(attendance, /summary\.unexcused\+\+/);
+  assert.match(attendance, /Object\.prototype\.hasOwnProperty\.call\(membershipByUser,key\)/);
+  assert.match(attendance, /Object\.prototype\.hasOwnProperty\.call\(studentIds,key\)/);
+  assert.match(attendance, /Object\.prototype\.hasOwnProperty\.call\(recordByUser,key\)/);
+  assert.match(attendance, /ATTENDANCE_ROSTER_INCONSISTENT/);
+  assert.match(router, /ATTENDANCE_ROSTER_INCONSISTENT/);
   assert.match(client, /Jumlah kehadiran/);
   assert.match(client, /Izin\/Sakit/);
   assert.match(client, /Tanpa keterangan/);
