@@ -385,7 +385,7 @@ function createAcademicCalendarRecord_(tenantId,recordType,record,actor) {
     const db=getClassDatabaseForTenant_(tenantId);
     const key=recordType==="event"?"event_id":"holiday_id";
     const row=repositoryFindOne_(getRequiredSheet_(db,sheet),key,created.id);
-    if(row)notifyAcademicPublication_(tenantId,row,recordType);
+    if(row)try { notifyAcademicPublication_(tenantId,row,recordType); } catch(notificationError) {}
   }
   return created;
 }
