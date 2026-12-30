@@ -29,3 +29,11 @@ test("academic UI loads lecturer options for teaching assignment form", () => {
   assert.match(client, /api\("lecturer\.list"/);
   assert.match(client, /record\.lecturer_user_id/);
 });
+
+test("generic academic list is server-scoped for lecturer-only users and deny-by-default", () => {
+  assert.match(academic, /function listLecturerScopedAcademicRecords_/);
+  assert.match(academic, /lecturer_user_id:userId,assignment_status:"active"/);
+  assert.match(academic, /if\(!allowedBySheet\[sheetName\]\)throw new Error\("ACCESS_DENIED"\)/);
+  assert.match(academic, /const lecturerRows=listLecturerScopedAcademicRecords_/);
+  assert.match(academic, /!roles\.some\(function\(x\).*CLASS_ADMIN/);
+});
