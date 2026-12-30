@@ -264,7 +264,7 @@ const DigiClassApi = {
     const periodTitle=document.createElement("h3");periodTitle.textContent="Periode akademik";
     const periodList=document.createElement("div");periodList.className="item-list";
     card.append(heading,controls,grid,agenda,scheduleTitle,scheduleList,periodTitle,periodList);host.appendChild(card);
-    let migrationStatus=null,managerList=null,reminderStatus=null,editingEventId="",editingHolidayId="";
+    let migrationStatus=null,managerList=null,reminderStatus=null,reminderButtonRef=null,editingEventId="",editingHolidayId="";
     if(role==="CLASS_ADMIN"||role==="SUPER_ADMIN"){
       const manager=document.createElement("section");manager.className="content-card calendar-management-card";
       const managerHeading=document.createElement("h2");managerHeading.textContent="Agenda akademik dan hari libur";
@@ -278,16 +278,17 @@ const DigiClassApi = {
         }).catch(function(err){migrationStatus.textContent="Persiapan gagal: "+err.message;})
           .finally(function(){migrateButton.disabled=false;});
       },"secondary-button");
-      const reminderButton=actionButton("Aktifkan pengingat email harian (08.00 WIT)",function(){
-        reminderButton.disabled=true;
+      reminderButtonRef=actionButton("Aktifkan pengingat email harian (08.00 WIT)",function(){
+        reminderButtonRef.disabled=true;
         api("academic.calendar.reminders.enable",{tenantId:state.tenantId}).then(function(r){
           if(!r||!r.success)throw new Error(r&&r.error||"REMINDER_ENABLE_FAILED");
           reminderStatus.textContent=r.data.alreadyEnabled?"Pengingat otomatis sudah aktif.":"Pengingat otomatis aktif. Email dikirim sehari sebelum kegiatan, pukul 08.00 WIT.";
         }).catch(function(err){reminderStatus.textContent="Pengingat belum aktif: "+err.message;})
-          .finally(function(){reminderButton.disabled=false;});
+          .finally(function(){reminderButtonRef.disabled=false;});
       },"secondary-button");
+      reminderButtonRef.disabled=true;
       reminderStatus=document.createElement("p");reminderStatus.className="muted-text";reminderStatus.textContent="Pengingat email belum diaktifkan.";
-      manager.append(managerHeading,migrationStatus,migrateButton,reminderButton,reminderStatus);
+      manager.append(managerHeading,migrationStatus,migrateButton,reminderButtonRef,reminderStatus);
       const eventHeading=document.createElement("h3");eventHeading.textContent="Tambah agenda akademik";
       const eventForm=document.createElement("form");eventForm.className="credential-form calendar-entry-form";
       function field(form,label,name,type,required){
@@ -422,6 +423,7 @@ const DigiClassApi = {
       api("academic.calendar",{tenantId:state.tenantId,filters:{startDate:from,endDate:until,periodId:periodSelect.value}}).then(function(r){
         if(!r||!r.success)throw new Error(r&&r.error||"ACADEMIC_CALENDAR_FAILED");
         cached=r.data||{sessions:[],schedules:[],periods:[]};
+        if(reminderButtonRef)reminderButtonRef.disabled=!cached.reminderSchemaReady;
         if((role==="CLASS_ADMIN"||role==="SUPER_ADMIN")&&migrationStatus) migrationStatus.textContent=!cached.calendarSchemaReady?"Modul agenda dan hari libur belum disiapkan. Gunakan tombol migrasi di bawah.":(cached.reminderSchemaReady?"Modul agenda, hari libur, dan pengingat siap digunakan.":"Agenda siap digunakan; perbarui skema untuk mengaktifkan pengingat otomatis.");
         if(periodSelect.options.length===1)(cached.periods||[]).forEach(function(x){const o=document.createElement("option");o.value=x.periodId;o.textContent=x.name;periodSelect.appendChild(o);});
         draw();if(cached.calendarSchemaReady)loadManagementList();else if(managerList)managerList.replaceChildren(makeEmpty("Siapkan modul agenda dan hari libur terlebih dahulu."));
