@@ -183,7 +183,7 @@ const DigiClassApi = {
         title.textContent=material.title||"Materi";meta.textContent="Status: "+(material.publication_status||"draft");
         info.append(title,meta);item.appendChild(info);
         if(role==="LECTURER")item.appendChild(actionButton(material.publication_status==="published"?"Arsipkan":"Publikasikan",function(){publish("LearningMaterials",material.material_id,material.publication_status==="published"?"archived":"published");},"secondary-button"));
-        else if(material.attachment_uri)item.appendChild(actionButton("Buka materi",function(){window.open(material.attachment_uri,"_blank","noopener");},"secondary-button"));
+        else if(material.attachment_uri)item.appendChild(actionButton("Buka materi",function(){const uri=String(material.attachment_uri||"");if(!/^https?:\\/\\//i.test(uri)){window.alert("Tautan materi tidak valid.");return;}window.open(uri,"_blank","noopener,noreferrer");},"secondary-button"));
         list.appendChild(item);
       });
       const assignmentCard=document.createElement("section");assignmentCard.className="content-card";
