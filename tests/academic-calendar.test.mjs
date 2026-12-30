@@ -23,7 +23,7 @@ test("calendar scope restricts lecturers and students to their academic assignme
 
 test("calendar endpoint and month-grid UI are connected", () => {
   assert.match(router, /case "academic\.calendar"/);
-  assert.match(client, /function renderAcademicCalendar\\(host(?:,role)?\\)/);
+  assert.match(client, /function renderAcademicCalendar\(host(?:,role)?\)/);
   assert.match(client, /api\("academic\.calendar"/);
   assert.match(client, /academic-calendar-grid/);
   assert.match(client, /Asia\/Jayapura/);
