@@ -46,11 +46,17 @@ function makeDatabase({ tenantId = "tenant-a", includeStudent = true } = {}) {
     ),
     Memberships: new MemorySheet(
       ["tenant_id","user_id","membership_status","membership_id"],
-      includeStudent ? [{tenant_id:tenantId,user_id:"student-1",membership_status:"active",membership_id:"membership-1"}] : []
+      includeStudent ? [
+        {tenant_id:tenantId,user_id:"student-1",membership_status:"active",membership_id:"membership-1"},
+        {tenant_id:tenantId,user_id:"student-2",membership_status:"active",membership_id:"membership-2"}
+      ] : []
     ),
     Students: new MemorySheet(
       ["user_id","membership_id","enrollment_status","class_group_id","student_record_id"],
-      includeStudent ? [{user_id:"student-1",membership_id:"membership-1",enrollment_status:"active",class_group_id:"class-1",student_record_id:"record-1"}] : []
+      includeStudent ? [
+        {user_id:"student-1",membership_id:"membership-1",enrollment_status:"active",class_group_id:"class-1",student_record_id:"record-1"},
+        {user_id:"student-2",membership_id:"membership-2",enrollment_status:"active",class_group_id:"class-1",student_record_id:"record-2"}
+      ] : []
     ),
     CourseOfferings: new MemorySheet(
       ["offering_id","class_group_id"],
