@@ -28,3 +28,9 @@ test("class admin dashboard renders approval and rejection actions", () => {
   assert.match(client, /review\(row,"rejected"/);
   assert.match(client, /state\.activePage==="members" && role==="CLASS_ADMIN"/);
 });
+
+test("approved student registration queues an in-app membership notification", () => {
+  assert.match(source, /createUserNotification_/);
+  assert.match(source, /membership_approved/);
+  assert.match(source, /Pendaftaran mahasiswa disetujui/);
+});
