@@ -91,6 +91,6 @@ test("attendance recap filters memberships by tenant and never exposes raw GPS c
   const recap = attendance.match(/function getLecturerSessionAttendance_\([\s\S]*?\n\}/);
   assert.ok(recap, "lecturer recap implementation must exist");
   assert.doesNotMatch(recap[0], /latitude|longitude|location_accuracy_m|distance_from_room_m/);
-  assert.match(attendance, /record\.latitude\s*=\s*""/);
-  assert.match(attendance, /record\.longitude\s*=\s*""/);
+  assert.match(attendance, /latitude:\s*""/);
+  assert.match(attendance, /longitude:\s*""/);
 });
