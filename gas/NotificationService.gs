@@ -45,3 +45,24 @@ function markMyNotificationRead_(tenantId,notificationId,actor) {
   if(!row.read_at)classRepositoryUpdate_(tenantId,"Notifications","notification_id",notificationId,{read_at:new Date().toISOString()});
   return {success:true};
 }
+
+
+/** Notify active tenant users when an academic event or holiday is first published. */
+function notifyAcademicPublication_(tenantId,record,recordType) {
+  const isEvent=recordType==="event";
+  const title=isEvent?String(record.title||"Agenda akademik"):"Hari libur akademik";
+  const entityId=String(isEvent?record.event_id:record.holiday_id);
+  const recipients=getAcademicEventReminderRecipients_(tenantId,isEvent?record:{target_type:"tenant",target_id:"ALL"});
+  let created=0;
+  recipients.forEach(function(user){
+    if(!user||user.account_status!=="active")return;
+    const startDate=String(record.start_date||"").slice(0,10);
+    const message=(isEvent?"Agenda akademik baru: ":"Hari libur akademik: ")+title+
+      (startDate?" · Mulai "+startDate:"")+". Silakan buka kalender akademik untuk detail.";
+    if(createUserNotification_(tenantId,user.user_id,
+      isEvent?"academic_event_published":"academic_holiday_published",
+      isEvent?"Agenda akademik diterbitkan":"Hari libur diumumkan",
+      message,isEvent?"academic_event":"academic_holiday",entityId))created++;
+  });
+  return {created:created};
+}
