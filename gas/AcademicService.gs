@@ -107,7 +107,7 @@ function validateScheduleConflict_(db,candidate,excludeField,excludeValue) {
   });
   if(conflict)throw new Error("SCHEDULE_CONFLICT");
 }
-const CLASS_RECORD_KEYS_={AcademicPeriods:"period_id",ClassGroups:"class_group_id",Students:"student_record_id",Lecturers:"lecturer_record_id",Courses:"course_id",CourseOfferings:"offering_id",TeachingAssignments:"teaching_assignment_id",Rooms:"room_id",ClassSchedules:"schedule_id",ClassSessions:"session_id",LearningMaterials:"material_id",Assignments:"assignment_id",Quizzes:"quiz_id",Announcements:"announcement_id",ClassNotes:"note_id"};
+const CLASS_RECORD_KEYS_={AcademicPeriods:"period_id",ClassGroups:"class_group_id",Students:"student_record_id",Lecturers:"lecturer_record_id",Courses:"course_id",CourseOfferings:"offering_id",TeachingAssignments:"teaching_assignment_id",Rooms:"room_id",ClassSchedules:"schedule_id",ClassSessions:"session_id",LearningMaterials:"material_id",Assignments:"assignment_id",Quizzes:"quiz_id",Announcements:"announcement_id",ClassNotes:"note_id",AcademicEvents:"event_id",AcademicHolidays:"holiday_id"};
 function writeTenantAudit_(db,actorId,action,entityType,entityId,outcome) {
   repositoryAppend_(getRequiredSheet_(db,"TenantAuditLog"),{audit_id:Utilities.getUuid(),occurred_at:new Date().toISOString(),actor_user_id:actorId,actor_role_snapshot:"",action_code:action,entity_type:entityType,entity_id:String(entityId),outcome:outcome,reason_code:"",correlation_id:Utilities.getUuid(),source_component:"AcademicService",detail_json:""});
 }
@@ -202,7 +202,9 @@ function validateAcademicRecord_(sheetName,record,headers,isPatch) {
     TeachingAssignments:["offering_id","lecturer_user_id","lecturer_record_id","teaching_role","assignment_status"],
     Rooms:["room_code","room_name","room_type","room_status"],
     ClassSchedules:["offering_id","room_id","day_of_week","start_time_local","end_time_local","timezone","schedule_status"],
-    ClassSessions:["offering_id","session_number","session_title","planned_start_at","session_status"]
+    ClassSessions:["offering_id","session_number","session_title","planned_start_at","session_status"],
+    AcademicEvents:["title","event_type","start_date","end_date","publication_status"],
+    AcademicHolidays:["name","start_date","end_date","holiday_type","publication_status"]
   };
   (required[sheetName]||[]).forEach(function(field){
     if(!isPatch&&(record[field]===undefined||record[field]===null||String(record[field]).trim()===""))throw new Error("ACADEMIC_FIELD_REQUIRED");
@@ -221,6 +223,21 @@ function validateAcademicRecord_(sheetName,record,headers,isPatch) {
     if(record[field]&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(record[field])))throw new Error("VALIDATION_FAILED");
   });
   if(record.meeting_url&&!/^https?:\/\//i.test(String(record.meeting_url)))throw new Error("VALIDATION_FAILED");
+  if(["AcademicEvents","AcademicHolidays"].indexOf(sheetName)>=0){
+    const start=String(record.start_date||""),end=String(record.end_date||"");
+    if(start&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)||isNaN(Date.parse(start+"T00:00:00+09:00"))))throw new Error("VALIDATION_DATE");
+    if(end&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(end)||isNaN(Date.parse(end+"T00:00:00+09:00"))))throw new Error("VALIDATION_DATE");
+    if(start&&end&&end<start)throw new Error("SCHEDULE_DATE_INVALID");
+    if(record.publication_status&&["draft","published","cancelled"].indexOf(String(record.publication_status))<0)throw new Error("VALIDATION_PUBLICATION_STATUS");
+  }
+  if(sheetName==="AcademicEvents"){
+    if(record.event_type&&["academic","registration","examination","orientation","meeting","ceremony","other"].indexOf(String(record.event_type))<0)throw new Error("VALIDATION_FAILED");
+    if(record.target_type&&["tenant","class_group","role"].indexOf(String(record.target_type))<0)throw new Error("VALIDATION_FAILED");
+    if(record.target_type==="class_group"&&!record.target_id)throw new Error("VALIDATION_FAILED");
+    ["start_time_local","end_time_local"].forEach(function(field){if(record[field]&&!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(record[field])))throw new Error("VALIDATION_FAILED");});
+  }
+  if(sheetName==="AcademicHolidays"&&record.holiday_type&&["national","regional","institutional","academic"].indexOf(String(record.holiday_type))<0)throw new Error("VALIDATION_FAILED");
+
 }
 
 
@@ -294,11 +311,61 @@ function getAcademicCalendar_(tenantId,filters,actor) {
       offeringName:o.offering_name||o.offering_code||"",courseName:c.course_name||c.course_code||"",
       classGroupName:g.group_name||g.group_code||"",roomName:r.room_name||r.room_code||""};
   }).sort(function(a,b){return Date.parse(a.plannedStartAt)-Date.parse(b.plannedStartAt);});
+
+  const calendarSheetReady=!!db.getSheetByName("AcademicEvents")&&!!db.getSheetByName("AcademicHolidays");
+  const canManageCalendar=classAdmin||roles.some(function(x){return x.role_code==="SUPER_ADMIN"&&x.scope_type==="institution";});
+  const events=calendarSheetReady?repositoryList_(getRequiredSheet_(db,"AcademicEvents"),{},5000).filter(function(x){
+    if(x.publication_status!=="published"&&!(canManageCalendar&&x.publication_status==="draft"))return false;
+    if(from&&String(x.end_date)<from)return false;if(until&&String(x.start_date)>until)return false;
+    if(x.target_type==="class_group"&&studentScope&&String(x.target_id)!==String(studentRow.class_group_id))return false;
+    if(x.target_type==="class_group"&&!studentScope&&lecturerScope)return false;
+    if(x.target_type==="role"&&String(x.target_id)!=="ALL"&&roles.every(function(r){return r.role_code!==String(x.target_id);}))return false;
+    return true;
+  }).map(function(x){return {eventId:x.event_id,title:x.title,description:x.description||"",eventType:x.event_type,
+    startDate:String(x.start_date).slice(0,10),endDate:String(x.end_date).slice(0,10),allDay:String(x.all_day)==="true"||x.all_day===true,
+    startTime:x.start_time_local||"",endTime:x.end_time_local||"",targetType:x.target_type||"tenant",publicationStatus:x.publication_status};}):[];
+  const holidays=calendarSheetReady?repositoryList_(getRequiredSheet_(db,"AcademicHolidays"),{},3000).filter(function(x){
+    return x.publication_status==="published"&&!(from&&String(x.end_date)<from)&&!(until&&String(x.start_date)>until);
+  }).map(function(x){return {holidayId:x.holiday_id,name:x.name,description:x.description||"",startDate:String(x.start_date).slice(0,10),
+    endDate:String(x.end_date).slice(0,10),holidayType:x.holiday_type,appliesTo:x.applies_to||"tenant"};}):[];
   return {timezone:"Asia/Jayapura",range:{startDate:from,endDate:until},
     periods:periods.map(function(x){
       return {periodId:x.period_id,name:x.period_name||x.period_code||"",startDate:x.start_date||"",endDate:x.end_date||"",status:x.period_status||""};
     }),
-    schedules:schedules,sessions:sessions};
+    schedules:schedules,sessions:sessions,events:events,holidays:holidays,calendarSchemaReady:calendarSheetReady,canManageCalendar:canManageCalendar};
+}
+
+
+/** Explicit non-destructive tenant migration for academic calendar entities. */
+function initializeAcademicCalendarSchema_(tenantId,actor) {
+  requireTenantActorPermission_(actor,"calendar.manage",tenantId);
+  const db=getClassDatabaseForTenant_(tenantId);
+  const defs=CLASS_DATABASE_SCHEMA.filter(function(x){return ["AcademicEvents","AcademicHolidays"].indexOf(x.name)>=0;});
+  const result=repositoryWithLock_(function(){return ensureSchemaSheets_(db,defs);});
+  const metadata=getRequiredSheet_(db,"TenantMetadata"),meta=repositoryFindOne_(metadata,"tenant_id",tenantId);
+  if(meta&&String(meta.schema_version||"")<"1.2.0")repositoryUpdateByKey_(metadata,"tenant_id",tenantId,{schema_version:"1.2.0",updated_at:new Date().toISOString()});
+  const migrations=getRequiredSheet_(db,"TenantSchemaMigrations");
+  const existing=repositoryList_(migrations,{tenant_id:tenantId,schema_name:"AcademicCalendar"},10);
+  if(!existing.some(function(x){return x.migration_status==="completed"&&x.to_version==="1.2.0";})){
+    repositoryAppend_(migrations,{migration_id:Utilities.getUuid(),schema_name:"AcademicCalendar",tenant_id:tenantId,
+      from_version:"1.1.0",to_version:"1.2.0",migration_status:"completed",checksum:"academic-calendar-v1",
+      started_at:new Date().toISOString(),completed_at:new Date().toISOString(),executed_by:actor.userId,
+      result_summary:"Created AcademicEvents and AcademicHolidays without modifying existing records.",created_at:new Date().toISOString()});
+  }
+  writeTenantAudit_(db,actor.userId,"MIGRATE_ACADEMIC_CALENDAR","AcademicCalendar",tenantId,"success");
+  return {schemaVersion:"1.2.0",createdSheets:result.createdSheets||[],ready:true};
+}
+function createAcademicCalendarRecord_(tenantId,recordType,record,actor) {
+  const sheet=recordType==="event"?"AcademicEvents":recordType==="holiday"?"AcademicHolidays":"";
+  if(!sheet)throw new Error("ENTITY_NOT_SUPPORTED");
+  if(!getClassDatabaseForTenant_(tenantId).getSheetByName(sheet))throw new Error("CALENDAR_SCHEMA_NOT_READY");
+  return tenantCreateRecord_(tenantId,sheet,record,actor,"calendar.manage");
+}
+function updateAcademicCalendarRecord_(tenantId,recordType,keyValue,patch,actor) {
+  const sheet=recordType==="event"?"AcademicEvents":recordType==="holiday"?"AcademicHolidays":"";
+  if(!sheet)throw new Error("ENTITY_NOT_SUPPORTED");
+  if(!getClassDatabaseForTenant_(tenantId).getSheetByName(sheet))throw new Error("CALENDAR_SCHEMA_NOT_READY");
+  return tenantUpdateRecord_(tenantId,sheet,keyValue,patch,actor,"calendar.manage");
 }
 
 /** Tenant-scoped lecturer choices for academic assignment forms. */
