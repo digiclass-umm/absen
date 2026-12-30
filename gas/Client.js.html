@@ -411,6 +411,23 @@ const DigiClassApi = {
     }
   }
 
+  function renderScopedAttendanceOverview(host) {
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Ringkasan presensi sesuai ruang lingkup kewenangan";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat ringkasan institusi/fakultas…"));
+    card.append(heading,list);host.appendChild(card);
+    api("report.scopeOverview",{}).then(function(r){
+      if(!r||!r.success)throw new Error(r&&r.error||"REPORT_OVERVIEW_FAILED");
+      const rows=Array.isArray(r.data)?r.data:[];
+      list.replaceChildren();
+      if(!rows.length){list.appendChild(makeEmpty("Belum ada tenant aktif dalam ruang lingkup laporan akun ini."));return;}
+      rows.forEach(function(row){
+        const detail="Kode: "+row.tenantCode+" • Sesi: "+row.sessionCount+" • Catatan presensi: "+row.recordedAttendance+" • Hadir: "+row.presentCount+" • Terlambat: "+row.lateCount+" • Izin: "+row.excusedCount;
+        list.appendChild(makeItem(row.tenantName,detail));
+      });
+    }).catch(function(err){list.replaceChildren(makeEmpty("Ringkasan tidak dapat dimuat: "+err.message));});
+  }
+
   function renderAttendanceReports(host) {
     const card=document.createElement("section");card.className="content-card";
     const heading=document.createElement("h2");heading.textContent="Rekap presensi per sesi";
@@ -444,7 +461,9 @@ const DigiClassApi = {
     }).catch(function(err){list.replaceChildren(makeEmpty("Rekap belum dapat dimuat: "+err.message));});
   }
 
-    if (state.activePage==="accounts" && role==="SUPER_ADMIN") {
+    if (state.activePage==="reports" && ["SUPER_ADMIN","RECTORATE","DEAN"].indexOf(role)>=0 && !state.tenantId) {
+      renderScopedAttendanceOverview(host);
+    } else if (state.activePage==="accounts" && role==="SUPER_ADMIN") {
       renderAdminAccounts(host);
     } else if (state.activePage==="tenants" && role==="SUPER_ADMIN") {
       renderAdminTenants(host);
