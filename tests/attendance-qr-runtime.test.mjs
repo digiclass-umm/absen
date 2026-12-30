@@ -215,3 +215,61 @@ test("runtime QR: sesi yang ditutup menolak pengiriman meskipun challenge masih 
     /ATTENDANCE_CLOSED/
   );
 });
+
+test("runtime QR: challenge individual yang kedaluwarsa tidak dapat dikirim", () => {
+  const {api,dbA} = harness();
+  const issued = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
+  const individual = api.exchangeAttendanceQrChallenge_("tenant-a","session-1",student,issued.qrToken);
+  const rows = dbA.sheets.AttendanceChallenges.rows();
+  const index = rows.findIndex(x => x.student_user_id === "student-1");
+  dbA.sheets.AttendanceChallenges.values[index + 1][6] = new Date(Date.now() - 1000).toISOString();
+  assert.throws(
+    () => api.submitQrAttendance_("tenant-a","session-1",student,individual.challengeToken),
+    /CHALLENGE_INVALID/
+  );
+  assert.equal(dbA.sheets.AttendanceRecords.rows().length,0);
+});
+
+test("runtime QR: token bersama terikat pada sesi yang diterbitkan", () => {
+  const {api,dbA} = harness();
+  const issued = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
+  dbA.sheets.ClassSessions.appendRow([
+    "session-2","offering-1","open",new Date(Date.now()+3600000).toISOString(),
+    "","","","","Pertemuan Lain"
+  ]);
+  assert.throws(
+    () => api.exchangeAttendanceQrChallenge_("tenant-a","session-2",student,issued.qrToken),
+    /CHALLENGE_INVALID/
+  );
+});
+
+test("runtime QR: mahasiswa di luar kelas offering tidak dapat menukar QR", () => {
+  const {api,dbA} = harness();
+  const issued = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
+  dbA.sheets.Students.values[1][3] = "class-lain";
+  assert.throws(
+    () => api.exchangeAttendanceQrChallenge_("tenant-a","session-1",student,issued.qrToken),
+    /STUDENT_NOT_ELIGIBLE_FOR_SESSION/
+  );
+});
+
+test("runtime QR: membership tidak aktif menolak pertukaran QR", () => {
+  const {api,dbA} = harness();
+  const issued = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
+  dbA.sheets.Memberships.values[1][2] = "inactive";
+  assert.throws(
+    () => api.exchangeAttendanceQrChallenge_("tenant-a","session-1",student,issued.qrToken),
+    /ACTIVE_MEMBERSHIP_REQUIRED/
+  );
+});
+
+test("runtime QR: membership aktif ganda ditolak sebelum challenge diterbitkan", () => {
+  const {api,dbA} = harness();
+  const issued = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
+  dbA.sheets.Memberships.appendRow(["tenant-a","student-1","active","membership-duplicate"]);
+  assert.throws(
+    () => api.exchangeAttendanceQrChallenge_("tenant-a","session-1",student,issued.qrToken),
+    /ACTIVE_MEMBERSHIP_REQUIRED/
+  );
+  assert.equal(dbA.sheets.AttendanceChallenges.rows().filter(x => x.student_user_id === "student-1").length,0);
+});
