@@ -401,7 +401,7 @@ function updateAcademicCalendarRecord_(tenantId,recordType,keyValue,patch,actor)
   const nextStatus=String(patch.publication_status||before&&before.publication_status||"draft");
   if(before&&before.publication_status!=="published"&&nextStatus==="published"){
     const row=repositoryFindOne_(getRequiredSheet_(db,sheet),key,keyValue);
-    if(row)notifyAcademicPublication_(tenantId,row,recordType);
+    if(row)try { notifyAcademicPublication_(tenantId,row,recordType); } catch(notificationError) {}
   }
   return updated;
 }
