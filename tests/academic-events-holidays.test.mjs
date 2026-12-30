@@ -14,6 +14,8 @@ test("tenant schema includes event, holiday and reminder log sheets", () => {
   assert.match(schema, /"name":"AcademicEvents"/);
   assert.match(schema, /"name":"AcademicHolidays"/);
   assert.match(schema, /"name":"AcademicEventReminders"/);
+  assert.match(schema, /"record_type","record_id","user_id","reminder_date"/);
+  assert.doesNotMatch(schema, /"recipient_email"/);
   assert.match(academic, /function initializeAcademicCalendarSchema_\(/);
   assert.match(academic, /ensureSchemaSheets_\(db,CLASS_DATABASE_SCHEMA\)/);
   assert.match(academic, /to_version:"1\.3\.0"/);
@@ -54,6 +56,9 @@ test("calendar API exposes migration, management list, CRUD and reminders", () =
   assert.match(academic, /DIGICLASS_CALENDAR_REMINDER_TENANTS/);
   assert.match(academic, /email_verified_at/);
   assert.match(academic, /delivery_status:"sent"/);
+  assert.match(academic, /function deliverAcademicCalendarReminder_\(/);
+  assert.match(academic, /summary\.holidays\+\+/);
+  assert.match(academic, /recordType==="holiday"/);
 });
 
 test("calendar client provides event editing, cancellation and reminder controls", () => {
