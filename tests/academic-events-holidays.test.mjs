@@ -57,6 +57,7 @@ test("calendar API exposes migration, management list, CRUD and reminders", () =
   assert.match(academic, /email_verified_at/);
   assert.match(academic, /delivery_status:"sent"/);
   assert.match(academic, /function deliverAcademicCalendarReminder_\(/);
+  assert.match(academic, /record\.all_day!==undefined/);
   assert.match(academic, /summary\.holidays\+\+/);
   assert.match(academic, /recordType==="holiday"/);
 });
