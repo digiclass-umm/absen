@@ -212,7 +212,7 @@ const DigiClassApi = {
       Courses:{label:"Mata kuliah",fields:[["course_code","Kode mata kuliah"],["course_name","Nama mata kuliah"],["credits","SKS","number"],["course_description","Deskripsi"],["course_status","Status mata kuliah"]]},
       Rooms:{label:"Ruang kuliah",fields:[["room_code","Kode ruang"],["room_name","Nama ruang"],["room_type","Jenis ruang"],["building_name","Gedung"],["address_text","Alamat"],["latitude","Latitude","number"],["longitude","Longitude","number"],["geofence_radius_m","Radius geofence (meter)","number"],["location_accuracy_limit_m","Batas akurasi lokasi (meter)","number"],["meeting_url","Tautan pertemuan"],["room_status","Status ruang"]]},
       CourseOfferings:{label:"Penawaran mata kuliah",fields:[["course_id","ID mata kuliah"],["period_id","ID periode"],["class_group_id","ID kelas"],["offering_code","Kode penawaran"],["offering_name","Nama penawaran"],["planned_meetings","Rencana pertemuan","number"],["offering_status","Status penawaran"]]},
-      TeachingAssignments:{label:"Penugasan dosen",fields:[["offering_id","ID penawaran"],["lecturer_user_id","ID pengguna dosen"],["teaching_role","Peran penugasan"],["assignment_status","Status penugasan"]]},
+      TeachingAssignments:{label:"Penugasan dosen",fields:[["offering_id","ID penawaran"],["lecturer_record_id","Dosen","lecturer"],["teaching_role","Peran penugasan"],["assignment_status","Status penugasan"]]},
       ClassSchedules:{label:"Jadwal kuliah",fields:[["offering_id","ID penawaran"],["room_id","ID ruang"],["day_of_week","Hari (1–7)","number"],["start_time_local","Jam mulai (HH:MM)"],["end_time_local","Jam selesai (HH:MM)"],["effective_from","Berlaku mulai","date"],["effective_until","Berlaku sampai","date"],["timezone","Zona waktu"],["schedule_status","Status jadwal"]]},
       ClassSessions:{label:"Sesi perkuliahan",fields:[["offering_id","ID penawaran"],["schedule_id","ID jadwal"],["room_id","ID ruang"],["session_number","Pertemuan ke-","number"],["session_title","Judul pertemuan"],["planned_start_at","Waktu mulai (ISO)"],["session_status","Status sesi"]]}
     };
@@ -229,7 +229,15 @@ const DigiClassApi = {
     function renderFields(){
       fields.replaceChildren();
       definitions[selector.value].fields.forEach(function(spec){
-        const input=document.createElement("input");input.name=spec[0];input.type=spec[2]||"text";input.placeholder=spec[1];input.required=true;
+        let input;
+        if(spec[2]==="lecturer"){
+          input=document.createElement("select");input.name=spec[0];const first=document.createElement("option");first.value="";first.textContent="Pilih dosen";input.appendChild(first);
+          api("lecturer.list",{tenantId:state.tenantId}).then(function(r){
+            if(!r||!r.success)throw new Error(r&&r.error||"LECTURER_LIST_FAILED");
+            (r.data||[]).forEach(function(lecturer){const option=document.createElement("option");option.value=lecturer.lecturerRecordId;option.dataset.userId=lecturer.userId;option.textContent=lecturer.name+(lecturer.lecturerCode?" ("+lecturer.lecturerCode+")":"");input.appendChild(option);});
+          }).catch(function(err){input.disabled=true;input.title=err.message;});
+        } else {input=document.createElement("input");input.name=spec[0];input.type=spec[2]||"text";input.placeholder=spec[1];}
+        input.required=true;
         if(spec[2]==="number")input.step="any";
         fields.appendChild(input);
       });
@@ -253,7 +261,7 @@ const DigiClassApi = {
     refresh.addEventListener("click",loadRows);
     form.addEventListener("submit",function(event){
       event.preventDefault();submit.disabled=true;
-      const record={};definitions[selector.value].fields.forEach(function(spec){const input=form.elements[spec[0]];record[spec[0]]=spec[2]==="number"?Number(input.value):input.value.trim();});
+      const record={};definitions[selector.value].fields.forEach(function(spec){const input=form.elements[spec[0]];record[spec[0]]=spec[2]==="number"?Number(input.value):input.value.trim();if(spec[2]==="lecturer")record.lecturer_user_id=input.options[input.selectedIndex]&&input.options[input.selectedIndex].dataset.userId||"";});
       api("academic.create",{tenantId:state.tenantId,sheetName:selector.value,record:record}).then(function(result){
         if(!result||!result.success)throw new Error(result&&result.error||"ACADEMIC_CREATE_FAILED");
         form.reset();window.alert("Data "+definitions[selector.value].label.toLowerCase()+" berhasil disimpan.");loadRows();
