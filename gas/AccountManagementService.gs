@@ -429,6 +429,9 @@ function listManagedAccounts_(institutionId, actor) {
   const identifiers = mainRepositoryList_("UserIdentifiers", {institution_id:institutionId, status:"active"}, 5000);
   const users = mainRepositoryList_("Users", {}, 5000);
   const assignments = mainRepositoryList_("RoleAssignments", {}, 5000);
+  const credentials = mainRepositoryList_("Credentials", {}, 5000);
+  const credentialByUser = {};
+  credentials.forEach(function(item) { credentialByUser[String(item.user_id)] = item; });
   const userById = {};
   const rolesByUser = {};
   users.forEach(function(user) { userById[String(user.user_id)] = user; });
@@ -444,6 +447,8 @@ function listManagedAccounts_(institutionId, actor) {
       userId:identifier.user_id,
       fullName:user.full_name || "",
       accountStatus:user.account_status || "unknown",
+      credentialStatus:(credentialByUser[String(identifier.user_id)]||{}).credential_status||"not_provisioned",
+      credentialType:(credentialByUser[String(identifier.user_id)]||{}).credential_type||"",
       identifierType:identifier.identifier_type,
       identifier:identifier.identifier_value,
       roles:rolesByUser[String(identifier.user_id)] || []
