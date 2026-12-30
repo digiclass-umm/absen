@@ -4,6 +4,7 @@ function tenantCreateRecord_(tenantId, sheetName, record, actor, permission) {
   const db=getClassDatabaseForTenant_(tenantId), now=new Date().toISOString();
   const safe=Object.assign({},record); if(sheetName==="ClassSchedules")safe.timezone="Asia/Jayapura"; const headers=repositoryReadTable_(getRequiredSheet_(db,sheetName)).headers;
   validateAcademicRecord_(sheetName,safe,headers,false);
+  if(sheetName==="ClassSchedules")validateScheduleConflict_(db,safe,"");
   if(sheetName==="TeachingAssignments"){
     const lecturer=repositoryFindOne_(getRequiredSheet_(db,"Lecturers"),"lecturer_record_id",safe.lecturer_record_id);
     if(!lecturer||String(lecturer.user_id)!==String(safe.lecturer_user_id))throw new Error("LECTURER_NOT_IN_TENANT");
@@ -23,6 +24,7 @@ function tenantUpdateRecord_(tenantId,sheetName,keyValue,patch,actor,permission)
   const key=CLASS_RECORD_KEYS_[sheetName]; if(!key) throw new Error("ENTITY_NOT_SUPPORTED");
   const safe=Object.assign({},patch); delete safe.created_at; delete safe.created_by; if(sheetName==="ClassSchedules")safe.timezone="Asia/Jayapura"; const db=getClassDatabaseForTenant_(tenantId);
   const headers=repositoryReadTable_(getRequiredSheet_(db,sheetName)).headers; validateAcademicRecord_(sheetName,safe,headers,true);
+  if(sheetName==="ClassSchedules"){const current=repositoryFindOne_(getRequiredSheet_(db,sheetName),"schedule_id",keyValue)||{};validateScheduleConflict_(db,Object.assign({},current,safe),"schedule_id",keyValue);}
   if(headers.indexOf("updated_at")>=0)safe.updated_at=new Date().toISOString(); repositoryWithLock_(function(){repositoryUpdateByKey_(getRequiredSheet_(db,sheetName),key,keyValue,safe);});
   writeTenantAudit_(db,actor.userId,"UPDATE_"+sheetName.toUpperCase(),key,keyValue,"success"); return {success:true};
 }
@@ -69,6 +71,36 @@ function listLecturerScopedAcademicRecords_(tenantId,sheetName,filters,actor,lim
   const requested=filters&&typeof filters==="object"?filters:{};
   const rows=repositoryList_(getRequiredSheet_(db,sheetName),requested,10000).filter(allowedBySheet[sheetName]);
   return rows.slice(0,Math.max(1,Math.min(Number(limit)||500,1000)));
+}
+/**
+ * Reject overlapping active schedules for the same room or offering.
+ * Date boundaries are inclusive; recurring weekday and local-time windows
+ * are evaluated in the institution's fixed Asia/Jayapura timezone.
+ */
+function validateScheduleConflict_(db,candidate,excludeField,excludeValue) {
+  if(String(candidate.schedule_status||"active")!=="active")return;
+  const day=Number(candidate.day_of_week),start=String(candidate.start_time_local||""),end=String(candidate.end_time_local||"");
+  if(!day||!start||!end)return;
+  const startMinute=Number(start.slice(0,2))*60+Number(start.slice(3,5));
+  const endMinute=Number(end.slice(0,2))*60+Number(end.slice(3,5));
+  if(endMinute<=startMinute)throw new Error("SCHEDULE_TIME_INVALID");
+  const from=candidate.effective_from?String(candidate.effective_from).slice(0,10):"0000-01-01";
+  const until=candidate.effective_until?String(candidate.effective_until).slice(0,10):"9999-12-31";
+  if(from>until)throw new Error("SCHEDULE_DATE_INVALID");
+  const schedules=repositoryList_(getRequiredSheet_(db,"ClassSchedules"),{schedule_status:"active"},10000);
+  const conflict=schedules.some(function(row){
+    if(excludeField&&String(row[excludeField])===String(excludeValue))return false;
+    if(Number(row.day_of_week)!==day)return false;
+    const rowFrom=row.effective_from?String(row.effective_from).slice(0,10):"0000-01-01";
+    const rowUntil=row.effective_until?String(row.effective_until).slice(0,10):"9999-12-31";
+    if(from>rowUntil||rowFrom>until)return false;
+    const rowStart=Number(String(row.start_time_local||"00:00").slice(0,2))*60+Number(String(row.start_time_local||"00:00").slice(3,5));
+    const rowEnd=Number(String(row.end_time_local||"00:00").slice(0,2))*60+Number(String(row.end_time_local||"00:00").slice(3,5));
+    if(startMinute>=rowEnd||rowStart>=endMinute)return false;
+    return (candidate.room_id&&String(candidate.room_id)===String(row.room_id))||
+      (candidate.offering_id&&String(candidate.offering_id)===String(row.offering_id));
+  });
+  if(conflict)throw new Error("SCHEDULE_CONFLICT");
 }
 const CLASS_RECORD_KEYS_={AcademicPeriods:"period_id",ClassGroups:"class_group_id",Students:"student_record_id",Lecturers:"lecturer_record_id",Courses:"course_id",CourseOfferings:"offering_id",TeachingAssignments:"teaching_assignment_id",Rooms:"room_id",ClassSchedules:"schedule_id",ClassSessions:"session_id",LearningMaterials:"material_id",Assignments:"assignment_id",Quizzes:"quiz_id",Announcements:"announcement_id",ClassNotes:"note_id"};
 function writeTenantAudit_(db,actorId,action,entityType,entityId,outcome) {
