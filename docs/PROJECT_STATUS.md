@@ -265,3 +265,5 @@ Tanggal pencatatan: 31 Desember 2026
 - Penerbitan tugas/kuis mengirim notifikasi ke mahasiswa aktif yang memenuhi cakupan kelas pada penawaran mata kuliah terkait. Penilaian tugas dan hasil kuis yang dirilis setelah penilaian memberi notifikasi kepada mahasiswa pemilik hasil.
 - Notifikasi bersifat in-app dan tidak menyalin email, nilai, atau jawaban kuis ke pesan. Detail tetap diakses melalui alur akademik yang telah memiliki otorisasi.
 - Migrasi skema produksi dan publikasi GAS belum dijalankan.
+
+- Agenda akademik dan hari libur kini mengirim notifikasi in-app saat pertama kali diterbitkan, kepada akun aktif yang termasuk cakupan tenant/kelas/peran; publikasi ulang tidak membuat notifikasi duplikat.
