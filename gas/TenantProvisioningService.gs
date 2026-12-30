@@ -237,8 +237,11 @@ function listManagedTenants_(institutionId, actor) {
 /** List institution-scoped tenant requests for Admin Utama review. */
 function listTenantRequests_(institutionId, actor) {
   requireActorPermission_(actor, "class.provision", "institution", institutionId);
+  const tenants=mainRepositoryList_("TenantDirectory",{institution_id:institutionId},1000);
+  const tenantByRequest={};tenants.forEach(function(tenant){tenantByRequest[String(tenant.request_id)]=tenant;});
   return mainRepositoryList_("TenantRequests", {institution_id:institutionId}, 1000)
     .map(function(row) {
+      const tenant=tenantByRequest[String(row.request_id)]||null;
       return {
         requestId:row.request_id,
         tenantCode:row.requested_tenant_code,
@@ -249,7 +252,7 @@ function listTenantRequests_(institutionId, actor) {
         status:row.request_status,
         createdAt:row.created_at,
         reviewedAt:row.reviewed_at || "",
-        reviewNote:row.review_note || ""
+        reviewNote:row.review_note || "",\n        tenantStatus:tenant?tenant.tenant_status:""
       };
     });
 }
