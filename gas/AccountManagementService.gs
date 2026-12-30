@@ -343,7 +343,7 @@ function recoverManagedAccountCredential_(userId, temporarySecret, actor, instit
     throw new Error("CREDENTIAL_CONFIGURATION_INVALID");
   }
   const type = String(credentials[0].credential_type || "").toLowerCase();
-  if (type === "pin" && !/^\\d{6,12}$/.test(temporarySecret)) {
+  if (type === "pin" && !/^\d{6,12}$/.test(temporarySecret)) {
     throw new Error("VALIDATION_CREDENTIAL_SECRET");
   }
   if (type !== "pin" && temporarySecret.length < 12) {
