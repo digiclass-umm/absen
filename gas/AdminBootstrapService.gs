@@ -53,7 +53,7 @@ function bootstrapSuperAdmin_() {
     const now = new Date().toISOString();
     const userId = Utilities.getUuid();
     const created = mainRepositoryInsertBatchIfUnique_('UserIdentifiers', {
-      normalized_value: normalized, institution_id: config.institutionId, status: 'active'
+      normalized_value: normalized, is_login_identifier: true, status: 'active'
     }, [
       { sheetName: 'Users', record: { user_id: userId, full_name: config.fullName, preferred_name: config.fullName,
         primary_email: '', phone_number: '', account_status: 'pending_activation', profile_version: 1,
