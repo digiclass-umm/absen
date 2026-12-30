@@ -1,3 +1,4 @@
+<script>
 "use strict";var qrcodegen=new function(){this.QrCode=function(e,n,i,u){if(e<O||e>T)throw"Version value out of range";if(u<-1||u>7)throw"Mask value out of range";if(!(n instanceof D))throw"QrCode.Ecc expected";for(var f=e*4+17,g=[],v=0;v<f;v++)g.push(!1);for(var d=[],E=[],v=0;v<f;v++)d.push(g.slice()),E.push(g.slice());C();var R=z(i);if(X(R),u==-1)for(var b=1/0,v=0;v<8;v++){F(v),N(v);var P=$();P<b&&(u=v,b=P),F(v)}if(u<0||u>7)throw"Assertion error";F(u),N(u),E=null,Object.defineProperty(this,"version",{value:e}),Object.defineProperty(this,"size",{value:f}),Object.defineProperty(this,"errorCorrectionLevel",{value:n}),Object.defineProperty(this,"mask",{value:u}),this.getModule=function(r,t){return 0<=r&&r<f&&0<=t&&t<f&&d[t][r]},this.drawCanvas=function(r,t,a){if(r<=0||t<0)throw"Value out of range";var o=(f+t*2)*r;a.width=o,a.height=o;for(var s=a.getContext("2d"),c=-t;c<f+t;c++)for(var l=-t;l<f+t;l++)s.fillStyle=this.getModule(l,c)?"#000000":"#FFFFFF",s.fillRect((l+t)*r,(c+t)*r,r,r)},this.toSvgString=function(r){if(r<0)throw"Border must be non-negative";for(var t=[],a=0;a<f;a++)for(var o=0;o<f;o++)this.getModule(o,a)&&t.push("M"+(o+r)+","+(a+r)+"h1v1h-1z");return`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 `+(f+r*2)+" "+(f+r*2)+`" stroke="none">
@@ -18,3 +19,4 @@
 		value: true
 	});
 }));
+</script>
