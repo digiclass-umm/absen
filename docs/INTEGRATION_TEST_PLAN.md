@@ -102,3 +102,7 @@ Sebelum uji runtime non-produksi, jalankan skenario tambahan berikut:
 - [ ] Koreksi presensi ditunda dari uji operasional sampai tersedia workflow backend tervalidasi, alasan wajib, audit trail, dan pengujian otorisasi SUPER_ADMIN.
 
 Batas pengujian: pemeriksaan ini adalah tes kontrak/source-level yang berjalan di CI. Skenario role/session/data nyata tetap memerlukan lingkungan GAS non-produksi dan akun uji; jangan menandainya lulus berdasarkan tes statis.
+
+
+## Kebijakan metode presensi QR (31 Desember 2026)
+Presensi mahasiswa dilakukan dengan memindai QR yang dibagikan dosen saat pertemuan kelas. Geofence/GPS bukan syarat presensi. Backend mencatat `validation_method=QR_CHALLENGE`, tidak membaca atau menyimpan koordinat, dan tetap mewajibkan autentikasi, membership/enrollment aktif, kesesuaian kelas, sesi terbuka, challenge individual sekali pakai, serta pencegahan presensi ganda. Data lokasi lama pada skema dipertahankan untuk kompatibilitas dan tidak digunakan oleh alur QR ini.
