@@ -156,3 +156,13 @@ Tanggal pencatatan: 30 Desember 2026
 - The dashboard no longer displays a fabricated active-session statistic; it shows a verified-session label after successful authenticated profile retrieval.
 - Admin account creation UI retains the newly created user ID when role assignment fails, allowing a safe retry of role assignment without creating a duplicate account.
 - CI passed for the faculty tenant selection, scoped content publication, tenant request workflow, academic lookup selectors, and Admin account retry handling. The latest documentation commit also passed GitHub Actions.
+
+## 2026-12-30 — Direktori, administrasi akun, dan laporan akademik
+- Admin Kelas memperoleh workspace Direktori untuk mencari mahasiswa dan dosen pada tenant aktif. Proyeksi direktori hanya menampilkan identitas akademik yang diperlukan; daftar mahasiswa memerlukan membership aktif dan akun aktif.
+- Admin Utama dapat mengelola status akun, memprovisikan PIN awal melalui broker, mengaktifkan akun setelah credential dan role tersedia, menonaktifkan/mengaktifkan kembali akun, serta memulai pemulihan credential. Secret sementara tidak ditampilkan kembali oleh API dan harus dikirim ke pemilik akun melalui kanal terpisah yang tepercaya.
+- Direktori akun hanya menampilkan status dan jenis credential yang aman untuk operasional; tidak menampilkan secret, hash, token, atau parameter verifier.
+- Laporan akademik tenant menampilkan ringkasan mahasiswa aktif, dosen dengan penugasan berlaku, mata kuliah, penawaran, sesi, serta catatan presensi. Filter periode dan kelas tersedia; ringkasan Dosen dibatasi pada offering yang ditugaskan.
+- UI laporan menambahkan ringkasan agregat di atas rincian presensi per sesi. Tampilan filter dan pencarian direktori diselaraskan dengan tema dark glassmorphism responsif.
+- Ditambahkan tes kontrak untuk scope direktori, laporan, kontrol akun, dan sintaks JavaScript client.
+- GitHub Actions berhasil pada commit 0a79c2e2506c79cd9286ffeacd3ce9af39f4e40d: unit tests dan validasi statis lulus. Perubahan UI paling akhir untuk reaktivasi akun disabled masih menunggu run terpisah.
+- Runbook pengujian terpadu tersedia pada docs/INTEGRATION_TEST_PLAN.md. Pengujian runtime GAS dan deployment belum dilakukan; autentikasi tetap fail-closed sampai broker dikonfigurasi.
