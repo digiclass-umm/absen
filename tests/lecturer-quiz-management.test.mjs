@@ -21,6 +21,13 @@ test("quiz grading verifies lecturer assignment and score range", () => {
   assert.match(grade, /requireTenantActorPermission_\(actor,"quiz\.grade",tenantId\)/);
   assert.match(grade, /assertLecturerAssignedToOffering_\(db,quiz\.offering_id,actor\.userId\)/);
   assert.match(grade, /numeric>maximum/);
+  assert.match(grade, /safeFeedback/);
+  assert.match(grade, /feedback:safeFeedback/);
+  const submit = service.slice(service.indexOf("function submitQuizAttempt_"), service.indexOf("function assertStudentEligibleForOffering_"));
+  assert.match(submit, /questions\.forEach\(function\(question\)/);
+  assert.match(submit, /autoScore/);
+  assert.match(submit, /answer_key_json/);
+
 });
 
 test("quiz management routes and lecturer workspace are wired", () => {
