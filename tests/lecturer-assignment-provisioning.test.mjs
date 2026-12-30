@@ -37,3 +37,22 @@ test("generic academic list is server-scoped for lecturer-only users and deny-by
   assert.match(academic, /const lecturerRows=listLecturerScopedAcademicRecords_/);
   assert.match(academic, /!roles\.some\(function\(x\).*CLASS_ADMIN/);
 });
+
+
+test("lecturer provisioning creates and reconciles an active tenant membership", () => {
+  const helper = accounts.slice(accounts.indexOf("function ensureLecturerTenantRecord_"), accounts.indexOf("function resolveRoleAssignmentScope_"));
+  assert.match(helper, /membership_type:"lecturer"/);
+  assert.match(helper, /membership_status:"active"/);
+  assert.match(helper, /membership_id:membership\.membership_id/);
+  assert.match(helper, /LECTURER_MEMBERSHIP_LINK_CONFLICT/);
+});
+
+test("academic writes enforce tenant relationship integrity on create and update", () => {
+  assert.match(academic, /function validateAcademicRelationships_/);
+  assert.match(academic, /validateAcademicRelationships_\(db,sheetName,safe\)/);
+  assert.match(academic, /validateAcademicRelationships_\(db,sheetName,merged,keyValue\)/);
+  for (const code of ["STUDENT_MEMBERSHIP_INVALID","LECTURER_MEMBERSHIP_INVALID","CLASS_GROUP_PERIOD_MISMATCH","LECTURER_NOT_AUTHORIZED","SESSION_SCHEDULE_MISMATCH","SESSION_OFFERING_MISMATCH"]) {
+    assert.ok(academic.includes(code), "missing relationship rule " + code);
+    assert.ok(router.includes('"'+code+'":1'), "missing safe API mapping " + code);
+  }
+});
