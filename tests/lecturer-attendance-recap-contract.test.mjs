@@ -70,3 +70,27 @@ test("lecturer recap keeps late attendance in the present total and exposes thre
   assert.match(client, /Izin\/Sakit/);
   assert.match(client, /Tanpa keterangan/);
 });
+
+
+test("attendance recap keeps correction authority restricted to SUPER_ADMIN", () => {
+  const superAdmin = authorization.match(/SUPER_ADMIN:\s*\[([\s\S]*?)\],\s*CLASS_ADMIN:/);
+  const classAdmin = authorization.match(/CLASS_ADMIN:\s*\[([\s\S]*?)\],\s*LECTURER:/);
+  const lecturer = authorization.match(/LECTURER:\s*\[([\s\S]*?)\],\s*STUDENT:/);
+  assert.ok(superAdmin, "SUPER_ADMIN permission block must exist");
+  assert.ok(classAdmin, "CLASS_ADMIN permission block must exist");
+  assert.ok(lecturer, "LECTURER permission block must exist");
+  assert.match(superAdmin[1], /"attendance\.correct"/);
+  assert.doesNotMatch(classAdmin[1], /"attendance\.correct"/);
+  assert.doesNotMatch(lecturer[1], /"attendance\.correct"/);
+  assert.doesNotMatch(router, /attendance\.correct/);
+});
+
+test("attendance recap filters memberships by tenant and never exposes raw GPS coordinates", () => {
+  assert.match(attendance, /tenant_id:tenantId,membership_status:"active"/);
+  assert.match(attendance, /repositoryList_\(getRequiredSheet_\(db,"AttendanceRecords"\),\{session_id:sessionId\},5000\)/);
+  const recap = attendance.match(/function getLecturerSessionAttendance_\([\s\S]*?\n\}/);
+  assert.ok(recap, "lecturer recap implementation must exist");
+  assert.doesNotMatch(recap[0], /latitude|longitude|location_accuracy_m|distance_from_room_m/);
+  assert.match(attendance, /record\.latitude\s*=\s*""/);
+  assert.match(attendance, /record\.longitude\s*=\s*""/);
+});
