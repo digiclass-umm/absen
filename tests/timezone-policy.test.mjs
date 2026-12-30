@@ -18,3 +18,13 @@ test("server overrides browser timezone for schedule creation and updates", () =
 test("schedule form displays the fixed WIT timezone", () => {
   assert.match(client, /input\.value="Asia\/Jayapura";input\.readOnly=true/);
 });
+
+test("all user-facing browser timestamps are explicitly formatted in WIT", () => {
+  assert.match(client, /function formatWitDateTime\(value, includeDate\)/);
+  assert.match(client, /function formatWitTime\(value\)/);
+  assert.match(client, /timeZone: "Asia\/Jayapura"/);
+  assert.doesNotMatch(client, /\.toLocale(?:Date|Time)?String\("id-ID"\)|\.toLocaleTimeString\("id-ID"\)/);
+  for (const token of ["formatWitDateTime(assignment.due_at)", "formatWitDateTime(row.submittedAt)", "formatWitDateTime(row.gradedAt)", "formatWitDateTime(attempt.deadlineAt)", "formatWitTime(r.data.expiresAt)", "formatWitTime(saved.serverTime)"]) {
+    assert.ok(client.includes(token), "missing WIT timestamp formatter: " + token);
+  }
+});
