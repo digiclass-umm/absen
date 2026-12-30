@@ -13,6 +13,7 @@ test("tenant schema adds separate academic event and holiday tables", () => {
   assert.match(schema, /CLASS_DATABASE_SCHEMA_VERSION = "1\.2\.0"/);
   assert.match(schema, /"name":"AcademicEvents"/);
   assert.match(schema, /"name":"AcademicHolidays"/);
+  assert.match(schema, /"name":"AcademicEventReminders"/);
   assert.match(academic, /function initializeAcademicCalendarSchema_\(/);
   assert.match(academic, /ensureSchemaSheets_\(db,defs\)/);
 });
@@ -42,6 +43,12 @@ test("calendar API exposes migration and event/holiday CRUD", () => {
   assert.match(academic, /calendarSchemaReady:calendarSheetReady/);
   assert.match(academic, /holidays:holidays/);
   assert.match(academic, /events:events/);
+  assert.match(academic, /function listAcademicCalendarManagement_\\(/);
+  assert.match(academic, /function enableAcademicCalendarReminders_\\(/);
+  assert.match(academic, /function sendAcademicCalendarReminders_\\(/);
+  assert.match(academic, /DIGICLASS_CALENDAR_REMINDER_TENANTS/);
+  assert.match(academic, /email_verified_at/);
+  assert.match(academic, /delivery_status:"sent"/);
 });
 
 test("calendar client renders agenda and holidays and offers tenant admin forms", () => {
