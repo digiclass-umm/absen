@@ -27,6 +27,7 @@ function apiDispatch(request) {
       case "learning.publish": return apiResponse_(true,publishLearningResource_(payload.tenantId,payload.sheetName,payload.id,payload.status,actor));
       case "assignment.submit": return apiResponse_(true,submitAssignment_(payload.tenantId,payload.assignmentId,actor,payload.submission));
       case "assignment.grade": return apiResponse_(true,gradeAssignmentSubmission_(payload.tenantId,payload.submissionId,payload.score,payload.feedback,actor));
+      case "quiz.get": return apiResponse_(true,getStudentQuiz_(payload.tenantId,payload.quizId,actor));
       case "quiz.start": return apiResponse_(true,startQuizAttempt_(payload.tenantId,payload.quizId,actor));
       case "quiz.submit": return apiResponse_(true,submitQuizAttempt_(payload.tenantId,payload.attemptId,payload.answers,actor));
       case "report.attendance": return apiResponse_(true,getAttendanceReport_(payload.tenantId,payload.sessionId,actor));
