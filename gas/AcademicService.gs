@@ -255,7 +255,9 @@ function getAcademicCalendar_(tenantId,filters,actor) {
   const f=filters||{}, userId=String(actor.userId||actor.user_id||"");
   const roles=mainRepositoryList_("RoleAssignments",{user_id:userId,assignment_status:"active"},1000)
     .filter(function(x){return isRoleAssignmentCurrentlyActive_(x,Date.now());});
+  const tenantDirectory=mainRepositoryFind_("TenantDirectory","tenant_id",tenantId)||{};
   const hasTenantRole=function(code){return roles.some(function(x){return x.role_code===code&&x.scope_type==="tenant"&&String(x.scope_id)===String(tenantId);});};
+  const hasRoleAudience=function(code){return roles.some(function(x){return x.role_code===code&&((x.scope_type==="tenant"&&String(x.scope_id)===String(tenantId))||(String(x.institution_id||"")===String(tenantDirectory.institution_id||"")&&["faculty","institution"].indexOf(String(x.scope_type))>=0));});};
   const lecturer=hasTenantRole("LECTURER"),student=hasTenantRole("STUDENT"),classAdmin=hasTenantRole("CLASS_ADMIN");
   const dean=roles.some(function(x){return x.role_code==="DEAN"&&x.scope_type==="faculty";});
   const lecturerScope=lecturer&&!classAdmin&&!dean;
@@ -326,7 +328,7 @@ function getAcademicCalendar_(tenantId,filters,actor) {
     if(from&&String(x.end_date)<from)return false;if(until&&String(x.start_date)>until)return false;
     if(x.target_type==="class_group"&&studentScope&&String(x.target_id)!==String(studentRow.class_group_id))return false;
     if(x.target_type==="class_group"&&lecturerScope&&!calendarGroupScope[String(x.target_id)])return false;
-    if(x.target_type==="role"&&String(x.target_id)!=="ALL"&&!hasTenantRole(String(x.target_id)))return false;
+    if(x.target_type==="role"&&String(x.target_id)!=="ALL"&&!hasRoleAudience(String(x.target_id)))return false;
     return true;
   }).map(function(x){return {eventId:x.event_id,title:x.title,description:x.description||"",eventType:x.event_type,
     startDate:String(x.start_date).slice(0,10),endDate:String(x.end_date).slice(0,10),allDay:String(x.all_day)==="true"||x.all_day===true,
