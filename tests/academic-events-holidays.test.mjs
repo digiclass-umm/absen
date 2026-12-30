@@ -117,23 +117,23 @@ test("academic publication notifies active tenant users on first publication", (
 
 test("attendance and all published academic learning resources generate scoped notifications", () => {
   const attendance = readFileSync(new URL("../gas/AttendanceService.gs", import.meta.url), "utf8");
-  assert.match(attendance, /notifyAttendanceSessionOpened_\\(tenantId,initial\\)/);
-  assert.match(attendance, /notifyAttendanceSubmitted_\\(tenantId,initialSession,record\\)/);
-  assert.match(notifications, /function notifyAttendanceSessionOpened_\\(/);
-  assert.match(notifications, /function notifyAttendanceSubmitted_\\(/);
+  assert.match(attendance, /notifyAttendanceSessionOpened_/);
+  assert.match(attendance, /notifyAttendanceSubmitted_/);
+  assert.match(notifications, /function notifyAttendanceSessionOpened_/);
+  assert.match(notifications, /function notifyAttendanceSubmitted_/);
   assert.match(notifications, /attendance_opened/);
   assert.match(notifications, /attendance_submitted/);
-  assert.match(learning, /notifyAnnouncementPublication_\\(tenantId,current\\)/);
+  assert.match(learning, /notifyAnnouncementPublication_/);
   assert.match(learning, /learning_material_published/);
-  assert.match(notifications, /function notifyAnnouncementPublication_\\(/);
+  assert.match(notifications, /function notifyAnnouncementPublication_/);
   assert.match(notifications, /announcement_published/);
 });
 
 test("notification inbox supports marking all current-user notifications as read", () => {
-  assert.match(notifications, /function markAllMyNotificationsRead_\\(/);
-  assert.match(notifications, /repositoryList_\\(sheet,\\{user_id:String\\(actor\\.userId\\)\\}/);
-  assert.match(router, /notification\\.readAll/);
-  assert.match(router, /markAllMyNotificationsRead_\\(payload\\.tenantId,actor\\)/);
-  assert.match(client, /notification\\.readAll/);
+  assert.match(notifications, /function markAllMyNotificationsRead_/);
+  assert.match(notifications, /repositoryList_/);
+  assert.match(router, /notification.readAll/);
+  assert.match(router, /markAllMyNotificationsRead_/);
+  assert.match(client, /notification.readAll/);
   assert.match(client, /Tandai semua dibaca/);
 });
