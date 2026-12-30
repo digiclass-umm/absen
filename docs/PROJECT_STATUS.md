@@ -155,4 +155,4 @@ Tanggal pencatatan: 30 Desember 2026
 - Lecturer publication rights are now checked against assigned offerings. Class/institution administrators can manage announcements through a separate scoped permission, and quizzes cannot be published without at least one question.
 - The dashboard no longer displays a fabricated active-session statistic; it shows a verified-session label after successful authenticated profile retrieval.
 - Admin account creation UI retains the newly created user ID when role assignment fails, allowing a safe retry of role assignment without creating a duplicate account.
-- CI passed for the faculty tenant selection, scoped content publication, tenant request workflow, and academic lookup selector changes. Newest account retry/UI test workflow is pending.
+- CI passed for the faculty tenant selection, scoped content publication, tenant request workflow, academic lookup selectors, and Admin account retry handling. The latest documentation commit also passed GitHub Actions.
