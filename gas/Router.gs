@@ -29,6 +29,7 @@ function apiDispatch(request) {
       case "academic.create": return apiResponse_(true,tenantCreateRecord_(payload.tenantId,payload.sheetName,payload.record,actor));
       case "academic.update": return apiResponse_(true,tenantUpdateRecord_(payload.tenantId,payload.sheetName,payload.keyValue,payload.patch,actor));
       case "academic.list": return apiResponse_(true,tenantListRecords_(payload.tenantId,payload.sheetName,payload.filters,actor,undefined,payload.limit));
+      case "academic.calendar": return apiResponse_(true,getAcademicCalendar_(payload.tenantId,payload.filters,actor));
       case "lecturer.list": return apiResponse_(true,listTenantLecturers_(payload.tenantId,actor));
       case "directory.list": return apiResponse_(true,listTenantDirectory_(payload.tenantId,payload.kind,actor));
       case "report.academicSummary": return apiResponse_(true,getAcademicSummaryReport_(payload.tenantId,payload.filters,actor));
