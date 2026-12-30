@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const accounts = readFileSync(new URL("../gas/AccountManagementService.gs", import.meta.url), "utf8");
+const academic = readFileSync(new URL("../gas/AcademicService.gs", import.meta.url), "utf8");
+const router = readFileSync(new URL("../gas/Router.gs", import.meta.url), "utf8");
+const client = readFileSync(new URL("../gas/Client.js.html", import.meta.url), "utf8");
+
+test("assigning a lecturer role ensures a retry-safe tenant lecturer record and affiliation", () => {
+  assert.match(accounts, /if\(roleCode==="LECTURER"\) ensureLecturerTenantRecord_\(scopeId,input\.userId,actor\)/);
+  const helper = accounts.slice(accounts.indexOf("function ensureLecturerTenantRecord_"), accounts.indexOf("function resolveRoleAssignmentScope_"));
+  assert.match(helper, /repositoryFindOne_\(lecturers,"user_id",userId\)/);
+  assert.match(helper, /mainRepositoryInsertBatchIfUnique_\("LecturerAffiliations"/);
+  assert.match(helper, /lecturer_record_id/);
+});
+
+test("teaching assignment requires a lecturer belonging to the tenant", () => {
+  const create = academic.slice(academic.indexOf("function tenantCreateRecord_"), academic.indexOf("function tenantUpdateRecord_"));
+  assert.match(create, /sheetName==="TeachingAssignments"/);
+  assert.match(create, /LECTURER_NOT_IN_TENANT/);
+  assert.match(create, /DUPLICATE_TEACHING_ASSIGNMENT/);
+  assert.match(academic, /function listTenantLecturers_\(tenantId,actor\)/);
+  assert.match(router, /case "lecturer\.list":/);
+});
+
+test("academic UI loads lecturer options for teaching assignment form", () => {
+  assert.match(client, /\["lecturer_record_id","Dosen","lecturer"\]/);
+  assert.match(client, /api\("lecturer\.list"/);
+  assert.match(client, /record\.lecturer_user_id/);
+});
