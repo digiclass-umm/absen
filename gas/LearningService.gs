@@ -454,9 +454,17 @@ function gradeQuizAttempt_(tenantId,attemptId,score,feedback,actor) {
   const numeric=Number(score),maximum=Number(quiz.max_score)||100;
   if(!isFinite(numeric)||numeric<0||numeric>maximum)throw new Error("VALIDATION_SCORE");
   const now=new Date().toISOString();
-  repositoryWithLock_(function(){repositoryUpdateByKey_(attempts,"attempt_id",attemptId,{
-    attempt_status:"graded",final_score:numeric,graded_by:actor.userId,graded_at:now,updated_at:now
-  });});
+  const safeFeedback=String(feedback||"").trim().slice(0,2000);
+  repositoryWithLock_(function(){
+    repositoryUpdateByKey_(attempts,"attempt_id",attemptId,{
+      attempt_status:"graded",final_score:numeric,graded_by:actor.userId,graded_at:now,updated_at:now
+    });
+    repositoryList_(getRequiredSheet_(db,"QuizAnswers"),{attempt_id:attemptId},500).forEach(function(answer){
+      repositoryUpdateByKey_(getRequiredSheet_(db,"QuizAnswers"),"answer_id",answer.answer_id,{
+        feedback:safeFeedback,evaluated_at:now,evaluated_by:actor.userId,updated_at:now
+      });
+    });
+  });
   writeTenantAudit_(db,actor.userId,"QUIZ_ATTEMPT_GRADED","quiz_attempt",attemptId,"success");
   return {attemptId:attemptId,score:numeric,gradedAt:now};
 }
