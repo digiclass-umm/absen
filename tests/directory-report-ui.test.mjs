@@ -33,7 +33,7 @@ test("directory UI provides student and lecturer search; academic report offers 
   assert.match(client, /api\("directory\.list"/);
   assert.match(client, /"students","Mahasiswa"/);
   assert.match(client, /"lecturers","Dosen"/);
-  assert.match(client, /type="search"/);
+  assert.match(client, /search\.type="search"/);
   assert.match(client, /function renderAcademicSummary\(host\)/);
   assert.match(client, /api\("report\.academicSummary"/);
   assert.match(client, /periodId:period\.value,classGroupId:group\.value/);
