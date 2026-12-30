@@ -149,3 +149,10 @@ Tanggal pencatatan: 30 Desember 2026
 - Quiz results are released to the student only after lecturer grading, using the after_grading release policy and a student-own-results endpoint.
 - Automated tests were added for tenant request review, quiz authoring/grading/result release, and lecturer tenant provisioning/teaching assignment. Earlier CI failures during this sequence were traced to test-file assertion syntax/scope and are being corrected; only the latest workflow result will be treated as authoritative.
 - No live Apps Script deployment, Spreadsheet creation, cloud resource creation, or production data mutation was performed.
+## 2026-12-30 — Access-scope refinements and form usability
+- Faculty (DEAN) class workspace now lists only active tenant workspaces authorized by the server-side `course.read` scope. A dean can select a tenant to inspect its classes, offerings, schedules, and sessions, then return to the faculty list.
+- Academic relationship fields now use tenant-backed selectors for periods, courses, class groups, offerings, rooms, and schedules instead of requiring users to type internal IDs. Lecturer selection is also populated from the tenant lecturer directory.
+- Lecturer publication rights are now checked against assigned offerings. Class/institution administrators can manage announcements through a separate scoped permission, and quizzes cannot be published without at least one question.
+- The dashboard no longer displays a fabricated active-session statistic; it shows a verified-session label after successful authenticated profile retrieval.
+- Admin account creation UI retains the newly created user ID when role assignment fails, allowing a safe retry of role assignment without creating a duplicate account.
+- CI passed for the faculty tenant selection, scoped content publication, tenant request workflow, and academic lookup selector changes. Newest account retry/UI test workflow is pending.
