@@ -22,7 +22,7 @@ test('role-aware navigation covers all six DigiClass roles', () => {
 
 test('session bearer is kept in memory and not persisted in browser storage', () => {
   assert.match(client, /const state = \{ token: ""/);
-  assert.doesNotMatch(client, /localStorage|sessionStorage|document\.cookie/);
+  assert.doesNotMatch(client.replace(/\/\*[\s\S]*?\*\//g, ''), /localStorage|sessionStorage|document\.cookie/);
   assert.match(script, /DigiClassWorkspace=\{startSession:startSession\}/);
 });
 
