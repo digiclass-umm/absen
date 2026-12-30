@@ -123,7 +123,7 @@ const DigiClassApi = {
       card.append(heading,form);host.appendChild(card);return;
     }
     const role=activeRole();
-    if (["LECTURER","STUDENT","CLASS_ADMIN","DEAN","SUPER_ADMIN"].indexOf(role)>=0 && state.tenantId) {
+    if (role==="STUDENT" && state.activePage==="attendance") {\n      api("report.myAttendance",{tenantId:state.tenantId}).then(function(r){\n        const rows=Array.isArray(r.data)?r.data:[];\n        host.appendChild(listCard("Riwayat presensi",rows,"session_title","attendance_status"));\n      }).catch(function(){host.appendChild(makeCard("Riwayat presensi",makeEmpty("Riwayat presensi belum tersedia.")));});\n    } else if (["LECTURER","STUDENT","CLASS_ADMIN","DEAN","SUPER_ADMIN"].indexOf(role)>=0 && state.tenantId) {
       const resources = state.activePage==="attendance" ? [["Sesi perkuliahan","ClassSessions","session_title","session_status"]] :
         state.activePage==="content" ? [["Materi pembelajaran","LearningMaterials","title","publication_status"],["Tugas","Assignments","title","publication_status"]] :
         [["Kelas","ClassGroups","class_name","class_code"],["Jadwal perkuliahan","ClassSchedules","schedule_name","day_of_week"]];
@@ -152,7 +152,7 @@ const DigiClassApi = {
     });
   }
   $("loginForm").addEventListener("submit",function(e){e.preventDefault();showNotice("Login belum diaktifkan oleh backend. Silakan tunggu konfigurasi keamanan selesai.","warning");});
-  $("logoutButton").addEventListener("click",function(){const token=state.token;state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;api("auth.logout",{}).catch(function(){});});
+  $("logoutButton").addEventListener("click",function(){const token=state.token;state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;DigiClassApi.call("auth.logout",{},token).catch(function(){});});
   window.DigiClassWorkspace={startSession:startSession};
 })();
 </script>
