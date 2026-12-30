@@ -804,7 +804,19 @@ const DigiClassApi = {
     const summary=document.createElement("div");summary.className="stat-grid";
     const detail=document.createElement("div");detail.className="item-list";
     const refresh=actionButton("Terapkan filter",load,"secondary-button");
-    filters.append(period,group,refresh);card.append(heading,filters,summary,detail);host.appendChild(card);
+    const exportButton=actionButton("Ekspor CSV",exportReport,"secondary-button");
+    filters.append(period,group,refresh,exportButton);card.append(heading,filters,summary,detail);host.appendChild(card);
+    function exportReport(){
+      exportButton.disabled=true;
+      api("report.exportAcademicSummary",{tenantId:state.tenantId,filters:{periodId:period.value,classGroupId:group.value}}).then(function(result){
+        if(!result||!result.success||!result.data)throw new Error(result&&result.error||"ACADEMIC_EXPORT_FAILED");
+        const file=result.data,blob=new Blob([file.content],{type:file.mimeType||"text/csv;charset=utf-8"});
+        const url=URL.createObjectURL(blob),link=document.createElement("a");
+        link.href=url;link.download=file.fileName||"laporan-akademik.csv";document.body.appendChild(link);link.click();link.remove();
+        setTimeout(function(){URL.revokeObjectURL(url);},1000);
+      }).catch(function(err){window.alert("Ekspor laporan gagal: "+err.message);})
+        .finally(function(){exportButton.disabled=false;});
+    }
     function load(){
       refresh.disabled=true;summary.replaceChildren(makeEmpty("Memuat laporan akademik…"));detail.replaceChildren();
       api("report.academicSummary",{tenantId:state.tenantId,filters:{periodId:period.value,classGroupId:group.value}}).then(function(result){
