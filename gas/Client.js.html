@@ -264,10 +264,11 @@ const DigiClassApi = {
     const periodTitle=document.createElement("h3");periodTitle.textContent="Periode akademik";
     const periodList=document.createElement("div");periodList.className="item-list";
     card.append(heading,controls,grid,agenda,scheduleTitle,scheduleList,periodTitle,periodList);host.appendChild(card);
+    let migrationStatus=null;
     if(role==="CLASS_ADMIN"){
       const manager=document.createElement("section");manager.className="content-card calendar-management-card";
       const managerHeading=document.createElement("h2");managerHeading.textContent="Agenda akademik dan hari libur";
-      const migrationStatus=document.createElement("p");migrationStatus.className="muted-text";migrationStatus.textContent="Memeriksa kesiapan modul kalender…";
+      migrationStatus=document.createElement("p");migrationStatus.className="muted-text";migrationStatus.textContent="Memeriksa kesiapan modul kalender…";
       const migrateButton=actionButton("Siapkan modul agenda dan hari libur",function(){
         migrateButton.disabled=true;migrationStatus.textContent="Menyiapkan struktur kalender tenant…";
         api("academic.calendar.initialize",{tenantId:state.tenantId}).then(function(r){
