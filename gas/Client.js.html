@@ -165,6 +165,58 @@ const DigiClassApi = {
       if(role==="STUDENT") host.appendChild(makeCard("Aktivitas mahasiswa",makeEmpty("Periksa jadwal kuliah, materi, tugas, dan riwayat kehadiran melalui menu di bawah.")));
       if(role==="LECTURER") host.appendChild(makeCard("Aktivitas dosen",makeEmpty("Buka sesi perkuliahan dari menu Presensi untuk menerbitkan QR dinamis. Pantau rekap kehadiran melalui menu Laporan.")));
     }
+  function renderLearningContent(host) {
+    const role=activeRole();
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Materi pembelajaran";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat materi…"));
+    card.append(heading,list);host.appendChild(card);
+    Promise.all([loadTenantList("LearningMaterials"),loadTenantList("Assignments"),loadTenantList("Announcements")]).then(function(data){
+      const materials=data[0].filter(function(x){return role==="LECTURER"||x.publication_status==="published";});
+      const assignments=data[1].filter(function(x){return role==="LECTURER"||x.assignment_status==="published";});
+      const announcements=data[2].filter(function(x){return role==="LECTURER"||x.publication_status==="published";});
+      list.replaceChildren();
+      if(!materials.length)list.appendChild(makeEmpty("Belum ada materi yang tersedia."));
+      materials.forEach(function(material){
+        const item=document.createElement("div");item.className="data-item";
+        const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
+        title.textContent=material.title||"Materi";meta.textContent="Status: "+(material.publication_status||"draft");
+        info.append(title,meta);item.appendChild(info);
+        if(role==="LECTURER")item.appendChild(actionButton(material.publication_status==="published"?"Arsipkan":"Publikasikan",function(){publish("LearningMaterials",material.material_id,material.publication_status==="published"?"archived":"published");},"secondary-button"));
+        else if(material.attachment_uri)item.appendChild(actionButton("Buka materi",function(){window.open(material.attachment_uri,"_blank","noopener");},"secondary-button"));
+        list.appendChild(item);
+      });
+      const assignmentCard=document.createElement("section");assignmentCard.className="content-card";
+      const assignmentTitle=document.createElement("h2");assignmentTitle.textContent="Tugas perkuliahan";
+      const assignmentList=document.createElement("div");assignmentList.className="item-list";
+      if(!assignments.length)assignmentList.appendChild(makeEmpty("Belum ada tugas yang tersedia."));
+      assignments.forEach(function(assignment){
+        const item=document.createElement("div");item.className="data-item";
+        const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
+        title.textContent=assignment.title||"Tugas";meta.textContent="Batas pengumpulan: "+(assignment.due_at?new Date(assignment.due_at).toLocaleString("id-ID"):"Tidak ditentukan")+" • Status: "+(assignment.assignment_status||"draft");
+        info.append(title,meta);item.appendChild(info);
+        if(role==="LECTURER")item.appendChild(actionButton(assignment.assignment_status==="published"?"Tutup tugas":"Publikasikan tugas",function(){publish("Assignments",assignment.assignment_id,assignment.assignment_status==="published"?"closed":"published");},"secondary-button"));
+        else item.appendChild(actionButton("Kumpulkan tugas",function(){submit(assignment);},"primary-button"));
+        assignmentList.appendChild(item);
+      });
+      assignmentCard.append(assignmentTitle,assignmentList);host.appendChild(assignmentCard);
+      const announcementCard=document.createElement("section");announcementCard.className="content-card";
+      const announcementTitle=document.createElement("h2");announcementTitle.textContent="Pengumuman";
+      const announcementList=document.createElement("div");announcementList.className="item-list";
+      if(!announcements.length)announcementList.appendChild(makeEmpty("Belum ada pengumuman."));
+      announcements.forEach(function(a){announcementList.appendChild(makeItem(a.title,a.body));});
+      announcementCard.append(announcementTitle,announcementList);host.appendChild(announcementCard);
+    }).catch(function(err){list.replaceChildren(makeEmpty("Materi dan tugas tidak dapat dimuat: "+err.message));});
+    function publish(sheetName,id,status){
+      api("learning.publish",{tenantId:state.tenantId,sheetName:sheetName,id:id,status:status}).then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"PUBLISH_FAILED");renderPage();}).catch(function(err){window.alert("Status publikasi gagal diperbarui: "+err.message);});
+    }
+    function submit(assignment){
+      const text=window.prompt("Masukkan jawaban atau tautan berkas tugas:");
+      if(text===null)return;
+      api("assignment.submit",{tenantId:state.tenantId,assignmentId:assignment.assignment_id,submission:{text:text}}).then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"SUBMISSION_FAILED");window.alert("Tugas berhasil dikumpulkan. Versi: "+r.data.version);}).catch(function(err){window.alert("Tugas belum berhasil dikumpulkan: "+err.message);});
+    }
+  }
+
   function renderStudentQuizzes(host) {
     const card=document.createElement("section");card.className="content-card";
     const heading=document.createElement("h2");heading.textContent="Kuis yang tersedia";
@@ -294,7 +346,9 @@ const DigiClassApi = {
     }).catch(function(err){list.replaceChildren(makeEmpty("Rekap belum dapat dimuat: "+err.message));});
   }
 
-    if (state.activePage==="quizzes" && role==="STUDENT" && state.tenantId) {
+    if (state.activePage==="content" && ["LECTURER","STUDENT"].indexOf(role)>=0 && state.tenantId) {
+      renderLearningContent(host);
+    } else if (state.activePage==="quizzes" && role==="STUDENT" && state.tenantId) {
       renderStudentQuizzes(host);
     } else if (state.activePage==="members" && role==="CLASS_ADMIN" && state.tenantId) {
       renderMembershipRequests(host);
