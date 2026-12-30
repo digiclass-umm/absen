@@ -42,6 +42,16 @@ Admin Utama (SUPER_ADMIN) tidak memiliki pendaftaran mandiri. Akun pertama hanya
 - Tidak ada PIN, token, atau secret pada Database Utama, audit, source code, maupun respons API.
 - Login tetap terkunci sampai transport sesi browser disetujui dan diuji.
 
+
+## Pemulihan credential oleh Admin Utama
+
+- Hanya role SUPER_ADMIN dengan permission `account.recover` pada institusi yang sama yang dapat memulai pemulihan.
+- Admin Utama menetapkan PIN/password sementara yang sesuai kebijakan jenis credential, lalu mengirimkannya kepada pemilik akun melalui kanal tepercaya di luar DigiClass. Jangan mengirimkannya lewat catatan audit, grup publik, atau chat yang tidak terverifikasi.
+- Backend memeriksa satu identitas aktif dan tepat satu credential Firebase yang aktif. PIN/password sementara tidak dikembalikan dalam respons API dan tidak disimpan ke Spreadsheet.
+- Semua sesi DigiClass dicabut sebelum perubahan credential dikirim ke broker. Akun diwajibkan mengganti PIN/password pada autentikasi berikutnya.
+- Jika broker atau penyimpanan pusat gagal, proses berhenti dalam keadaan fail-closed. Admin harus mengulang atau merekonsiliasi proses; jangan mengaktifkan login melalui jalur alternatif.
+- Tindakan dicatat pada AuditLog sebagai `ACCOUNT_CREDENTIAL_RECOVERED`. Admin tidak boleh meminta atau mencatat credential lama milik pengguna.
+
 ## Batas operasional
 
 Runbook ini tidak membuat Spreadsheet, mengubah proyek GAS aktif, membuat resource cloud, atau melakukan deployment. Semua konfigurasi dilakukan operator pada lingkungan yang dituju dan harus diuji lebih dahulu pada lingkungan non-produksi.
