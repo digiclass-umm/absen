@@ -48,7 +48,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia lingkungan GAS non-pr
 - [ ] Alur presensi tidak meminta izin lokasi dan tidak bergantung pada GPS, radius, atau akurasi lokasi.
 - [ ] Challenge milik mahasiswa lain, QR kedaluwarsa, sesi tertutup, membership tidak aktif, dan submission ganda ditolak.
 - [x] Simulasi runtime tambahan: submission ganda dengan challenge baru ditolak; challenge kedua langsung dikonsumsi agar tidak dapat dicoba ulang.
-- [x] Simulasi runtime rotasi: QR baru menonaktifkan QR bersama sebelumnya; pertukaran QR baru menggantikan challenge individual aktif sebelumnya agar token lama tidak dapat dipakai ulang dan daftar challenge aktif tetap terkendali.
+- [x] Simulasi runtime rotasi: penerbitan QR baru langsung mengonsumsi QR bersama sebelumnya untuk sesi itu; pertukaran QR baru langsung mengonsumsi challenge individual aktif sebelumnya milik mahasiswa tersebut. Token lama ditolak dan daftar challenge aktif tetap terkendali.
 - [ ] Kolom lokasi pada AttendanceRecords tetap kosong/tidak digunakan oleh metode QR.
 - [ ] Dosen hanya melihat laporan sesi pada offering yang ditugaskan.
 
