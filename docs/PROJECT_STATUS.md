@@ -273,3 +273,5 @@ Tanggal pencatatan: 31 Desember 2026
 - Persetujuan pendaftaran mahasiswa mengantrekan notifikasi in-app untuk akun mahasiswa yang baru diprovisikan; kegagalan notifikasi tidak membatalkan proses persetujuan.
 - Kotak notifikasi menampilkan jumlah belum dibaca dan mendukung tindakan tandai semua dibaca, tetap hanya untuk pengguna dan tenant yang sedang aktif.
 - Seluruh perubahan tetap berada di source repository dan diuji melalui GitHub Actions. Tidak ada migrasi tenant produksi, pengiriman email, pemasangan trigger, atau deployment Apps Script yang dilakukan.
+
+- Pengiriman notifikasi dijalankan sebagai efek samping best-effort: tenant yang belum menjalankan migrasi 1.4.0 atau mengalami gangguan penulisan notifikasi tidak akan menghambat presensi, penilaian, publikasi materi, pengumuman, maupun agenda akademik.
