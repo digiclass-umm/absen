@@ -54,7 +54,7 @@ test('Admin Utama recovery provisions temporary secret, forces change, revokes s
   assert.equal(providerCalls[0].payload.uid, 'user-one');
   assert.equal(providerCalls[0].payload.secret, '839174');
   assert.equal(updates[0].patch.must_change_at_next_login, true);
-  assert.equal(revoked[0].reason, 'credential_recovery');
+  assert.equal(revoked[0].reason, 'credential_recovery_started');
   assert.equal(audits[0].actionCode, 'ACCOUNT_CREDENTIAL_RECOVERED');
   assert.equal(JSON.stringify(result).includes('839174'), false);
 });
