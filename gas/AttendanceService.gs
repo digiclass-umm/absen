@@ -198,7 +198,14 @@ function issueAttendanceChallenge_(tenantId, sessionId, actor) {
   repositoryWithLock_(function() {
     const current = repositoryFindOne_(getRequiredSheet_(db, "ClassSessions"), "session_id", sessionId);
     if (!isAttendanceSessionOpen_(current)) throw new Error("ATTENDANCE_CLOSED");
-    repositoryAppend_(getRequiredSheet_(db, "AttendanceChallenges"), row);
+    const challenges = getRequiredSheet_(db, "AttendanceChallenges");
+    const previous = repositoryList_(challenges, {
+      session_id: sessionId,
+      student_user_id: actor.userId,
+      challenge_status: "active"
+    });
+    previous.forEach(function(challenge) { consumeAttendanceChallenge_(db, challenge); });
+    repositoryAppend_(challenges, row);
   });
   return { challengeToken: token, expiresAt: row.expires_at };
 }
@@ -288,7 +295,14 @@ function issueAttendanceQrChallenge_(tenantId, sessionId, actor) {
     const current = repositoryFindOne_(sessions, "session_id", sessionId);
     if (!isAttendanceSessionOpen_(current)) throw new Error("ATTENDANCE_CLOSED");
     assertLecturerAssignedToSession_(db, current, actor.userId);
-    repositoryAppend_(getRequiredSheet_(db, "AttendanceChallenges"), row);
+    const challenges = getRequiredSheet_(db, "AttendanceChallenges");
+    const previous = repositoryList_(challenges, {
+      session_id: sessionId,
+      student_user_id: "*",
+      challenge_status: "active"
+    });
+    previous.forEach(function(challenge) { consumeAttendanceChallenge_(db, challenge); });
+    repositoryAppend_(challenges, row);
   });
   return { qrToken: token, expiresAt: row.expires_at, sessionId: sessionId };
 }
