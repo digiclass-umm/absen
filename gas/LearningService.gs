@@ -199,33 +199,39 @@ function submitQuizAttempt_(tenantId, attemptId, answers, actor) {
     questionIds.forEach(function(questionId) {
       if (!allowed[questionId]) throw new Error("INVALID_QUIZ_ANSWER");
     });
+    const submittedIds={};questionIds.forEach(function(id){submittedIds[String(id)]=true;});
+    questions.forEach(function(question){
+      if(String(question.is_required).toLowerCase()==="true"&&!submittedIds[String(question.question_id)])throw new Error("INVALID_QUIZ_ANSWER");
+    });
 
     const answerSheet = getRequiredSheet_(db, "QuizAnswers");
     const existingAnswers = repositoryList_(answerSheet, { attempt_id: attemptId }, 500);
     if (existingAnswers.length) throw new Error("QUIZ_ATTEMPT_ALREADY_ANSWERED");
 
+    let autoScore=0;
     answers.forEach(function(answer) {
       const payload = JSON.stringify(answer.answer);
       if (payload.length > 10000) throw new Error("VALIDATION_FAILED");
+      const question=questions.find(function(q){return String(q.question_id)===String(answer.questionId);});
+      let awarded="",correct="";
+      if(question&&["single_choice","multiple_choice","short_answer"].indexOf(String(question.question_type))>=0&&question.answer_key_json){
+        let key;try{key=JSON.parse(question.answer_key_json);}catch(ignored){key=question.answer_key_json;}
+        let same=false;
+        if(Array.isArray(key)&&Array.isArray(answer.answer)){
+          const left=key.map(String).sort(),right=answer.answer.map(String).sort();
+          same=left.length===right.length&&left.every(function(v,i){return v===right[i];});
+        } else same=String(key).trim().toLowerCase()===String(answer.answer).trim().toLowerCase();
+        correct=same;awarded=same?(Number(question.points)||0):0;autoScore+=Number(awarded)||0;
+      }
       repositoryAppend_(answerSheet, {
-        answer_id: Utilities.getUuid(),
-        attempt_id: attemptId,
-        question_id: String(answer.questionId),
-        answer_payload: payload,
-        awarded_points: "",
-        is_correct: "",
-        feedback: "",
-        answered_at: now.toISOString(),
-        evaluated_at: "",
-        evaluated_by: "",
-        created_at: now.toISOString(),
-        updated_at: now.toISOString()
+        answer_id: Utilities.getUuid(),attempt_id: attemptId,question_id: String(answer.questionId),
+        answer_payload: payload,awarded_points: awarded,is_correct: correct,feedback: "",
+        answered_at: now.toISOString(),evaluated_at: awarded!==""?now.toISOString():"",
+        evaluated_by: awarded!==""?"SYSTEM_AUTO_GRADE":"",created_at: now.toISOString(),updated_at: now.toISOString()
       });
     });
     repositoryUpdateByKey_(attempts, "attempt_id", attemptId, {
-      attempt_status: "submitted",
-      submitted_at: now.toISOString(),
-      updated_at: now.toISOString()
+      attempt_status: "submitted",auto_score:autoScore,submitted_at: now.toISOString(),updated_at: now.toISOString()
     });
   });
   writeTenantAudit_(db, actor.userId, "QUIZ_ATTEMPT_SUBMITTED", "quiz_attempt", attemptId, "success");
