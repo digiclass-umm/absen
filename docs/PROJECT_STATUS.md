@@ -19,7 +19,7 @@ Tanggal pencatatan: 31 Desember 2026
 - Identitas, autentikasi, sesi, dan izin: `AccountManagementService.gs` (termasuk recovery credential), `AdminBootstrapService.gs`, `AuthService.gs`, `SessionService.gs`, `AuthorizationService.gs`, `AuthRateLimitService.gs`.
 - Membership: `MembershipService.gs`.
 - Akademik: `AcademicService.gs`.
-- Presensi GPS: `AttendanceService.gs`.
+- Presensi QR tanpa geofence: `AttendanceService.gs` (QR dinamis, challenge individual, autentikasi, masa berlaku, dan anti-duplikasi).
 - Materi, tugas, dan kuis: `LearningService.gs`.
 - Audit dan laporan: `AuditService.gs`, `ReportService.gs`.
 - API dan antarmuka awal: `Router.gs`, `EntryPoint.gs`, `Index.html`, `Styles.html`, `Client.js.html`.
@@ -36,7 +36,7 @@ Tanggal pencatatan: 31 Desember 2026
 - Presensi memeriksa membership aktif, record mahasiswa, kelayakan kelompok pada offering, serta assignment dosen untuk membuka sesi.
 - Laporan presensi dosen dibatasi pada offering yang ditugaskan; Admin Kelas dapat melihat laporan tenant sesuai scope.
 - Pendaftaran publik memakai rate limit berbasis fingerprint HMAC dan menolak secara default bila pengaturan student_self_registration belum diaktifkan.
-- Koordinat GPS mentah tidak disimpan pada AttendanceRecords; akurasi dan jarak validasi tetap dicatat.
+- Pada alur presensi QR aktif, kolom koordinat dan metadata lokasi tidak digunakan; nilai lokasi tetap kosong/tidak diwajibkan. Helper geofence legacy dipertahankan hanya untuk kompatibilitas sampai audit penghapusan terpisah.
 - Submit kuis mengunci penulisan jawaban dan penutupan attempt.
 - Provisioning tenant memiliki adapter API yang membangun scope institusi dari request server-side.
 
@@ -46,7 +46,7 @@ Tanggal pencatatan: 31 Desember 2026
 ## Validasi otomatis
 - Ditambahkan `scripts/validate-project.mjs` untuk memeriksa sintaks file GAS, permukaan fungsi publik, resolusi helper, jumlah/keunikan skema, target router, dan penguncian autentikasi.
 - Ditambahkan unit test pada `tests/attendance-geometry.test.mjs`, `tests/learning-workflows.test.mjs`, `tests/authorization-scope.test.mjs`, `tests/central-atomic-repository.test.mjs`, `tests/credential-lifecycle.test.mjs`, `tests/session-credential-version.test.mjs`, `tests/admin-bootstrap.test.mjs`, `tests/account-recovery.test.mjs`, dan `services/auth-broker/security.test.mjs` untuk geofence, jendela tugas/kuis, scope tenant/institusi/fakultas, serta tanda tangan broker autentikasi.
-- Presensi kini mengulang validasi sesi, membership, mahasiswa, offering, ruangan, akurasi GPS, dan geofence di dalam lock yang sama dengan pengecekan duplikasi, pencatatan, serta konsumsi challenge. Pembukaan sesi dan penerbitan challenge juga memeriksa ulang status sesi di dalam lock.
+- Presensi QR kini mengulang validasi sesi, membership, mahasiswa, offering, challenge, dan duplikasi di dalam lock yang sama dengan pencatatan serta konsumsi challenge. Pembukaan sesi dan penerbitan QR juga memeriksa ulang status sesi di dalam lock.
 - Alur tugas/kuis kini memvalidasi membership tenant dan kelompok kelas, menghitung versi submission serta nomor attempt di dalam lock, memeriksa ulang deadline, mencegah jawaban ganda, membatasi grading dosen pada offering yang ditugaskan, dan mengikuti enum status yang ditetapkan pada skema.
 - Audit kontrak scope menemukan ketidaksesuaian penggunaan nilai `class` dengan enum skema RoleAssignments. Seluruh assignment tenant dan pemeriksaan layanan diselaraskan menjadi `tenant`; Dekan menggunakan `faculty` dan Rektorat/Admin Utama menggunakan `institution`.
 - Otorisasi tenant kini mendukung scope induk secara eksplisit dan terbatas: SUPER_ADMIN/RECTORATE hanya dalam institusinya, DEAN hanya pada fakultasnya dengan izin read-only, sedangkan CLASS_ADMIN/LECTURER/STUDENT harus cocok dengan tenant. Penugasan role diperiksa terhadap institusi, jenis scope, dan status entitas.
@@ -185,7 +185,7 @@ Tanggal pencatatan: 31 Desember 2026
 - Penanganan kondisi HTTPS, izin kamera ditolak, kamera tidak ditemukan/sedang dipakai, dan browser yang tidak mendukung pemindai.
 - Perlindungan race condition: stream yang baru diberikan browser setelah pengguna berpindah halaman langsung dihentikan dan tidak dipasang ke elemen video yang sudah terlepas.
 - Payload QR divalidasi di client secara defensif (ukuran, versi, tenant, session, token), tetapi otoritas tetap di backend.
-- QR bersama tetap ditukar menjadi challenge individual mahasiswa; presensi tetap memerlukan geolocation dan validasi GPS/geofence server-side. Token QR bersama bukan bukti kehadiran.
+- QR bersama ditukar menjadi challenge individual mahasiswa; presensi tidak meminta geolocation dan tidak memvalidasi GPS/geofence. Token QR bersama bukan bukti lokasi fisik dan bukan bukti kehadiran mutlak.
 - Refresh QR dosen mengganti panel aktif, tidak menumpuk kartu, dan hanya berjalan ketika dosen masih berada di halaman Presensi.
 - Tes alur kamera, cleanup lifecycle, race condition, pertukaran challenge, GPS, dan refresh panel ditambahkan ke `tests/attendance-qr-flow.test.mjs`.
 - GitHub Actions untuk commit kamera dan tes dasar telah berhasil; validasi commit penyempurnaan panel QR dosen masih berjalan saat pencatatan ini dibuat.
