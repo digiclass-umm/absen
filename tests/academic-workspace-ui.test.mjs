@@ -27,3 +27,11 @@ test("client script parses as JavaScript", () => {
   const source = client.replace(/^<script>\s*/, "").replace(/\s*<\/script>\s*$/, "");
   assert.doesNotThrow(() => new Function(source));
 });
+
+test("schedule validation prevents overlapping active room or offering reservations", () => {
+  assert.match(academic, /function validateScheduleConflict_/);
+  assert.match(academic, /SCHEDULE_CONFLICT/);
+  assert.match(academic, /SCHEDULE_TIME_INVALID/);
+  assert.match(academic, /validateScheduleConflict_\(db,safe/);
+  assert.match(academic, /validateScheduleConflict_\(db,Object\.assign\(\{\},current,safe\)/);
+});
