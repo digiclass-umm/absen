@@ -26,7 +26,7 @@ function openAttendanceSession_(tenantId, sessionId, actor, openMinutes) {
     });
   });
   writeTenantAudit_(db, actor.userId, "ATTENDANCE_SESSION_OPEN", "session", sessionId, "success");
-  notifyAttendanceSessionOpened_(tenantId,initial);
+  try { notifyAttendanceSessionOpened_(tenantId,initial); } catch(notificationError) {}
   return { success: true, closesAt: close.toISOString() };
 }
 
@@ -119,7 +119,7 @@ function submitGeofenceAttendance_(tenantId, sessionId, actor, position, challen
   });
 
   writeTenantAudit_(db, actor.userId, "ATTENDANCE_SUBMITTED", "attendance", record.attendance_id, "success");
-  notifyAttendanceSubmitted_(tenantId,initialSession,record);
+  try { notifyAttendanceSubmitted_(tenantId,initialSession,record); } catch(notificationError) {}
   return { success: true, status: "present", submittedAt: now };
 }
 
