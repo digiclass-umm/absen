@@ -2,7 +2,7 @@
 function tenantCreateRecord_(tenantId, sheetName, record, actor, permission) {
   requireTenantActorPermission_(actor,permission||"course.manage",tenantId);
   const db=getClassDatabaseForTenant_(tenantId), now=new Date().toISOString();
-  const safe=Object.assign({},record); const headers=repositoryReadTable_(getRequiredSheet_(db,sheetName)).headers;
+  const safe=Object.assign({},record); if(sheetName==="ClassSchedules")safe.timezone="Asia/Jayapura"; const headers=repositoryReadTable_(getRequiredSheet_(db,sheetName)).headers;
   validateAcademicRecord_(sheetName,safe,headers,false);
   if(sheetName==="TeachingAssignments"){
     const lecturer=repositoryFindOne_(getRequiredSheet_(db,"Lecturers"),"lecturer_record_id",safe.lecturer_record_id);
@@ -21,7 +21,7 @@ function tenantCreateRecord_(tenantId, sheetName, record, actor, permission) {
 function tenantUpdateRecord_(tenantId,sheetName,keyValue,patch,actor,permission) {
   requireTenantActorPermission_(actor,permission||"course.manage",tenantId);
   const key=CLASS_RECORD_KEYS_[sheetName]; if(!key) throw new Error("ENTITY_NOT_SUPPORTED");
-  const safe=Object.assign({},patch); delete safe.created_at; delete safe.created_by; const db=getClassDatabaseForTenant_(tenantId);
+  const safe=Object.assign({},patch); delete safe.created_at; delete safe.created_by; if(sheetName==="ClassSchedules")safe.timezone="Asia/Jayapura"; const db=getClassDatabaseForTenant_(tenantId);
   const headers=repositoryReadTable_(getRequiredSheet_(db,sheetName)).headers; validateAcademicRecord_(sheetName,safe,headers,true);
   if(headers.indexOf("updated_at")>=0)safe.updated_at=new Date().toISOString(); repositoryWithLock_(function(){repositoryUpdateByKey_(getRequiredSheet_(db,sheetName),key,keyValue,safe);});
   writeTenantAudit_(db,actor.userId,"UPDATE_"+sheetName.toUpperCase(),key,keyValue,"success"); return {success:true};
