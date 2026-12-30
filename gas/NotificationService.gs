@@ -21,12 +21,59 @@ function createOfferingNotifications_(tenantId,offeringId,type,title,message,ent
   const memberships=repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:tenantId,membership_status:"active"},5000);
   const membershipByUser={};memberships.forEach(function(m){membershipByUser[String(m.user_id)]=m;});
   const students=repositoryList_(getRequiredSheet_(db,"Students"),{enrollment_status:"active"},5000);
+  const users=mainRepositoryList_("Users",{});
+  const activeUsers={};users.forEach(function(user){if(user.account_status==="active")activeUsers[String(user.user_id)]=true;});
   let created=0;
   students.forEach(function(student){
     const membership=membershipByUser[String(student.user_id)];
-    if(!membership||String(student.membership_id)!==String(membership.membership_id))return;
+    if(!membership||String(student.membership_id)!==String(membership.membership_id)||!activeUsers[String(student.user_id)])return;
     if(offering.class_group_id&&String(student.class_group_id)!==String(offering.class_group_id))return;
-    createUserNotification_(tenantId,student.user_id,type,title,message,entityType,entityId);created++;
+    if(createUserNotification_(tenantId,student.user_id,type,title,message,entityType,entityId))created++;
+  });
+  return {created:created};
+}
+
+/** Notify the assigned lecturer(s) when a student attendance is accepted. */
+function notifyAttendanceSubmitted_(tenantId,session,attendance) {
+  if(!session||!attendance)return {created:0};
+  const db=getClassDatabaseForTenant_(tenantId),now=Date.now();
+  const assignments=repositoryList_(getRequiredSheet_(db,"TeachingAssignments"),{
+    offering_id:session.offering_id,assignment_status:"active"
+  },3000);
+  const users=mainRepositoryList_("Users",{}),userById={};
+  users.forEach(function(user){userById[String(user.user_id)]=user;});
+  let created=0;
+  assignments.forEach(function(assignment){
+    if((assignment.valid_from&&Date.parse(assignment.valid_from)>now)||(assignment.valid_until&&Date.parse(assignment.valid_until)<now))return;
+    const user=userById[String(assignment.lecturer_user_id)];
+    if(!user||user.account_status!=="active")return;
+    if(createUserNotification_(tenantId,user.user_id,"attendance_submitted","Presensi mahasiswa masuk",
+      "Seorang mahasiswa telah berhasil melakukan presensi pada sesi kelas Anda.",
+      "attendance",attendance.attendance_id))created++;
+  });
+  return {created:created};
+}
+
+/** Notify eligible students when the lecturer opens a session for attendance. */
+function notifyAttendanceSessionOpened_(tenantId,session) {
+  if(!session||!session.offering_id)return {created:0};
+  return createOfferingNotifications_(tenantId,session.offering_id,"attendance_opened",
+    "Presensi dibuka","Presensi untuk sesi kelas telah dibuka. Silakan lakukan presensi sesuai petunjuk.",
+    "class_session",session.session_id);
+}
+
+/** Notify the selected audience when an academic announcement is first published. */
+function notifyAnnouncementPublication_(tenantId,announcement) {
+  if(!announcement)return {created:0};
+  const recipients=getAcademicEventReminderRecipients_(tenantId,announcement);
+  let created=0;
+  recipients.forEach(function(user){
+    if(!user||user.account_status!=="active")return;
+    const title=String(announcement.title||"Pengumuman akademik");
+    const body=String(announcement.body||"").replace(/\\s+/g," ").trim().slice(0,240);
+    const message=body?title+": "+body:title+" telah diterbitkan.";
+    if(createUserNotification_(tenantId,user.user_id,"announcement_published",
+      "Pengumuman akademik baru",message,"announcement",announcement.announcement_id))created++;
   });
   return {created:created};
 }
