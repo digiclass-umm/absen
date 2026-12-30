@@ -314,3 +314,37 @@ function getStudentQuiz_(tenantId, quizId, actor) {
     })
   };
 }
+
+
+/** Lecturer-only submission projection for an assigned offering. */
+function listAssignmentSubmissions_(tenantId, assignmentId, actor) {
+  requireTenantActorPermission_(actor, "assignment_work.grade", tenantId);
+  const db = getClassDatabaseForTenant_(tenantId);
+  const assignment = repositoryFindOne_(getRequiredSheet_(db, "Assignments"), "assignment_id", assignmentId);
+  if (!assignment) throw new Error("RESOURCE_NOT_AVAILABLE");
+  assertLecturerAssignedToOffering_(db, assignment.offering_id, actor.userId);
+  const rows = repositoryList_(getRequiredSheet_(db, "AssignmentSubmissions"), {assignment_id:assignmentId}, 5000);
+  const users = mainRepositoryList_("Users", {});
+  const userById = {};
+  users.forEach(function(user) { userById[String(user.user_id)] = user; });
+  const students = repositoryList_(getRequiredSheet_(db, "Students"), {}, 5000);
+  const studentByUser = {};
+  students.forEach(function(student) { studentByUser[String(student.user_id)] = student; });
+  return rows.map(function(row) {
+    const user = userById[String(row.student_user_id)] || {};
+    const student = studentByUser[String(row.student_user_id)] || {};
+    return {
+      submissionId:row.submission_id,
+      studentName:user.preferred_name || user.full_name || "Mahasiswa",
+      studentNumber:student.student_number || "",
+      text:row.submission_text || "",
+      attachmentUri:row.attachment_uri || "",
+      submittedAt:row.submitted_at,
+      status:row.submission_status,
+      score:row.score,
+      feedback:row.feedback
+    };
+  }).sort(function(a,b) {
+    return (Date.parse(b.submittedAt || "") || 0)-(Date.parse(a.submittedAt || "") || 0);
+  });
+}
