@@ -35,7 +35,7 @@ test("student attendance history includes readable session titles and newest-fir
   assert.match(body, /Date\.parse\(b\.submittedAt/);
 });
 
-\ntest("academic CSV export reuses server-scoped report and neutralizes spreadsheet formulas", () => {
+test("academic CSV export reuses server-scoped report and neutralizes spreadsheet formulas", () => {
   assert.match(report, /function exportAcademicSummary_\(/);
   assert.match(report, /getAcademicSummaryReport_\(tenantId,filters,actor\)/);
   assert.match(report, /function csvSafeCell_\(/);
