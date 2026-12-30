@@ -4,6 +4,7 @@ function tenantCreateRecord_(tenantId, sheetName, record, actor, permission) {
   const db=getClassDatabaseForTenant_(tenantId), now=new Date().toISOString();
   const safe=Object.assign({},record); if(sheetName==="ClassSchedules")safe.timezone="Asia/Jayapura"; const headers=repositoryReadTable_(getRequiredSheet_(db,sheetName)).headers;
   validateAcademicRecord_(sheetName,safe,headers,false);
+  validateAcademicRelationships_(db,sheetName,safe);
   if(sheetName==="ClassSchedules")validateScheduleConflict_(db,safe,"");
   if(sheetName==="TeachingAssignments"){
     const lecturer=repositoryFindOne_(getRequiredSheet_(db,"Lecturers"),"lecturer_record_id",safe.lecturer_record_id);
@@ -24,7 +25,11 @@ function tenantUpdateRecord_(tenantId,sheetName,keyValue,patch,actor,permission)
   const key=CLASS_RECORD_KEYS_[sheetName]; if(!key) throw new Error("ENTITY_NOT_SUPPORTED");
   const safe=Object.assign({},patch); delete safe.created_at; delete safe.created_by; if(sheetName==="ClassSchedules")safe.timezone="Asia/Jayapura"; const db=getClassDatabaseForTenant_(tenantId);
   const headers=repositoryReadTable_(getRequiredSheet_(db,sheetName)).headers; validateAcademicRecord_(sheetName,safe,headers,true);
-  if(sheetName==="ClassSchedules"){const current=repositoryFindOne_(getRequiredSheet_(db,sheetName),"schedule_id",keyValue)||{};validateScheduleConflict_(db,Object.assign({},current,safe),"schedule_id",keyValue);}
+  const currentRow=repositoryFindOne_(getRequiredSheet_(db,sheetName),key,keyValue);
+  if(!currentRow)throw new Error("RESOURCE_NOT_AVAILABLE");
+  const merged=Object.assign({},currentRow,safe);
+  validateAcademicRelationships_(db,sheetName,merged,keyValue);
+  if(sheetName==="ClassSchedules")validateScheduleConflict_(db,merged,"schedule_id",keyValue);
   if(headers.indexOf("updated_at")>=0)safe.updated_at=new Date().toISOString(); repositoryWithLock_(function(){repositoryUpdateByKey_(getRequiredSheet_(db,sheetName),key,keyValue,safe);});
   writeTenantAudit_(db,actor.userId,"UPDATE_"+sheetName.toUpperCase(),key,keyValue,"success"); return {success:true};
 }
@@ -106,6 +111,83 @@ const CLASS_RECORD_KEYS_={AcademicPeriods:"period_id",ClassGroups:"class_group_i
 function writeTenantAudit_(db,actorId,action,entityType,entityId,outcome) {
   repositoryAppend_(getRequiredSheet_(db,"TenantAuditLog"),{audit_id:Utilities.getUuid(),occurred_at:new Date().toISOString(),actor_user_id:actorId,actor_role_snapshot:"",action_code:action,entity_type:entityType,entity_id:String(entityId),outcome:outcome,reason_code:"",correlation_id:Utilities.getUuid(),source_component:"AcademicService",detail_json:""});
 }
+/**
+ * Enforce tenant-local foreign keys and cross-database identity/role invariants.
+ * Every parent lookup is resolved inside the trusted tenant database; central
+ * role and account state remain authoritative for global users.
+ */
+function validateAcademicRelationships_(db,sheetName,row,excludeId) {
+  const get=function(name,key,value){return repositoryFindOne_(getRequiredSheet_(db,name),key,value);};
+  const requireRow=function(value,code){if(!value)throw new Error(code||"RESOURCE_NOT_AVAILABLE");return value;};
+  const activeMembership=function(userId,type){
+    return repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:db.getId?undefined:undefined},0);
+  };
+  if(sheetName==="ClassGroups"){
+    requireRow(get("AcademicPeriods","period_id",row.period_id),"ACADEMIC_PERIOD_NOT_FOUND");
+    if(row.homeroom_lecturer_user_id){
+      const lecturer=requireRow(get("Lecturers","user_id",row.homeroom_lecturer_user_id),"LECTURER_NOT_IN_TENANT");
+      if(lecturer.lecturer_status!=="active")throw new Error("LECTURER_NOT_ACTIVE");
+    }
+  }
+  if(sheetName==="Students"){
+    const membership=requireRow(get("Memberships","membership_id",row.membership_id),"MEMBERSHIP_NOT_FOUND");
+    if(String(membership.user_id)!==String(row.user_id)||membership.membership_type!=="student"||membership.membership_status!=="active")throw new Error("STUDENT_MEMBERSHIP_INVALID");
+    if(row.class_group_id){requireRow(get("ClassGroups","class_group_id",row.class_group_id),"CLASS_GROUP_NOT_FOUND");}
+  }
+  if(sheetName==="Lecturers"){
+    const membership=requireRow(get("Memberships","membership_id",row.membership_id),"MEMBERSHIP_NOT_FOUND");
+    if(String(membership.user_id)!==String(row.user_id)||membership.membership_type!=="lecturer"||membership.membership_status!=="active")throw new Error("LECTURER_MEMBERSHIP_INVALID");
+  }
+  if(sheetName==="CourseOfferings"){
+    requireRow(get("Courses","course_id",row.course_id),"COURSE_NOT_FOUND");
+    requireRow(get("AcademicPeriods","period_id",row.period_id),"ACADEMIC_PERIOD_NOT_FOUND");
+    if(row.class_group_id){
+      const group=requireRow(get("ClassGroups","class_group_id",row.class_group_id),"CLASS_GROUP_NOT_FOUND");
+      if(String(group.period_id)!==String(row.period_id))throw new Error("CLASS_GROUP_PERIOD_MISMATCH");
+    }
+  }
+  if(sheetName==="TeachingAssignments"){
+    const offering=requireRow(get("CourseOfferings","offering_id",row.offering_id),"OFFERING_NOT_FOUND");
+    const lecturer=requireRow(get("Lecturers","lecturer_record_id",row.lecturer_record_id),"LECTURER_NOT_IN_TENANT");
+    const membership=requireRow(get("Memberships","membership_id",lecturer.membership_id),"MEMBERSHIP_NOT_FOUND");
+    if(String(lecturer.user_id)!==String(row.lecturer_user_id)||String(membership.user_id)!==String(row.lecturer_user_id)||membership.membership_type!=="lecturer"||membership.membership_status!=="active"||lecturer.lecturer_status!=="active")throw new Error("LECTURER_MEMBERSHIP_INVALID");
+    const user=mainRepositoryFind_("Users","user_id",row.lecturer_user_id);
+    const centralMembership=mainRepositoryList_("LecturerAffiliations",{user_id:row.lecturer_user_id,tenant_id:getTenantIdFromDatabase_(db),status:"active"},2);
+    if(!user||user.account_status!=="active"||!centralMembership.length)throw new Error("LECTURER_NOT_AUTHORIZED");
+    const roles=mainRepositoryList_("RoleAssignments",{user_id:row.lecturer_user_id,role_code:"LECTURER",scope_type:"tenant",scope_id:getTenantIdFromDatabase_(db),assignment_status:"active"},10)
+      .filter(function(x){return isRoleAssignmentCurrentlyActive_(x,Date.now());});
+    if(!roles.length)throw new Error("LECTURER_NOT_AUTHORIZED");
+    if(row.valid_from&&isNaN(Date.parse(row.valid_from)))throw new Error("VALIDATION_DATE");
+    if(row.valid_until&&(!isFinite(Date.parse(row.valid_until))||(row.valid_from&&Date.parse(row.valid_until)<Date.parse(row.valid_from))))throw new Error("VALIDATION_DATE");
+    if(String(offering.offering_status)==="cancelled")throw new Error("OFFERING_NOT_AVAILABLE");
+  }
+  if(sheetName==="ClassSchedules"){
+    requireRow(get("CourseOfferings","offering_id",row.offering_id),"OFFERING_NOT_FOUND");
+    if(row.room_id){const room=requireRow(get("Rooms","room_id",row.room_id),"ROOM_NOT_FOUND");if(room.room_status!=="active")throw new Error("ROOM_NOT_ACTIVE");}
+  }
+  if(sheetName==="ClassSessions"){
+    const offering=requireRow(get("CourseOfferings","offering_id",row.offering_id),"OFFERING_NOT_FOUND");
+    if(row.schedule_id){const schedule=requireRow(get("ClassSchedules","schedule_id",row.schedule_id),"SCHEDULE_NOT_FOUND");if(String(schedule.offering_id)!==String(row.offering_id))throw new Error("SESSION_SCHEDULE_MISMATCH");}
+    if(row.room_id){const room=requireRow(get("Rooms","room_id",row.room_id),"ROOM_NOT_FOUND");if(room.room_status!=="active")throw new Error("ROOM_NOT_ACTIVE");}
+    const sessions=repositoryList_(getRequiredSheet_(db,"ClassSessions"),{offering_id:row.offering_id},10000);
+    if(sessions.some(function(x){return String(x.session_number)===String(row.session_number)&&String(x.session_id)!==String(excludeId||"");}))throw new Error("DUPLICATE_SESSION_NUMBER");
+    if(String(offering.offering_status)==="cancelled")throw new Error("OFFERING_NOT_AVAILABLE");
+  }
+  if(["LearningMaterials","Assignments","Quizzes"].indexOf(sheetName)>=0){
+    requireRow(get("CourseOfferings","offering_id",row.offering_id),"OFFERING_NOT_FOUND");
+    if(row.session_id){const session=requireRow(get("ClassSessions","session_id",row.session_id),"SESSION_NOT_FOUND");if(String(session.offering_id)!==String(row.offering_id))throw new Error("SESSION_OFFERING_MISMATCH");}
+  }
+  if(sheetName==="ClassNotes"){
+    const session=requireRow(get("ClassSessions","session_id",row.session_id),"SESSION_NOT_FOUND");
+    if(String(session.offering_id)!==String(row.offering_id))throw new Error("SESSION_OFFERING_MISMATCH");
+  }
+}
+function getTenantIdFromDatabase_(db) {
+  const metadata=repositoryList_(getRequiredSheet_(db,"TenantMetadata"),{},2);
+  if(metadata.length!==1||!metadata[0].tenant_id)throw new Error("TENANT_METADATA_INVALID");
+  return String(metadata[0].tenant_id);
+}
+
 /** Server-side allowlist and basic type validation for browser-supplied academic records. */
 function validateAcademicRecord_(sheetName,record,headers,isPatch) {
   if(!record||typeof record!=="object"||Array.isArray(record))throw new Error("VALIDATION_FAILED");
