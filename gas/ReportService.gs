@@ -32,7 +32,21 @@ function getMyAttendanceHistory_(tenantId,actor) {
   const db=getClassDatabaseForTenant_(tenantId), membership=repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:tenantId,user_id:actor.userId,membership_status:"active"},1)[0];
   if(!membership) throw new Error("ACTIVE_MEMBERSHIP_REQUIRED");
   const rows=repositoryList_(getRequiredSheet_(db,"AttendanceRecords"),{student_user_id:actor.userId},5000);
-  return rows.map(function(r){return {attendanceId:r.attendance_id,sessionId:r.session_id,status:r.attendance_status,submittedAt:r.submitted_at};});
+  const sessions=repositoryList_(getRequiredSheet_(db,"ClassSessions"),{},5000);
+  const sessionById={};
+  sessions.forEach(function(session){sessionById[String(session.session_id)]=session;});
+  return rows.map(function(r){
+    const session=sessionById[String(r.session_id)]||{};
+    return {
+      attendanceId:r.attendance_id,
+      sessionId:r.session_id,
+      sessionTitle:session.session_title||session.session_name||"",
+      status:r.attendance_status,
+      submittedAt:r.submitted_at
+    };
+  }).sort(function(a,b){
+    return (Date.parse(b.submittedAt||"")||0)-(Date.parse(a.submittedAt||"")||0);
+  });
 }
 function exportAttendanceSummary_(tenantId,sessionId,actor) {
   requireTenantActorPermission_(actor,"report.export",tenantId);
