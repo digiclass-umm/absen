@@ -24,7 +24,7 @@ test("membership list and review are routed through authenticated API", () => {
 test("class admin dashboard renders approval and rejection actions", () => {
   assert.match(client, /function renderMembershipRequests\(host\)/);
   assert.match(client, /api\("membership\.list"/);
-  assert.match(client, /decision:"approved"/);
-  assert.match(client, /decision:"rejected"/);
+  assert.match(client, /review\(row,"approved"/);
+  assert.match(client, /review\(row,"rejected"/);
   assert.match(client, /state\.activePage==="members" && role==="CLASS_ADMIN"/);
 });
