@@ -107,7 +107,7 @@ function listTenantDirectory_(tenantId,kind,actor) {
         studentNumber:student.student_number||"",classGroupId:student.class_group_id||"",
         classGroupName:(groupById[String(student.class_group_id)]||{}).group_name||"",
         enrollmentStatus:student.enrollment_status||"pending",membershipStatus:membership.membership_status};
-    }).filter(function(row){return !!studentByUser[String(row.userId)];})
+    }).filter(function(row){return !!studentByUser[String(row.userId)]&&!!userById[String(row.userId)]&&userById[String(row.userId)].account_status==="active";})
       .sort(function(x,y){return String(x.fullName).localeCompare(String(y.fullName));});
   }
   if(type==="lecturers") {
@@ -136,7 +136,7 @@ function getAcademicSummaryReport_(tenantId,filters,actor) {
   const lecturerScope=actorAssignments.some(function(x){return x.role_code==="LECTURER"&&x.scope_type==="tenant"&&String(x.scope_id)===String(tenantId)&&isRoleAssignmentCurrentlyActive_(x,Date.now());}) &&
     !actorAssignments.some(function(x){return x.role_code==="CLASS_ADMIN"&&x.scope_type==="tenant"&&String(x.scope_id)===String(tenantId)&&isRoleAssignmentCurrentlyActive_(x,Date.now());});
   const assignedOfferingIds={};
-  if(lecturerScope)assignments.forEach(function(x){if(String(x.lecturer_user_id)===String(actor.userId)&&x.assignment_status==="active")assignedOfferingIds[String(x.offering_id)]=true;});
+  if(lecturerScope)assignments.forEach(function(x){if(String(x.lecturer_user_id)===String(actor.userId)&&x.assignment_status==="active"&&(!x.valid_from||Date.parse(x.valid_from)<=Date.now())&&(!x.valid_until||Date.parse(x.valid_until)>=Date.now()))assignedOfferingIds[String(x.offering_id)]=true;});
   const selectedOfferings=offerings.filter(function(row){
     if(lecturerScope&&!assignedOfferingIds[String(row.offering_id)])return false;
     if(f.periodId&&String(row.period_id)!==String(f.periodId))return false;
