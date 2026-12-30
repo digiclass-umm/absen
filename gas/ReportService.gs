@@ -5,7 +5,23 @@ function getAttendanceReport_(tenantId,sessionId,actor) {
   if(!session) throw new Error("SESSION_NOT_FOUND");
   assertAttendanceReportAccess_(db,session,tenantId,actor.userId);
   const rows=repositoryList_(getRequiredSheet_(db,"AttendanceRecords"),{session_id:sessionId},5000);
-  return rows.map(function(r){return {attendanceId:r.attendance_id,studentUserId:r.student_user_id,status:r.attendance_status,submittedAt:r.submitted_at,validationMethod:r.validation_method,locationValidation:r.location_validation,distanceMeters:r.distance_from_room_m};});
+  const students=repositoryList_(getRequiredSheet_(db,"Students"),{},5000);
+  const studentByUser={};
+  students.forEach(function(student){studentByUser[String(student.user_id)]=student;});
+  return rows.map(function(r){
+    const student=studentByUser[String(r.student_user_id)]||{};
+    return {
+      attendanceId:r.attendance_id,
+      studentUserId:r.student_user_id,
+      studentName:student.full_name||student.student_name||"",
+      studentNumber:student.student_number||student.nim||"",
+      status:r.attendance_status,
+      submittedAt:r.submitted_at,
+      validationMethod:r.validation_method,
+      locationValidation:r.location_validation,
+      distanceMeters:r.distance_from_room_m
+    };
+  });
 }
 function getMyAttendanceHistory_(tenantId,actor) {
   requireTenantActorPermission_(actor,"attendance.read_own",tenantId);
