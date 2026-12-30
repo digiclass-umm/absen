@@ -11,7 +11,7 @@ const DigiClassApi = {
 
 (function () {
   "use strict";
-  const state = { token: "", profile: null, activePage: "home", tenantId: "", mustChange: false };
+  const state = { token: "", profile: null, activePage: "home", tenantId: "", mustChange: false, qrRefreshTimer: null };
   const $ = function (id) { return document.getElementById(id); };
   const ROLE_LABELS = {
     SUPER_ADMIN: "Admin Utama", CLASS_ADMIN: "Ketua Kelas/Jurusan", LECTURER: "Dosen",
@@ -210,6 +210,7 @@ const DigiClassApi = {
     }).catch(function(){list.replaceChildren(makeEmpty("Sesi tidak dapat dimuat. Periksa akses tenant."));});
   }
   function startLecturerQr(session) {
+    if(state.qrRefreshTimer){clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;}
     const host=$("dashboardContent"),card=makeCard("Menyiapkan QR presensi",makeEmpty("Memeriksa penugasan dosen dan status sesi…"));host.appendChild(card);
     const opened=String(session.session_status).toLowerCase()==="open"?Promise.resolve({success:true}):api("attendance.open",{tenantId:state.tenantId,sessionId:session.session_id,openMinutes:120});
     opened.then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"SESSION_OPEN_FAILED");return api("attendance.qrChallenge",{tenantId:state.tenantId,sessionId:session.session_id});})
@@ -218,6 +219,7 @@ const DigiClassApi = {
       const h=document.createElement("h2");h.textContent="QR presensi aktif";const qr=document.createElement("div");qr.className="qr-display";qr.innerHTML=renderQrSvg(payload);
       const expiry=document.createElement("p");expiry.className="quick-action-hint";expiry.textContent="Berlaku sampai "+new Date(r.data.expiresAt).toLocaleTimeString("id-ID")+". Perbarui QR sebelum kedaluwarsa.";
       card.append(h,qr,expiry,actionButton("Perbarui QR",function(){startLecturerQr(Object.assign({},session,{session_status:"open"}));},"secondary-button"));
+      state.qrRefreshTimer=setTimeout(function(){if(state.activePage==="attendance")startLecturerQr(Object.assign({},session,{session_status:"open"}));},35000);
     }).catch(function(err){card.replaceChildren(makeEmpty("QR belum dapat diterbitkan: "+err.message));});
   }
   function renderStudentAttendance(host) {
@@ -262,7 +264,7 @@ const DigiClassApi = {
     });
   }
   $("loginForm").addEventListener("submit",function(e){e.preventDefault();showNotice("Login belum diaktifkan oleh backend. Silakan tunggu konfigurasi keamanan selesai.","warning");});
-  $("logoutButton").addEventListener("click",function(){const token=state.token;state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;DigiClassApi.call("auth.logout",{},token).catch(function(){});});
+  $("logoutButton").addEventListener("click",function(){if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;const token=state.token;state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;DigiClassApi.call("auth.logout",{},token).catch(function(){});});
   window.DigiClassWorkspace={startSession:startSession};
 })();
 </script>
