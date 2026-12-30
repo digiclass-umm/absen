@@ -238,3 +238,13 @@ Tanggal pencatatan: 30 Desember 2026
 - Server-side scope: CLASS_ADMIN sees its tenant; lecturers see assigned offerings only; students see offerings for their active class-group membership; DEAN access is checked through faculty-scoped class.read permission.
 - The calendar UI is mounted in the academic workspace for the selected tenant. It is read-only and does not mutate schedules or sessions.
 - Automated source-contract tests cover role scoping, WIT date conversion, calendar route, and UI rendering. No Apps Script deployment or production data changes were performed.
+
+
+## 2026-12-30 — Agenda akademik dan hari libur
+- Skema tenant ditingkatkan ke 1.2.0 dengan dua sheet baru: AcademicEvents dan AcademicHolidays. Data lama tidak diubah.
+- Migrasi tenant dibuat eksplisit dan idempotent melalui aksi Admin Kelas yang berwenang; migrasi hanya membuat sheet yang belum ada, memvalidasi header, memperbarui metadata versi, mencatat TenantSchemaMigrations, dan menulis audit.
+- Agenda mendukung jenis kegiatan akademik, registrasi, ujian, orientasi, rapat, seremoni, dan lainnya; rentang tanggal inklusif; sasaran tenant/peran/kelas; status draf, terbit, atau dibatalkan.
+- Hari libur mendukung kategori nasional, daerah, institusi, dan akademik serta status publikasi. Hanya kegiatan terbit ditampilkan ke pengguna umum; draf hanya tampak pada pengelola.
+- Akses penulisan menggunakan permission calendar.manage yang hanya diberikan kepada SUPER_ADMIN dan CLASS_ADMIN. Dosen/mahasiswa tidak memperoleh kewenangan mengelola agenda.
+- Agenda dan hari libur terintegrasi ke kalender bulanan dan agenda tanggal, termasuk kegiatan multi-hari; zona tanggal menggunakan WIT (Asia/Jayapura).
+- Validasi server memeriksa format tanggal, rentang tanggal, kategori, sasaran, dan status publikasi. Tidak ada migrasi tenant produksi atau deployment GAS yang dijalankan selama pengembangan ini.
