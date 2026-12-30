@@ -219,6 +219,8 @@ const DigiClassApi = {
       api("notification.list",{tenantId:state.tenantId}).then(function(r){
         if(!r||!r.success)throw new Error(r&&r.error||"Gagal memuat notifikasi");
         list.replaceChildren();
+        const unreadCount=r.data.filter(function(item){return !item.readAt;}).length;
+        heading.textContent="Kotak notifikasi · "+unreadCount+" belum dibaca";
         if(!r.data.length){list.appendChild(makeEmpty("Belum ada notifikasi baru."));return;}
         r.data.forEach(function(item){
           const row=document.createElement("article");row.className="list-item notification-item"+(item.readAt?"":" notification-unread");
