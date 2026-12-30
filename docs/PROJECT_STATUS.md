@@ -128,3 +128,6 @@ Tanggal pencatatan: 30 Desember 2026
 - Tautan lampiran materi dibatasi ke HTTP/HTTPS.
 - Tes kontrak ditambahkan untuk workflow membership, quiz, learning content, grading, account directory, dan tenant directory.
 - Perubahan ini sudah masuk ke branch main; validasi otomatis sedang dipantau per commit. Ini belum merupakan pengujian runtime Google Apps Script atau deployment.
+- Dosen: daftar pengumpulan tugas dan pemberian nilai/umpan balik terhubung melalui endpoint yang hanya mengizinkan dosen yang ditugaskan pada offering terkait.
+- Dekan, Rektorat, dan Admin Utama: ringkasan presensi lintas tenant ditambahkan dengan filter server-side berdasarkan scope fakultas/institusi; tidak menghitung ketidakhadiran dari record yang tidak ada.
+- Pemeriksaan pemetaan UI diperbaiki agar memakai field skema aktual `resource_uri`, `group_name`, `group_code`, `day_of_week`, dan `start_time_local`.
