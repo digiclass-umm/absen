@@ -343,16 +343,39 @@ const DigiClassApi = {
         const item=document.createElement("div");item.className="data-item";
         const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
         title.textContent=row.fullName||row.identifier;meta.textContent=row.identifierType+": "+row.identifier+" • "+row.accountStatus+" • "+roles;info.append(title,meta);item.appendChild(info);
-        if(row.accountStatus==="active"||row.accountStatus==="suspended"){
-          const nextStatus=row.accountStatus==="active"?"suspended":"active";
-          const control=actionButton(row.accountStatus==="active"?"Nonaktifkan":"Aktifkan",function(){
-            const reason=window.prompt("Alasan perubahan status akun:");if(!reason||!reason.trim())return;
-            control.disabled=true;
-            api("account.setStatus",{institutionId:institutionId,userId:row.userId,status:nextStatus,reason:reason.trim()})
-              .then(function(result){if(!result||!result.success)throw new Error(result&&result.error||"ACCOUNT_STATUS_UPDATE_FAILED");renderPage();})
-              .catch(function(err){control.disabled=false;window.alert("Status akun tidak dapat diubah: "+err.message);});
+        if(row.accountStatus==="pending_activation"&&row.credentialStatus!=="active"){
+          const setup=actionButton("Siapkan PIN awal",function(){
+            const pin=window.prompt("Masukkan PIN sementara 6–12 digit. Sampaikan kepada pemilik akun melalui kanal tepercaya.");
+            if(!pin)return;
+            if(!/^\\d{6,12}$/.test(pin)){window.alert("PIN harus terdiri dari 6–12 angka.");return;}
+            setup.disabled=true;
+            api("account.provisionCredential",{institutionId:institutionId,userId:row.userId,initialSecret:pin,credentialType:"PIN"})
+              .then(function(result){if(!result||!result.success)throw new Error(result&&result.error||"CREDENTIAL_PROVISION_FAILED");
+                return api("account.setStatus",{institutionId:institutionId,userId:row.userId,status:"active",reason:"Credential awal berhasil diprovisikan"});
+              }).then(function(result){if(!result||!result.success)throw new Error(result&&result.error||"ACCOUNT_ACTIVATION_FAILED");renderPage();})
+              .catch(function(err){setup.disabled=false;window.alert("Aktivasi belum selesai: "+err.message);});
           },"secondary-button");
-          item.appendChild(control);
+          item.appendChild(setup);
+        } else if(row.accountStatus==="pending_activation"&&row.credentialStatus==="active"){
+          item.appendChild(actionButton("Aktifkan akun",function(){changeStatus("active");},"secondary-button"));
+        } else if(row.accountStatus==="active"||row.accountStatus==="suspended"){
+          const nextStatus=row.accountStatus==="active"?"suspended":"active";
+          item.appendChild(actionButton(row.accountStatus==="active"?"Nonaktifkan":"Aktifkan",function(){changeStatus(nextStatus);},"secondary-button"));
+          if(row.accountStatus==="active")item.appendChild(actionButton("Pulihkan akses",function(){
+            const temporary=window.prompt(row.credentialType==="pin"?"Masukkan PIN sementara 6–12 digit untuk pemulihan.":"Masukkan kata sandi sementara minimal 12 karakter untuk pemulihan.");
+            if(!temporary)return;
+            const valid=row.credentialType==="pin"?/^\\d{6,12}$/.test(temporary):temporary.length>=12;
+            if(!valid){window.alert("Format kredensial sementara tidak memenuhi kebijakan keamanan.");return;}
+            api("account.recoverCredential",{institutionId:institutionId,userId:row.userId,temporarySecret:temporary})
+              .then(function(result){if(!result||!result.success)throw new Error(result&&result.error||"ACCOUNT_RECOVERY_FAILED");window.alert("Credential diperbarui. Pemilik akun wajib menggantinya saat login berikutnya; kirim credential sementara melalui kanal terpisah yang tepercaya.");})
+              .catch(function(err){window.alert("Pemulihan akses belum dapat diproses: "+err.message);});
+          },"secondary-button"));
+        }
+        function changeStatus(status){
+          const reason=window.prompt("Alasan perubahan status akun:");if(!reason||!reason.trim())return;
+          api("account.setStatus",{institutionId:institutionId,userId:row.userId,status:status,reason:reason.trim()})
+            .then(function(result){if(!result||!result.success)throw new Error(result&&result.error||"ACCOUNT_STATUS_UPDATE_FAILED");renderPage();})
+            .catch(function(err){window.alert("Status akun tidak dapat diubah: "+err.message);});
         }
         list.appendChild(item);
       });
