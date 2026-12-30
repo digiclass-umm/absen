@@ -22,7 +22,8 @@ test("quiz grading verifies lecturer assignment and score range", () => {
   assert.match(grade, /assertLecturerAssignedToOffering_\(db,quiz\.offering_id,actor\.userId\)/);
   assert.match(grade, /numeric>maximum/);
   assert.match(grade, /safeFeedback/);
-  assert.match(grade, /feedback:safeFeedback/);\n  assert.match(service, /result_release_policy:"after_grading"/);\n  assert.match(service, /function getMyQuizResults_\\(tenantId,actor\\)/);
+  assert.match(grade, /feedback:safeFeedback/);
+  assert.match(service, /result_release_policy:"after_grading"/);\n  assert.match(service, /function getMyQuizResults_\\(tenantId,actor\\)/);
   const submit = service.slice(service.indexOf("function submitQuizAttempt_"), service.indexOf("function assertStudentEligibleForOffering_"));
   assert.match(submit, /questions\.forEach\(function\(question\)/);
   assert.match(submit, /autoScore/);
