@@ -358,7 +358,7 @@ const DigiClassApi = {
           item.appendChild(setup);
         } else if(row.accountStatus==="pending_activation"&&row.credentialStatus==="active"){
           item.appendChild(actionButton("Aktifkan akun",function(){changeStatus("active");},"secondary-button"));
-        } else if(row.accountStatus==="active"||row.accountStatus==="suspended"){
+        } else if(row.accountStatus==="active"||row.accountStatus==="suspended"||row.accountStatus==="disabled"){
           const nextStatus=row.accountStatus==="active"?"suspended":"active";
           item.appendChild(actionButton(row.accountStatus==="active"?"Nonaktifkan":"Aktifkan",function(){changeStatus(nextStatus);},"secondary-button"));
           if(row.accountStatus==="active")item.appendChild(actionButton("Pulihkan akses",function(){
