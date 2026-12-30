@@ -1,6 +1,6 @@
 # Status Fondasi dan Implementasi Proyek
 
-Tanggal pencatatan: 30 Desember 2026
+Tanggal pencatatan: 31 Desember 2026
 
 ## Repository
 - Repository aktif: `digiclass-umm/absen`, branch `main`.
@@ -258,3 +258,10 @@ Tanggal pencatatan: 30 Desember 2026
 - Pengingat mendukung sasaran tenant, kelas, dan peran; log AcademicEventReminders mencegah pengiriman ganda per agenda atau hari libur/pengguna/tanggal, tanpa menyimpan salinan alamat email.
 - Trigger hanya memproses tenant yang secara eksplisit diaktifkan oleh pengguna pemilik trigger, untuk mencegah lintas-tenant akibat aktivasi oleh satu admin.
 - Pengaktifan trigger memerlukan tindakan Admin Kelas/Admin Utama dan persetujuan otorisasi Google Apps Script. Tidak ada email yang dikirim selama pengembangan ini; trigger dan migrasi tenant produksi belum dijalankan.
+
+## Integrasi notifikasi dalam aplikasi
+- Skema Database Kelas ditingkatkan ke 1.4.0 (30 sheet) dengan kotak notifikasi per pengguna, berisi jenis, judul, pesan, referensi aktivitas, waktu dibuat, dan waktu dibaca.
+- Kotak notifikasi tersedia untuk Admin Kelas, dosen, dan mahasiswa; daftar dan penandaan dibaca dibatasi pada pengguna yang sedang login dan tenant terpilih.
+- Penerbitan tugas/kuis mengirim notifikasi ke mahasiswa aktif yang memenuhi cakupan kelas pada penawaran mata kuliah terkait. Penilaian tugas dan hasil kuis yang dirilis setelah penilaian memberi notifikasi kepada mahasiswa pemilik hasil.
+- Notifikasi bersifat in-app dan tidak menyalin email, nilai, atau jawaban kuis ke pesan. Detail tetap diakses melalui alur akademik yang telah memiliki otorisasi.
+- Migrasi skema produksi dan publikasi GAS belum dijalankan.
