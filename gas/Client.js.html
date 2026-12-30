@@ -83,6 +83,29 @@ const DigiClassApi = {
     $("credentialNotice").hidden = !state.mustChange;
     renderNavigation(); renderPage();
   }
+  function formatWitDateTime(value, includeDate) {
+    if (!value) return "—";
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return "Waktu tidak valid";
+    return new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jayapura",
+      dateStyle: includeDate === false ? undefined : "medium",
+      timeStyle: "short",
+      hour12: false
+    }).format(date) + " WIT";
+  }
+  function formatWitTime(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return "Waktu tidak valid";
+    return new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jayapura",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false
+    }).format(date) + " WIT";
+  }
   function makeCard(title, content) {
     const card = document.createElement("section"); card.className = "content-card";
     const heading = document.createElement("h2"); heading.textContent = title; card.appendChild(heading);
@@ -465,7 +488,7 @@ const DigiClassApi = {
       assignments.forEach(function(assignment){
         const item=document.createElement("div");item.className="data-item";
         const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
-        title.textContent=assignment.title||"Tugas";meta.textContent="Batas pengumpulan: "+(assignment.due_at?new Date(assignment.due_at).toLocaleString("id-ID"):"Tidak ditentukan")+" • Status: "+(assignment.assignment_status||"draft");
+        title.textContent=assignment.title||"Tugas";meta.textContent="Batas pengumpulan: "+(assignment.due_at?formatWitDateTime(assignment.due_at):"Tidak ditentukan")+" • Status: "+(assignment.assignment_status||"draft");
         info.append(title,meta);item.appendChild(info);
         if(role==="LECTURER"){item.appendChild(actionButton(assignment.assignment_status==="published"?"Tutup tugas":"Publikasikan tugas",function(){publish("Assignments",assignment.assignment_id,assignment.assignment_status==="published"?"closed":"published");},"secondary-button"));item.appendChild(actionButton("Lihat & nilai",function(){showSubmissions(assignment);},"secondary-button"));}
         else item.appendChild(actionButton("Kumpulkan tugas",function(){submit(assignment);},"primary-button"));
@@ -493,7 +516,7 @@ const DigiClassApi = {
           const item=document.createElement("div");item.className="data-item";
           const info=document.createElement("div"),name=document.createElement("strong"),detail=document.createElement("small");
           name.textContent=row.studentName+(row.studentNumber?" ("+row.studentNumber+")":"");
-          detail.textContent="Status: "+row.status+" • Dikirim: "+(row.submittedAt?new Date(row.submittedAt).toLocaleString("id-ID"):"—")+(row.score!==""?" • Nilai: "+row.score:"");
+          detail.textContent="Status: "+row.status+" • Dikirim: "+(row.submittedAt?formatWitDateTime(row.submittedAt):"—")+(row.score!==""?" • Nilai: "+row.score:"");
           info.append(name,detail);
           const answer=document.createElement("p");answer.textContent=row.text||"Tidak ada teks jawaban.";
           item.append(info,answer);
@@ -600,7 +623,7 @@ const DigiClassApi = {
       if(!r||!r.success)throw new Error(r&&r.error||"QUIZ_RESULTS_UNAVAILABLE");
       const rows=Array.isArray(r.data)?r.data:[];resultsList.replaceChildren();
       if(!rows.length){resultsList.appendChild(makeEmpty("Nilai akan tampil setelah dosen menyelesaikan penilaian."));return;}
-      rows.forEach(function(row){resultsList.appendChild(makeItem(row.quizTitle,"Percobaan "+row.attemptNumber+" • Nilai "+row.score+" / "+row.maxScore+" • Dinilai "+(row.gradedAt?new Date(row.gradedAt).toLocaleString("id-ID"):"—")));});
+      rows.forEach(function(row){resultsList.appendChild(makeItem(row.quizTitle,"Percobaan "+row.attemptNumber+" • Nilai "+row.score+" / "+row.maxScore+" • Dinilai "+(row.gradedAt?formatWitDateTime(row.gradedAt):"—")));});
     }).catch(function(err){resultsList.replaceChildren(makeEmpty("Hasil kuis belum dapat dimuat: "+err.message));});
     loadTenantList("Quizzes").then(function(rows){
       const published=rows.filter(function(row){return row.quiz_status==="published";});
@@ -631,7 +654,7 @@ const DigiClassApi = {
       host.replaceChildren(renderStats());
       const form=document.createElement("form");form.className="content-card";
       const title=document.createElement("h2");title.textContent=quiz.title;
-      const deadline=document.createElement("p");deadline.className="quick-action-hint";deadline.textContent="Batas waktu: "+new Date(attempt.deadlineAt).toLocaleString("id-ID");
+      const deadline=document.createElement("p");deadline.className="quick-action-hint";deadline.textContent="Batas waktu: "+formatWitDateTime(attempt.deadlineAt);
       form.append(title,deadline);
       const fields=[];
       quiz.questions.forEach(function(question,index){
@@ -665,7 +688,7 @@ const DigiClassApi = {
         const answers=fields.filter(function(field){return field.hasValue();}).map(function(field){return {questionId:field.questionId,answer:field.read()};});
         api("quiz.submit",{tenantId:state.tenantId,attemptId:attempt.attemptId,answers:answers}).then(function(saved){
           if(!saved||!saved.success)throw new Error(saved&&saved.error||"QUIZ_SUBMIT_FAILED");
-          form.replaceChildren();form.appendChild(makeEmpty("Jawaban kuis berhasil dikirim. Waktu pengiriman: "+new Date(saved.data.submittedAt||saved.serverTime).toLocaleString("id-ID")+"."));
+          form.replaceChildren();form.appendChild(makeEmpty("Jawaban kuis berhasil dikirim. Waktu pengiriman: "+formatWitDateTime(saved.data.submittedAt||saved.serverTime)+"."));
         }).catch(function(err){submit.disabled=false;window.alert("Jawaban belum terkirim: "+err.message);});
       });
       host.appendChild(form);
@@ -884,7 +907,7 @@ const DigiClassApi = {
     .then(function(r){if(!r||!r.success||!r.data)throw new Error(r&&r.error||"QR_ISSUE_FAILED");
       const payload=JSON.stringify({v:1,tenantId:state.tenantId,sessionId:session.session_id,qrToken:r.data.qrToken});card.replaceChildren();
       const h=document.createElement("h2");h.textContent="QR presensi aktif";const qr=document.createElement("div");qr.className="qr-display";qr.innerHTML=renderQrSvg(payload);
-      const expiry=document.createElement("p");expiry.className="quick-action-hint";expiry.textContent="Berlaku sampai "+new Date(r.data.expiresAt).toLocaleTimeString("id-ID")+". Perbarui QR sebelum kedaluwarsa.";
+      const expiry=document.createElement("p");expiry.className="quick-action-hint";expiry.textContent="Berlaku sampai "+formatWitTime(r.data.expiresAt)+". Perbarui QR sebelum kedaluwarsa.";
       card.append(h,qr,expiry,actionButton("Perbarui QR",function(){startLecturerQr(Object.assign({},session,{session_status:"open"}));},"secondary-button"));
       state.qrRefreshTimer=setTimeout(function(){if(state.activePage==="attendance")startLecturerQr(Object.assign({},session,{session_status:"open"}));},35000);
     }).catch(function(err){card.replaceChildren(makeEmpty("QR belum dapat diterbitkan: "+err.message));});
@@ -905,7 +928,7 @@ const DigiClassApi = {
       if(!rows.length) history.appendChild(makeEmpty("Belum ada riwayat presensi."));
       else rows.slice(0,30).forEach(function(row){
         const sessionLabel=row.sessionTitle||row.sessionId||"Sesi perkuliahan";
-        const submitted=row.submittedAt?new Date(row.submittedAt).toLocaleString("id-ID"):"Waktu tidak tersedia";
+        const submitted=row.submittedAt?formatWitDateTime(row.submittedAt):"Waktu tidak tersedia";
         const statusLabel=String(row.status||"belum tercatat").replace(/_/g," ");
         history.appendChild(makeItem(sessionLabel,"Status: "+statusLabel+" • "+submitted));
       });
@@ -921,7 +944,7 @@ const DigiClassApi = {
       if(!navigator.geolocation)throw new Error("GEOLOCATION_UNAVAILABLE");status.textContent="QR valid. Meminta izin lokasi perangkat…";
       navigator.geolocation.getCurrentPosition(function(pos){
         api("attendance.submit",{tenantId:state.tenantId,sessionId:qr.sessionId,challengeToken:r.data.challengeToken,position:{latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy:pos.coords.accuracy,deviceTime:new Date().toISOString()}})
-        .then(function(saved){if(!saved||!saved.success)throw new Error(saved&&saved.error||"ATTENDANCE_REJECTED");status.textContent="Presensi berhasil dicatat pada "+new Date(saved.serverTime).toLocaleTimeString("id-ID")+". Reload halaman untuk melihat riwayat terbaru.";})
+        .then(function(saved){if(!saved||!saved.success)throw new Error(saved&&saved.error||"ATTENDANCE_REJECTED");status.textContent="Presensi berhasil dicatat pada "+formatWitTime(saved.serverTime)+". Reload halaman untuk melihat riwayat terbaru.";})
         .catch(function(err){status.textContent="Presensi ditolak: "+err.message;});
       },function(err){status.textContent="Lokasi tidak dapat diperoleh: "+err.message;},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
     }).catch(function(err){status.textContent="QR tidak dapat digunakan: "+err.message;});
