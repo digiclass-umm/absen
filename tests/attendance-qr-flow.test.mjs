@@ -55,6 +55,7 @@ test("Siklus kamera QR dihentikan saat navigasi, logout, pemindaian sukses, dan 
   assert.match(client, /function renderPage\(\)\s*\{\s*stopQrCamera\(\)/);
   assert.match(client, /logoutButton.*stopQrCamera\(\)/);
   assert.match(client, /if\(!window\.isSecureContext\)/);
+  assert.match(client, /!video\.isConnected/);
 });
 
 test("QR kamera tetap memakai pertukaran token mahasiswa dan validasi GPS server", () => {
