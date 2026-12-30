@@ -292,6 +292,19 @@ const DigiClassApi = {
       for(let i=0;i<offset;i++){const blank=document.createElement("div");blank.className="calendar-day calendar-day-empty";grid.appendChild(blank);}
       const sessions=cached.sessions||[],byDate={};
       sessions.forEach(function(x){const d=dateInWit(x.plannedStartAt);(byDate[d]||(byDate[d]=[])).push(x);});
+      (cached.schedules||[]).forEach(function(schedule){
+        for(let day=1;day<=days;day++){
+          const date=localDate(new Date(year,month,day)),weekday=((new Date(year,month,day).getDay()+6)%7)+1;
+          if(weekday!==Number(schedule.dayOfWeek))continue;
+          if(schedule.effectiveFrom&&date<schedule.effectiveFrom.slice(0,10))continue;
+          if(schedule.effectiveUntil&&date>schedule.effectiveUntil.slice(0,10))continue;
+          const entries=byDate[date]||(byDate[date]=[]);
+          if(entries.some(function(x){return String(x.offeringId)===String(schedule.offeringId);}))continue;
+          entries.push({isRecurring:true,offeringId:schedule.offeringId,offeringName:schedule.offeringName,
+            courseName:schedule.courseName,classGroupName:schedule.classGroupName,roomName:schedule.roomName,
+            startTime:schedule.startTime,endTime:schedule.endTime});
+        }
+      });
       for(let day=1;day<=days;day++){
         const date=localDate(new Date(year,month,day)),items=byDate[date]||[];
         const cell=document.createElement("button");cell.type="button";cell.className="calendar-day"+(selectedDate===date?" calendar-day-selected":"");
@@ -306,8 +319,8 @@ const DigiClassApi = {
       agenda.appendChild(agendaHeading);
       if(!selected.length)agenda.appendChild(makeEmpty(selectedDate?"Tidak ada sesi terjadwal pada tanggal ini.":"Pilih salah satu tanggal pada kalender."));
       selected.forEach(function(x){
-        const time=new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jayapura",hour:"2-digit",minute:"2-digit"}).format(new Date(x.plannedStartAt));
-        agenda.appendChild(makeItem(x.sessionTitle||x.offeringName,time+" WIT • "+[x.courseName,x.classGroupName,x.roomName,"Pertemuan "+x.sessionNumber,x.sessionStatus].filter(Boolean).join(" • ")));
+        const time=x.isRecurring?x.startTime+"–"+x.endTime+" WIT":new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jayapura",hour:"2-digit",minute:"2-digit"}).format(new Date(x.plannedStartAt))+" WIT";
+        agenda.appendChild(makeItem(x.sessionTitle||x.offeringName,time+" • "+[x.courseName,x.classGroupName,x.roomName,x.isRecurring?"Jadwal mingguan":"Pertemuan "+x.sessionNumber,x.sessionStatus].filter(Boolean).join(" • ")));
       });
       scheduleList.replaceChildren();
       const daysLabel=["","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu","Minggu"];
