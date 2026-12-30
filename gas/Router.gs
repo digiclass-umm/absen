@@ -63,6 +63,7 @@ function apiDispatch(request) {
       case "attendance.qrChallenge": return apiResponse_(true,issueAttendanceQrChallenge_(payload.tenantId,payload.sessionId,actor));
       case "attendance.exchangeQr": return apiResponse_(true,exchangeAttendanceQrChallenge_(payload.tenantId,payload.sessionId,actor,payload.qrToken));
       case "attendance.submit": return apiResponse_(true,submitGeofenceAttendance_(payload.tenantId,payload.sessionId,actor,payload.position,payload.challengeToken));
+      case "attendance.lecturerReport": return apiResponse_(true,getLecturerSessionAttendance_(payload.tenantId,payload.sessionId,actor));
       default: throw new Error("ACTION_NOT_SUPPORTED");
     }
   } catch(error) {
