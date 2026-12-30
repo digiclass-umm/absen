@@ -84,3 +84,86 @@ function listTenantLecturers_(tenantId,actor) {
       name:user.preferred_name||user.full_name||row.lecturer_code||"Dosen",lecturerCode:row.lecturer_code||""};
   });
 }
+
+
+/** Tenant-scoped student and lecturer directory projections; no credential fields. */
+function listTenantDirectory_(tenantId,kind,actor) {
+  const type=String(kind||"students").toLowerCase();
+  if(type==="students") {
+    requireTenantActorPermission_(actor,"membership.read",tenantId);
+    const db=getClassDatabaseForTenant_(tenantId);
+    const memberships=repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:tenantId,membership_status:"active"},5000);
+    const students=repositoryList_(getRequiredSheet_(db,"Students"),{},5000);
+    const users=mainRepositoryList_("Users",{});
+    const studentByUser={};const userById={};
+    students.forEach(function(row){studentByUser[String(row.user_id)]=row;});
+    users.forEach(function(row){userById[String(row.user_id)]=row;});
+    const groups=repositoryList_(getRequiredSheet_(db,"ClassGroups"),{},2000);
+    const groupById={};groups.forEach(function(row){groupById[String(row.class_group_id)]=row;});
+    return memberships.map(function(membership){
+      const student=studentByUser[String(membership.user_id)]||{};
+      const user=userById[String(membership.user_id)]||{};
+      return {userId:membership.user_id,fullName:user.preferred_name||user.full_name||"Mahasiswa",
+        studentNumber:student.student_number||"",classGroupId:student.class_group_id||"",
+        classGroupName:(groupById[String(student.class_group_id)]||{}).group_name||"",
+        enrollmentStatus:student.enrollment_status||"pending",membershipStatus:membership.membership_status};
+    }).filter(function(row){return !!studentByUser[String(row.userId)];})
+      .sort(function(x,y){return String(x.fullName).localeCompare(String(y.fullName));});
+  }
+  if(type==="lecturers") {
+    requireTenantActorPermission_(actor,"course.manage",tenantId);
+    const rows=listTenantLecturers_(tenantId,actor);
+    return rows.map(function(row){return {userId:row.userId,fullName:row.name,lecturerCode:row.lecturerCode,lecturerRecordId:row.lecturerRecordId};})
+      .sort(function(x,y){return String(x.fullName).localeCompare(String(y.fullName));});
+  }
+  throw new Error("ENTITY_NOT_SUPPORTED");
+}
+
+/** Filterable academic and attendance summary for an authorized tenant. */
+function getAcademicSummaryReport_(tenantId,filters,actor) {
+  requireTenantActorPermission_(actor,"report.read",tenantId);
+  const db=getClassDatabaseForTenant_(tenantId), f=filters||{};
+  const periods=repositoryList_(getRequiredSheet_(db,"AcademicPeriods"),{},2000);
+  const groups=repositoryList_(getRequiredSheet_(db,"ClassGroups"),{},2000);
+  const courses=repositoryList_(getRequiredSheet_(db,"Courses"),{},2000);
+  const offerings=repositoryList_(getRequiredSheet_(db,"CourseOfferings"),{},5000);
+  const assignments=repositoryList_(getRequiredSheet_(db,"TeachingAssignments"),{assignment_status:"active"},5000);
+  const sessions=repositoryList_(getRequiredSheet_(db,"ClassSessions"),{},10000);
+  const records=repositoryList_(getRequiredSheet_(db,"AttendanceRecords"),{},20000);
+  const students=repositoryList_(getRequiredSheet_(db,"Students"),{},10000);
+  const lecturers=repositoryList_(getRequiredSheet_(db,"Lecturers"),{},5000);
+  const selectedOfferings=offerings.filter(function(row){
+    if(f.periodId&&String(row.period_id)!==String(f.periodId))return false;
+    if(f.classGroupId&&String(row.class_group_id)!==String(f.classGroupId))return false;
+    return true;
+  });
+  const offeringIds={};selectedOfferings.forEach(function(row){offeringIds[String(row.offering_id)]=true;});
+  const selectedSessions=sessions.filter(function(row){return !!offeringIds[String(row.offering_id)];});
+  const sessionIds={};selectedSessions.forEach(function(row){sessionIds[String(row.session_id)]=true;});
+  const selectedAssignments=assignments.filter(function(row){return !!offeringIds[String(row.offering_id)];});
+  const lecturerIds={};selectedAssignments.forEach(function(row){lecturerIds[String(row.lecturer_user_id)]=true;});
+  const groupIds={};selectedOfferings.forEach(function(row){groupIds[String(row.class_group_id)]=true;});
+  const courseIds={};selectedOfferings.forEach(function(row){courseIds[String(row.course_id)]=true;});
+  const studentRows=students.filter(function(row){return !f.classGroupId||String(row.class_group_id)===String(f.classGroupId);});
+  const attendance=records.filter(function(row){return !!sessionIds[String(row.session_id)];});
+  const counts={present:0,late:0,excused:0,other:0};
+  attendance.forEach(function(row){const status=String(row.attendance_status||"").toLowerCase();if(Object.prototype.hasOwnProperty.call(counts,status))counts[status]++;else counts.other++;});
+  return {
+    filters:{periodId:f.periodId||"",classGroupId:f.classGroupId||""},
+    options:{periods:periods.map(function(x){return {id:x.period_id,label:x.period_name||x.period_code};}),
+      groups:groups.map(function(x){return {id:x.class_group_id,label:x.group_name||x.group_code};})},
+    totals:{students:studentRows.length,lecturers:Object.keys(lecturerIds).length,
+      courses:Object.keys(courseIds).length,offerings:selectedOfferings.length,sessions:selectedSessions.length,
+      attendanceRecords:attendance.length},
+    attendance:counts,
+    byOffering:selectedOfferings.map(function(offering){
+      const course=courses.find(function(row){return String(row.course_id)===String(offering.course_id);})||{};
+      const group=groups.find(function(row){return String(row.class_group_id)===String(offering.class_group_id);})||{};
+      const sessionSet={};selectedSessions.filter(function(s){return String(s.offering_id)===String(offering.offering_id);}).forEach(function(s){sessionSet[String(s.session_id)]=true;});
+      const rows=attendance.filter(function(r){return !!sessionSet[String(r.session_id)];});
+      return {offeringId:offering.offering_id,offeringName:offering.offering_name||offering.offering_code,
+        courseName:course.course_name||course.course_code||"",classGroupName:group.group_name||group.group_code||"",
+        sessionCount:Object.keys(sessionSet).length,attendanceRecords:rows.length};
+    })
+  };
+}
