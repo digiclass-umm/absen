@@ -78,7 +78,7 @@ function makeDatabase({ tenantId = "tenant-a", includeStudent = true } = {}) {
 
 function harness() {
   const dbA = makeDatabase();
-  const dbB = makeDatabase({tenantId:"tenant-b",includeStudent:false});
+  const dbB = makeDatabase({tenantId:"tenant-b",includeStudent:true});
   let uuid = 0;
   let locked = false;
   const context = {
@@ -182,10 +182,10 @@ test("runtime QR: challenge individual terikat pada akun mahasiswa penerbit", ()
 test("runtime QR: token dari tenant lain tidak dapat ditukar pada database tenant berbeda", () => {
   const {api} = harness();
   const issued = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
-  const otherTenantStudent = {...student,userId:"student-tenant-b"};
+  const otherTenantStudent = {...student};
   assert.throws(
     () => api.exchangeAttendanceQrChallenge_("tenant-b","session-1",otherTenantStudent,issued.qrToken),
-    /ACTIVE_MEMBERSHIP_REQUIRED|CHALLENGE_INVALID|ATTENDANCE_CLOSED/
+    /CHALLENGE_INVALID/
   );
 });
 
