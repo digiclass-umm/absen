@@ -86,7 +86,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia lingkungan GAS non-pr
 - Kegagalan tidak meninggalkan data ganda atau status setengah jadi yang tidak dapat direkonsiliasi.
 
 ## 10. Batas saat ini
-Login masih fail-closed sampai transport broker dan konfigurasi lingkungan disiapkan. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions menjalankan 148 tes otomatis, termasuk simulasi runtime AttendanceService dengan penyimpanan dan lock tiruan, selain validasi sintaks dan kontrak statis. Simulasi ini bukan pengganti pengujian pada runtime Google Apps Script dan integrasi broker.
+Login masih fail-closed sampai transport broker dan konfigurasi lingkungan disiapkan. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions menjalankan 152 tes otomatis, termasuk simulasi runtime alur QR AttendanceService dan rekap presensi dosen dengan penyimpanan tiruan, selain validasi sintaks dan kontrak statis. Simulasi ini bukan pengganti pengujian pada runtime Google Apps Script dan integrasi broker.
 
 
 ## Matriks integrasi presensi — penguatan berikutnya
