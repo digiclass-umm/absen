@@ -108,6 +108,41 @@ const DigiClassApi = {
       return Array.isArray(r.data) ? r.data : [];
     });
   }
+  function renderPrimaryAction(role) {
+    const config = {
+      STUDENT: { label:"PRESENSI", hint:"Ketuk untuk melakukan presensi perkuliahan", icon:"✓", page:"attendance", cls:"student" },
+      LECTURER: { label:"BUAT QR ABSEN", hint:"Buka sesi perkuliahan dan siapkan akses presensi", icon:"▦", page:"attendance", cls:"lecturer" },
+      CLASS_ADMIN: { label:"PRESENSI", hint:"Pantau presensi dan informasi kelas", icon:"✓", page:"attendance", cls:"admin" }
+    }[role];
+    if (!config) return null;
+    const section=document.createElement("section");section.className="quick-action-panel";
+    const button=document.createElement("button");button.type="button";button.className="round-action round-action-"+config.cls;
+    button.setAttribute("aria-label",config.label);
+    const icon=document.createElement("span");icon.className="round-action-icon";icon.setAttribute("aria-hidden","true");icon.textContent=config.icon;
+    const label=document.createElement("strong");label.textContent=config.label;
+    button.append(icon,label);
+    button.addEventListener("click",function(){state.activePage=config.page;renderNavigation();renderPage();});
+    const hint=document.createElement("p");hint.className="quick-action-hint";hint.textContent=config.hint;
+    section.append(button,hint);
+    return section;
+  }
+  function renderRoleOverview(role, host) {
+    const descriptions = {
+      SUPER_ADMIN: [
+        ["Kendali institusi","Kelola identitas institusi, struktur organisasi, penugasan role, dan konfigurasi pusat."],
+        ["Manajemen akun","Buat akun Admin Kelas dan Dosen, atur status akun, serta proses aktivasi dan pemulihan kredensial."],
+        ["Direktori tenant","Pantau permohonan, provisioning, status, dan integritas Database Kelas."],
+        ["Keamanan & audit","Pantau sesi, peristiwa keamanan, dan jejak aktivitas administratif."]
+      ],
+      CLASS_ADMIN: [
+        ["Administrasi kelas/jurusan","Kelola keanggotaan mahasiswa, data akademik tenant, kelas, mata kuliah, dan jadwal."],
+        ["Persetujuan mahasiswa","Tinjau pendaftaran mahasiswa dan pastikan data keanggotaan sesuai."],
+        ["Pemantauan presensi","Pantau sesi perkuliahan dan rekap kehadiran dalam ruang lingkup tenant."],
+        ["Informasi penting","Pastikan periode akademik, kelas, jadwal, ruang, dan penugasan dosen sudah aktif."]
+      ]
+    };
+    (descriptions[role]||[]).forEach(function(item){const body=makeEmpty(item[1]);host.appendChild(makeCard(item[0],body));});
+  }
   function renderPage() {
     const copy=PAGE_COPY[state.activePage] || PAGE_COPY.home;
     $("pageEyebrow").textContent=copy[0];$("pageTitle").textContent=copy[1];$("pageDescription").textContent=copy[2];
@@ -123,6 +158,13 @@ const DigiClassApi = {
       card.append(heading,form);host.appendChild(card);return;
     }
     const role=activeRole();
+    if (state.activePage==="home") {
+      const action=renderPrimaryAction(role);
+      if(action) host.appendChild(action);
+      if(role==="SUPER_ADMIN" || role==="CLASS_ADMIN") renderRoleOverview(role,host);
+      if(role==="STUDENT") host.appendChild(makeCard("Aktivitas mahasiswa",makeEmpty("Periksa jadwal kuliah, materi, tugas, dan riwayat kehadiran melalui menu di bawah.")));
+      if(role==="LECTURER") host.appendChild(makeCard("Aktivitas dosen",makeEmpty("Buka sesi perkuliahan dari menu Presensi. Fitur penerbitan QR akan dihubungkan setelah mekanisme QR bertanda tangan disiapkan di backend.")));
+    }
     if (role==="STUDENT" && state.activePage==="attendance") {\n      api("report.myAttendance",{tenantId:state.tenantId}).then(function(r){\n        const rows=Array.isArray(r.data)?r.data:[];\n        host.appendChild(listCard("Riwayat presensi",rows,"session_title","attendance_status"));\n      }).catch(function(){host.appendChild(makeCard("Riwayat presensi",makeEmpty("Riwayat presensi belum tersedia.")));});\n    } else if (["LECTURER","STUDENT","CLASS_ADMIN","DEAN","SUPER_ADMIN"].indexOf(role)>=0 && state.tenantId) {
       const resources = state.activePage==="attendance" ? [["Sesi perkuliahan","ClassSessions","session_title","session_status"]] :
         state.activePage==="content" ? [["Materi pembelajaran","LearningMaterials","title","publication_status"],["Tugas","Assignments","title","publication_status"]] :
