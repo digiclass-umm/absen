@@ -33,6 +33,7 @@ function apiDispatch(request) {
       case "quiz.get": return apiResponse_(true,getStudentQuiz_(payload.tenantId,payload.quizId,actor));
       case "quiz.start": return apiResponse_(true,startQuizAttempt_(payload.tenantId,payload.quizId,actor));
       case "quiz.submit": return apiResponse_(true,submitQuizAttempt_(payload.tenantId,payload.attemptId,payload.answers,actor));
+      case "report.scopeOverview": return apiResponse_(true,getScopedAttendanceOverview_(actor));
       case "report.attendance": return apiResponse_(true,getAttendanceReport_(payload.tenantId,payload.sessionId,actor));
       case "report.myAttendance": return apiResponse_(true,getMyAttendanceHistory_(payload.tenantId,actor));
       case "report.exportAttendance": return apiResponse_(true,exportAttendanceSummary_(payload.tenantId,payload.sessionId,actor));
