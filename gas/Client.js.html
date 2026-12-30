@@ -212,8 +212,15 @@ const DigiClassApi = {
     const card=document.createElement("section");card.className="content-card";
     const heading=document.createElement("h2");heading.textContent="Kotak notifikasi";
     const refresh=actionButton("Muat ulang",load,"secondary-button");
+    const markAll=actionButton("Tandai semua dibaca",function(){
+      markAll.disabled=true;
+      api("notification.readAll",{tenantId:state.tenantId}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"Gagal memperbarui notifikasi");
+        load();
+      }).catch(function(e){markAll.disabled=false;window.alert(e.message);});
+    },"secondary-button");
     const list=document.createElement("div");list.className="item-list";
-    card.append(heading,refresh,list);host.appendChild(card);
+    card.append(heading,refresh,markAll,list);host.appendChild(card);
     function load(){
       list.replaceChildren(makeEmpty("Memuat notifikasi..."));
       api("notification.list",{tenantId:state.tenantId}).then(function(r){
