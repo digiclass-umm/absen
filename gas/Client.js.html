@@ -246,7 +246,7 @@ const DigiClassApi = {
     }
     if (state.activePage==="security") host.appendChild(makeCard("Keamanan akun",makeEmpty("Pengelolaan sesi dan audit keamanan tersedia melalui layanan pusat. Fitur administrasi keamanan lanjutan menunggu konfigurasi autentikasi.")));
 
-  function renderAcademicCalendar(host) {
+  function renderAcademicCalendar(host,role) {
     if(!state.tenantId)return;
     const card=document.createElement("section");card.className="content-card academic-calendar-card";
     const heading=document.createElement("h2");heading.textContent="Kalender akademik";
@@ -264,6 +264,70 @@ const DigiClassApi = {
     const periodTitle=document.createElement("h3");periodTitle.textContent="Periode akademik";
     const periodList=document.createElement("div");periodList.className="item-list";
     card.append(heading,controls,grid,agenda,scheduleTitle,scheduleList,periodTitle,periodList);host.appendChild(card);
+    if(role==="CLASS_ADMIN"){
+      const manager=document.createElement("section");manager.className="content-card calendar-management-card";
+      const managerHeading=document.createElement("h2");managerHeading.textContent="Agenda akademik dan hari libur";
+      const migrationStatus=document.createElement("p");migrationStatus.className="muted-text";migrationStatus.textContent="Memeriksa kesiapan modul kalender…";
+      const migrateButton=actionButton("Siapkan modul agenda dan hari libur",function(){
+        migrateButton.disabled=true;migrationStatus.textContent="Menyiapkan struktur kalender tenant…";
+        api("academic.calendar.initialize",{tenantId:state.tenantId}).then(function(r){
+          if(!r||!r.success)throw new Error(r&&r.error||"CALENDAR_MIGRATION_FAILED");
+          migrationStatus.textContent="Modul kalender siap. Sheet baru: "+((r.data.createdSheets||[]).join(", ")||"sudah tersedia")+".";
+          load();
+        }).catch(function(err){migrationStatus.textContent="Persiapan gagal: "+err.message;})
+          .finally(function(){migrateButton.disabled=false;});
+      },"secondary-button");
+      manager.append(managerHeading,migrationStatus,migrateButton);
+      const eventHeading=document.createElement("h3");eventHeading.textContent="Tambah agenda akademik";
+      const eventForm=document.createElement("form");eventForm.className="credential-form calendar-entry-form";
+      function field(form,label,name,type,required){
+        const wrap=document.createElement("label");wrap.className="calendar-field";const caption=document.createElement("span");caption.textContent=label;
+        const input=document.createElement(type==="select"?"select":"input");input.name=name;
+        if(type!=="select")input.type=type;
+        if(required)input.required=true;
+        wrap.append(caption,input);form.appendChild(wrap);return input;
+      }
+      const eventTitle=field(eventForm,"Nama kegiatan","title","text",true);
+      const eventDescription=field(eventForm,"Keterangan","description","text",false);
+      const eventType=field(eventForm,"Jenis kegiatan","event_type","select",true);
+      [["academic","Akademik"],["registration","Registrasi"],["examination","Ujian"],["orientation","Orientasi"],["meeting","Rapat"],["ceremony","Seremoni"],["other","Lainnya"]].forEach(function(x){const o=document.createElement("option");o.value=x[0];o.textContent=x[1];eventType.appendChild(o);});
+      const eventStart=field(eventForm,"Tanggal mulai","start_date","date",true);
+      const eventEnd=field(eventForm,"Tanggal selesai","end_date","date",true);
+      const eventTarget=field(eventForm,"Sasaran","target_type","select",true);
+      [["tenant","Seluruh tenant"],["role","Peran pengguna"]].forEach(function(x){const o=document.createElement("option");o.value=x[0];o.textContent=x[1];eventTarget.appendChild(o);});
+      const eventTargetId=field(eventForm,"Kode peran sasaran (opsional)","target_id","text",false);eventTargetId.placeholder="Kosongkan untuk semua peran";
+      const eventStatus=field(eventForm,"Status publikasi","publication_status","select",true);
+      [["draft","Draf"],["published","Publikasikan"],["cancelled","Dibatalkan"]].forEach(function(x){const o=document.createElement("option");o.value=x[0];o.textContent=x[1];eventStatus.appendChild(o);});
+      const eventSubmit=document.createElement("button");eventSubmit.type="submit";eventSubmit.className="primary-button";eventSubmit.textContent="Simpan agenda";eventForm.appendChild(eventSubmit);
+      eventForm.addEventListener("submit",function(e){
+        e.preventDefault();eventSubmit.disabled=true;
+        api("academic.calendar.create",{tenantId:state.tenantId,recordType:"event",record:{title:eventTitle.value.trim(),description:eventDescription.value.trim(),
+          event_type:eventType.value,start_date:eventStart.value,end_date:eventEnd.value,all_day:"true",target_type:eventTarget.value,
+          target_id:eventTargetId.value.trim()||(eventTarget.value==="role"?"ALL":""),publication_status:eventStatus.value}})
+          .then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"CALENDAR_EVENT_CREATE_FAILED");eventForm.reset();load();window.alert("Agenda akademik berhasil disimpan.");})
+          .catch(function(err){window.alert("Agenda belum tersimpan: "+err.message);}).finally(function(){eventSubmit.disabled=false;});
+      });
+      const holidayHeading=document.createElement("h3");holidayHeading.textContent="Tambah hari libur";
+      const holidayForm=document.createElement("form");holidayForm.className="credential-form calendar-entry-form";
+      const holidayName=field(holidayForm,"Nama hari libur","name","text",true);
+      const holidayDescription=field(holidayForm,"Keterangan","description","text",false);
+      const holidayType=field(holidayForm,"Jenis hari libur","holiday_type","select",true);
+      [["national","Nasional"],["regional","Daerah"],["institutional","Institusi"],["academic","Akademik"]].forEach(function(x){const o=document.createElement("option");o.value=x[0];o.textContent=x[1];holidayType.appendChild(o);});
+      const holidayStart=field(holidayForm,"Tanggal mulai","start_date","date",true);
+      const holidayEnd=field(holidayForm,"Tanggal selesai","end_date","date",true);
+      const holidayStatus=field(holidayForm,"Status publikasi","publication_status","select",true);
+      [["draft","Draf"],["published","Publikasikan"],["cancelled","Dibatalkan"]].forEach(function(x){const o=document.createElement("option");o.value=x[0];o.textContent=x[1];holidayStatus.appendChild(o);});
+      const holidaySubmit=document.createElement("button");holidaySubmit.type="submit";holidaySubmit.className="primary-button";holidaySubmit.textContent="Simpan hari libur";holidayForm.appendChild(holidaySubmit);
+      holidayForm.addEventListener("submit",function(e){
+        e.preventDefault();holidaySubmit.disabled=true;
+        api("academic.calendar.create",{tenantId:state.tenantId,recordType:"holiday",record:{name:holidayName.value.trim(),description:holidayDescription.value.trim(),
+          start_date:holidayStart.value,end_date:holidayEnd.value,holiday_type:holidayType.value,applies_to:"tenant",publication_status:holidayStatus.value}})
+          .then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"CALENDAR_HOLIDAY_CREATE_FAILED");holidayForm.reset();load();window.alert("Hari libur berhasil disimpan.");})
+          .catch(function(err){window.alert("Hari libur belum tersimpan: "+err.message);}).finally(function(){holidaySubmit.disabled=false;});
+      });
+      manager.append(eventHeading,eventForm,holidayHeading,holidayForm);host.appendChild(manager);
+    }
+
     const nowParts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jayapura",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
     const part=function(name){return nowParts.find(function(x){return x.type===name;}).value;};
     const cursor=new Date(Number(part("year")),Number(part("month"))-1,1);
@@ -271,6 +335,10 @@ const DigiClassApi = {
     let cached=null;
     const dayNames=["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
     function localDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+
+    function fromDate(year,month){return year+"-"+String(month+1).padStart(2,"0")+"-01";}
+    function toDate(year,month){return year+"-"+String(new Date(year,month+1,0).getDate()).padStart(2,"0")+"-"+String(month+1).padStart(2,"0");}
+    function shiftDate(date,days){const p=date.split("-").map(Number),d=new Date(p[0],p[1]-1,p[2]+days);return localDate(d);}
     function dateInWit(iso){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jayapura",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(iso));return p.find(x=>x.type==="year").value+"-"+p.find(x=>x.type==="month").value+"-"+p.find(x=>x.type==="day").value;}
     function load(){
       const year=cursor.getFullYear(),month=cursor.getMonth();
@@ -281,6 +349,7 @@ const DigiClassApi = {
       api("academic.calendar",{tenantId:state.tenantId,filters:{startDate:from,endDate:until,periodId:periodSelect.value}}).then(function(r){
         if(!r||!r.success)throw new Error(r&&r.error||"ACADEMIC_CALENDAR_FAILED");
         cached=r.data||{sessions:[],schedules:[],periods:[]};
+        if(role==="CLASS_ADMIN"&&migrationStatus) migrationStatus.textContent=cached.calendarSchemaReady?"Modul agenda dan hari libur siap digunakan.":"Modul agenda dan hari libur belum disiapkan. Gunakan tombol migrasi di bawah.";
         if(periodSelect.options.length===1)(cached.periods||[]).forEach(function(x){const o=document.createElement("option");o.value=x.periodId;o.textContent=x.name;periodSelect.appendChild(o);});
         draw();
       }).catch(function(err){grid.replaceChildren(makeEmpty("Kalender gagal dimuat: "+err.message));});
@@ -292,6 +361,21 @@ const DigiClassApi = {
       for(let i=0;i<offset;i++){const blank=document.createElement("div");blank.className="calendar-day calendar-day-empty";grid.appendChild(blank);}
       const sessions=cached.sessions||[],byDate={};
       sessions.forEach(function(x){const d=dateInWit(x.plannedStartAt);(byDate[d]||(byDate[d]=[])).push(x);});
+      (cached.events||[]).forEach(function(x){
+        const start=x.startDate>fromDate(year,month)?x.startDate:fromDate(year,month);
+        const end=x.endDate<toDate(year,month)?x.endDate:toDate(year,month);
+        for(let cursorDate=start;cursorDate<=end;cursorDate=shiftDate(cursorDate,1)){
+          (byDate[cursorDate]||(byDate[cursorDate]=[])).push({isCalendarEvent:true,title:x.title,description:x.description,eventType:x.eventType,allDay:x.allDay,startTime:x.startTime,endTime:x.endTime,publicationStatus:x.publicationStatus});
+        }
+      });
+      (cached.holidays||[]).forEach(function(x){
+        const start=x.startDate>fromDate(year,month)?x.startDate:fromDate(year,month);
+        const end=x.endDate<toDate(year,month)?x.endDate:toDate(year,month);
+        for(let cursorDate=start;cursorDate<=end;cursorDate=shiftDate(cursorDate,1)){
+          (byDate[cursorDate]||(byDate[cursorDate]=[])).push({isHoliday:true,title:x.name,description:x.description,eventType:x.holidayType});
+        }
+      });
+
       (cached.schedules||[]).forEach(function(schedule){
         for(let day=1;day<=days;day++){
           const date=localDate(new Date(year,month,day)),weekday=((new Date(year,month,day).getDay()+6)%7)+1;
@@ -319,8 +403,15 @@ const DigiClassApi = {
       agenda.appendChild(agendaHeading);
       if(!selected.length)agenda.appendChild(makeEmpty(selectedDate?"Tidak ada sesi terjadwal pada tanggal ini.":"Pilih salah satu tanggal pada kalender."));
       selected.forEach(function(x){
-        const time=x.isRecurring?x.startTime+"–"+x.endTime+" WIT":new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jayapura",hour:"2-digit",minute:"2-digit"}).format(new Date(x.plannedStartAt))+" WIT";
-        agenda.appendChild(makeItem(x.sessionTitle||x.offeringName,time+" • "+[x.courseName,x.classGroupName,x.roomName,x.isRecurring?"Jadwal mingguan":"Pertemuan "+x.sessionNumber,x.sessionStatus].filter(Boolean).join(" • ")));
+
+        if(x.isCalendarEvent||x.isHoliday){
+          const label=x.isHoliday?"Hari libur":("Agenda • "+x.eventType);
+          const timing=x.isCalendarEvent&&x.startTime&&!x.allDay?x.startTime+(x.endTime?"–"+x.endTime:"")+" WIT":"Sepanjang hari";
+          agenda.appendChild(makeItem(x.title,label+" • "+timing+(x.description?" • "+x.description:"")+(x.publicationStatus==="draft"?" • DRAF":"")));
+        }else{
+          const time=x.isRecurring?x.startTime+"–"+x.endTime+" WIT":new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jayapura",hour:"2-digit",minute:"2-digit"}).format(new Date(x.plannedStartAt))+" WIT";
+          agenda.appendChild(makeItem(x.sessionTitle||x.offeringName,time+" • "+[x.courseName,x.classGroupName,x.roomName,x.isRecurring?"Jadwal mingguan":"Pertemuan "+x.sessionNumber,x.sessionStatus].filter(Boolean).join(" • ")));
+        }
       });
       scheduleList.replaceChildren();
       const daysLabel=["","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu","Minggu"];
@@ -354,7 +445,7 @@ const DigiClassApi = {
       host.appendChild(makeCard("Data akademik",makeEmpty("Ruang kelas digital belum terhubung dengan penugasan akun.")));return;
     }
     if(role==="DEAN")host.appendChild(actionButton("Kembali ke daftar fakultas",function(){state.tenantId="";renderPage();},"secondary-button"));
-    renderAcademicCalendar(host);
+    renderAcademicCalendar(host,role);
     if(role!=="CLASS_ADMIN"){
       const card=document.createElement("section");card.className="content-card";
       const heading=document.createElement("h2");heading.textContent="Kelas dan jadwal perkuliahan";
