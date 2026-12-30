@@ -165,6 +165,71 @@ const DigiClassApi = {
       if(role==="STUDENT") host.appendChild(makeCard("Aktivitas mahasiswa",makeEmpty("Periksa jadwal kuliah, materi, tugas, dan riwayat kehadiran melalui menu di bawah.")));
       if(role==="LECTURER") host.appendChild(makeCard("Aktivitas dosen",makeEmpty("Buka sesi perkuliahan dari menu Presensi untuk menerbitkan QR dinamis. Pantau rekap kehadiran melalui menu Laporan.")));
     }
+  function renderStudentQuizzes(host) {
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Kuis yang tersedia";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat kuis…"));
+    card.append(heading,list);host.appendChild(card);
+    loadTenantList("Quizzes").then(function(rows){
+      const published=rows.filter(function(row){return row.quiz_status==="published";});
+      list.replaceChildren();
+      if(!published.length){list.appendChild(makeEmpty("Belum ada kuis yang dipublikasikan."));return;}
+      published.forEach(function(quiz){
+        const item=document.createElement("div");item.className="data-item";
+        const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
+        title.textContent=quiz.title||"Kuis";meta.textContent="Durasi: "+(quiz.duration_minutes||30)+" menit • Maksimal percobaan: "+(quiz.max_attempts||1);
+        info.append(title,meta);
+        const begin=actionButton("Mulai kuis",function(){openQuiz(quiz.quiz_id);},"secondary-button");
+        item.append(info,begin);list.appendChild(item);
+      });
+    }).catch(function(err){list.replaceChildren(makeEmpty("Kuis tidak dapat dimuat: "+err.message));});
+    function openQuiz(quizId){
+      api("quiz.get",{tenantId:state.tenantId,quizId:quizId}).then(function(result){
+        if(!result||!result.success)throw new Error(result&&result.error||"QUIZ_UNAVAILABLE");
+        const quiz=result.data;
+        const confirmStart=window.confirm("Mulai kuis "+quiz.title+"? Durasi "+quiz.durationMinutes+" menit. Waktu mulai dihitung setelah Anda menekan OK.");
+        if(!confirmStart)return;
+        return api("quiz.start",{tenantId:state.tenantId,quizId:quizId}).then(function(started){
+          if(!started||!started.success||!started.data)throw new Error(started&&started.error||"QUIZ_START_FAILED");
+          renderAttempt(quiz,started.data);
+        });
+      }).catch(function(err){window.alert("Kuis tidak dapat dimulai: "+err.message);});
+    }
+    function renderAttempt(quiz,attempt){
+      host.replaceChildren(renderStats());
+      const form=document.createElement("form");form.className="content-card";
+      const title=document.createElement("h2");title.textContent=quiz.title;
+      const deadline=document.createElement("p");deadline.className="quick-action-hint";deadline.textContent="Batas waktu: "+new Date(attempt.deadlineAt).toLocaleString("id-ID");
+      form.append(title,deadline);
+      const fields=[];
+      quiz.questions.forEach(function(question,index){
+        const wrap=document.createElement("label");wrap.className="quiz-question";
+        const prompt=document.createElement("strong");prompt.textContent=(index+1)+". "+question.text;
+        const answer=document.createElement("textarea");answer.required=question.required===true;answer.rows=3;answer.placeholder="Tulis jawaban Anda…";
+        wrap.append(prompt);
+        if(Array.isArray(question.options)&&question.options.length){
+          const options=document.createElement("small");
+          options.textContent="Pilihan: "+question.options.map(function(option){return typeof option==="string"?option:(option.label||option.text||option.value||JSON.stringify(option));}).join(" • ");
+          wrap.appendChild(options);
+        }
+        wrap.appendChild(answer);form.appendChild(wrap);fields.push({questionId:question.questionId,input:answer});
+      });
+      const submit=actionButton("Kirim jawaban",function(){}, "primary-button");
+      submit.type="submit";form.appendChild(submit);
+      form.addEventListener("submit",function(event){
+        event.preventDefault();
+        if(!window.confirm("Kirim jawaban sekarang? Jawaban yang sudah dikirim tidak dapat diubah."))return;
+        submit.disabled=true;
+        const answers=fields.filter(function(field){return field.input.value.trim()!=="";}).map(function(field){return {questionId:field.questionId,answer:field.input.value};});
+        api("quiz.submit",{tenantId:state.tenantId,attemptId:attempt.attemptId,answers:answers}).then(function(saved){
+          if(!saved||!saved.success)throw new Error(saved&&saved.error||"QUIZ_SUBMIT_FAILED");
+          form.replaceChildren();form.appendChild(makeEmpty("Jawaban kuis berhasil dikirim. Waktu pengiriman: "+new Date(saved.data.submittedAt||saved.serverTime).toLocaleString("id-ID")+"."));
+        }).catch(function(err){submit.disabled=false;window.alert("Jawaban belum terkirim: "+err.message);});
+      });
+      host.appendChild(form);
+    }
+  }
+
   function renderMembershipRequests(host) {
     const card=document.createElement("section");card.className="content-card";
     const heading=document.createElement("h2");heading.textContent="Permohonan keanggotaan mahasiswa";
@@ -229,7 +294,9 @@ const DigiClassApi = {
     }).catch(function(err){list.replaceChildren(makeEmpty("Rekap belum dapat dimuat: "+err.message));});
   }
 
-    if (state.activePage==="members" && role==="CLASS_ADMIN" && state.tenantId) {
+    if (state.activePage==="quizzes" && role==="STUDENT" && state.tenantId) {
+      renderStudentQuizzes(host);
+    } else if (state.activePage==="members" && role==="CLASS_ADMIN" && state.tenantId) {
       renderMembershipRequests(host);
     } else if (state.activePage==="reports" && ["LECTURER","CLASS_ADMIN","SUPER_ADMIN","RECTORATE","DEAN"].indexOf(role)>=0 && state.tenantId) {
       renderAttendanceReports(host);
