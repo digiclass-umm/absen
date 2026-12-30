@@ -259,6 +259,7 @@ const DigiClassApi = {
           if(lookup)loadTenantList(lookup[0]).then(function(rows){rows.forEach(function(row){const option=document.createElement("option");option.value=row[lookup[1]];option.textContent=row.period_name||row.course_name||row.group_name||row.offering_name||row.room_name||row.session_title||row.schedule_id||row[lookup[1]];input.appendChild(option);});}).catch(function(err){input.disabled=true;input.title=err.message;});
         } else {input=document.createElement("input");input.name=spec[0];input.type=spec[2]||"text";input.placeholder=spec[1];}
         input.required=true;
+        if(spec[0]==="timezone"){input.value="Asia/Jayapura";input.readOnly=true;input.title="Zona waktu sistem DIGICLASS: Indonesia/Jayapura (WIT, UTC+9).";}
         if(spec[2]==="number")input.step="any";
         fields.appendChild(input);
       });
