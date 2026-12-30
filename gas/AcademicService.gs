@@ -386,6 +386,109 @@ function updateAcademicCalendarRecord_(tenantId,recordType,keyValue,patch,actor)
   return tenantUpdateRecord_(tenantId,sheet,keyValue,patch,actor,"calendar.manage");
 }
 
+
+/** Management list includes draft and cancelled records; read permission is enforced server-side. */
+function listAcademicCalendarManagement_(tenantId,actor) {
+  requireTenantActorPermission_(actor,"calendar.manage",tenantId);
+  const db=getClassDatabaseForTenant_(tenantId);
+  const events=repositoryList_(getRequiredSheet_(db,"AcademicEvents"),{},1000).map(function(x){
+    return {id:x.event_id,title:x.title,description:x.description||"",eventType:x.event_type,startDate:String(x.start_date||"").slice(0,10),
+      endDate:String(x.end_date||"").slice(0,10),allDay:String(x.all_day)==="true"||x.all_day===true,startTime:x.start_time_local||"",
+      endTime:x.end_time_local||"",targetType:x.target_type||"tenant",targetId:x.target_id||"",status:x.publication_status||"draft"};
+  }).sort(function(a,b){return a.startDate.localeCompare(b.startDate);});
+  const holidays=repositoryList_(getRequiredSheet_(db,"AcademicHolidays"),{},1000).map(function(x){
+    return {id:x.holiday_id,name:x.name,description:x.description||"",startDate:String(x.start_date||"").slice(0,10),
+      endDate:String(x.end_date||"").slice(0,10),holidayType:x.holiday_type,appliesTo:x.applies_to||"tenant",status:x.publication_status||"draft"};
+  }).sort(function(a,b){return a.startDate.localeCompare(b.startDate);});
+  return {events:events,holidays:holidays,timezone:"Asia/Jayapura"};
+}
+
+/** One daily trigger per GAS project; the trigger runs at 08:00 WIT. */
+function enableAcademicCalendarReminders_(tenantId,actor) {
+  requireTenantActorPermission_(actor,"calendar.manage",tenantId);
+  const db=getClassDatabaseForTenant_(tenantId);
+  if(!db.getSheetByName("AcademicEventReminders"))throw new Error("CALENDAR_SCHEMA_NOT_READY");
+  const triggers=ScriptApp.getProjectTriggers();
+  const existing=triggers.some(function(t){return t.getHandlerFunction()==="sendAcademicCalendarReminders_";});
+  if(!existing)ScriptApp.newTrigger("sendAcademicCalendarReminders_").timeBased().everyDays(1).atHour(8).inTimezone("Asia/Jayapura").create();
+  writeTenantAudit_(db,actor.userId,"ENABLE_ACADEMIC_EVENT_REMINDERS","AcademicCalendar","daily-08-wit","success");
+  return {enabled:true,alreadyEnabled:existing,schedule:"Setiap hari pukul 08.00 WIT",timezone:"Asia/Jayapura"};
+}
+
+/** Trigger worker: sends one email reminder the day before each published event. */
+function sendAcademicCalendarReminders_() {
+  const today=Utilities.formatDate(new Date(),"Asia/Jayapura","yyyy-MM-dd");
+  const tomorrowDate=new Date(today+"T12:00:00+09:00");tomorrowDate.setDate(tomorrowDate.getDate()+1);
+  const tomorrow=Utilities.formatDate(tomorrowDate,"Asia/Jayapura","yyyy-MM-dd");
+  const tenants=mainRepositoryList_("TenantDirectory",{tenant_status:"active"},5000);
+  const summary={tenants:0,events:0,sent:0,skipped:0,failed:0};
+  tenants.forEach(function(tenant){
+    const tenantId=String(tenant.tenant_id||"");
+    if(!tenantId)return;
+    let db;
+    try{db=getClassDatabaseForTenant_(tenantId);}catch(ignore){summary.skipped++;return;}
+    const eventSheet=db.getSheetByName("AcademicEvents"),logSheet=db.getSheetByName("AcademicEventReminders");
+    if(!eventSheet||!logSheet)return;
+    summary.tenants++;
+    const events=repositoryList_(eventSheet,{publication_status:"published"},1000).filter(function(event){
+      return String(event.start_date||"").slice(0,10)===tomorrow;
+    });
+    events.forEach(function(event){
+      summary.events++;
+      const recipients=getAcademicEventReminderRecipients_(tenantId,event);
+      recipients.forEach(function(user){
+        const email=String(user.primary_email||"").trim();
+        if(!email||!user.email_verified_at||user.account_status!=="active"){summary.skipped++;return;}
+        try{
+          const sent=repositoryWithLock_(function(){
+            const exists=repositoryList_(logSheet,{event_id:event.event_id,user_id:user.user_id,reminder_date:tomorrow,delivery_status:"sent"},1);
+            if(exists.length)return false;
+            const dateLabel=Utilities.formatDate(new Date(tomorrow+"T12:00:00+09:00"),"Asia/Jayapura","dd MMMM yyyy");
+            const time=event.all_day==="true"||event.all_day===true?"Sepanjang hari":(event.start_time_local||"")+(event.end_time_local?"–"+event.end_time_local:"")+" WIT";
+            const subject="Pengingat DIGICLASS: "+String(event.title||"Kegiatan akademik");
+            const body="Halo "+String(user.preferred_name||user.full_name||"Pengguna DIGICLASS")+",\n\n"+
+              "Ini pengingat bahwa kegiatan akademik berikut akan berlangsung besok.\n\n"+
+              "Kegiatan: "+String(event.title||"")+
+              "\nTanggal: "+dateLabel+" (WIT)\nWaktu: "+time+
+              (event.description?"\nKeterangan: "+String(event.description):"")+
+              "\n\nSalam,\nDIGICLASS UMM";
+            MailApp.sendEmail(email,subject,body);
+            repositoryAppend_(logSheet,{reminder_id:Utilities.getUuid(),event_id:event.event_id,user_id:user.user_id,
+              reminder_date:tomorrow,sent_at:new Date().toISOString(),delivery_status:"sent",recipient_email:email});
+            return true;
+          });
+          if(sent)summary.sent++;else summary.skipped++;
+        }catch(error){summary.failed++;}
+      });
+    });
+  });
+  return summary;
+}
+
+function getAcademicEventReminderRecipients_(tenantId,event) {
+  const db=getClassDatabaseForTenant_(tenantId),userIds={};
+  if(event.target_type==="class_group"){
+    const groupId=String(event.target_id||"");
+    const students=repositoryList_(getRequiredSheet_(db,"Students"),{class_group_id:groupId},3000);
+    const memberships=repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:tenantId,membership_status:"active"},5000);
+    const activeMembers={};memberships.forEach(function(x){activeMembers[String(x.user_id)]=true;});
+    students.forEach(function(x){if(activeMembers[String(x.user_id)])userIds[String(x.user_id)]=true;});
+    const offerings=repositoryList_(getRequiredSheet_(db,"CourseOfferings"),{class_group_id:groupId},1000);
+    const offeringIds={};offerings.forEach(function(x){offeringIds[String(x.offering_id)]=true;});
+    repositoryList_(getRequiredSheet_(db,"TeachingAssignments"),{assignment_status:"active"},3000).forEach(function(x){
+      if(offeringIds[String(x.offering_id)])userIds[String(x.lecturer_user_id)]=true;
+    });
+  }else{
+    mainRepositoryList_("RoleAssignments",{scope_type:"tenant",scope_id:tenantId,assignment_status:"active"},5000)
+      .filter(function(x){return isRoleAssignmentCurrentlyActive_(x,Date.now())&&
+        (event.target_type!=="role"||String(event.target_id||"ALL")==="ALL"||x.role_code===String(event.target_id));})
+      .forEach(function(x){userIds[String(x.user_id)]=true;});
+  }
+  const users=mainRepositoryList_("Users",{},10000),result=[];
+  users.forEach(function(user){if(userIds[String(user.user_id)])result.push(user);});
+  return result;
+}
+
 /** Tenant-scoped lecturer choices for academic assignment forms. */
 function listTenantLecturers_(tenantId,actor) {
   requireTenantActorPermission_(actor,"course.manage",tenantId);
