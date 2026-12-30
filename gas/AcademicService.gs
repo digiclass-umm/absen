@@ -500,7 +500,7 @@ function getAcademicEventReminderRecipients_(tenantId,event) {
   const db=getClassDatabaseForTenant_(tenantId),userIds={};
   if(event.target_type==="class_group"){
     const groupId=String(event.target_id||"");
-    const students=repositoryList_(getRequiredSheet_(db,"Students"),{class_group_id:groupId},3000);
+    const students=repositoryList_(getRequiredSheet_(db,"Students"),{class_group_id:groupId,enrollment_status:"active"},3000);
     const memberships=repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:tenantId,membership_status:"active"},5000);
     const activeMembers={};memberships.forEach(function(x){activeMembers[String(x.user_id)]=true;});
     students.forEach(function(x){if(activeMembers[String(x.user_id)])userIds[String(x.user_id)]=true;});
