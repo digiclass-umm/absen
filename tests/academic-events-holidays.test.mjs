@@ -9,13 +9,14 @@ const router = readFileSync(new URL("../gas/Router.gs", import.meta.url), "utf8"
 const client = readFileSync(new URL("../gas/Client.js.html", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../gas/Styles.html", import.meta.url), "utf8");
 
-test("tenant schema adds separate academic event and holiday tables", () => {
-  assert.match(schema, /CLASS_DATABASE_SCHEMA_VERSION = "1\.2\.0"/);
+test("tenant schema includes event, holiday and reminder log sheets", () => {
+  assert.match(schema, /CLASS_DATABASE_SCHEMA_VERSION = "1\.3\.0"/);
   assert.match(schema, /"name":"AcademicEvents"/);
   assert.match(schema, /"name":"AcademicHolidays"/);
   assert.match(schema, /"name":"AcademicEventReminders"/);
   assert.match(academic, /function initializeAcademicCalendarSchema_\(/);
   assert.match(academic, /ensureSchemaSheets_\(db,defs\)/);
+  assert.match(academic, /to_version:"1\.3\.0"/);
 });
 
 test("calendar writes require explicit calendar management permission", () => {
@@ -36,29 +37,36 @@ test("events and holidays validate date ranges, types and publication status", (
   assert.match(academic, /calendarGroupScope\[String\(x\.target_id\)\]/);
 });
 
-test("calendar API exposes migration and event/holiday CRUD", () => {
+test("calendar API exposes migration, management list, CRUD and reminders", () => {
   assert.match(router, /academic\.calendar\.initialize/);
   assert.match(router, /academic\.calendar\.create/);
   assert.match(router, /academic\.calendar\.update/);
+  assert.match(router, /academic\.calendar\.list/);
+  assert.match(router, /academic\.calendar\.reminders\.enable/);
   assert.match(academic, /calendarSchemaReady:calendarSheetReady/);
   assert.match(academic, /holidays:holidays/);
   assert.match(academic, /events:events/);
-  assert.match(academic, /function listAcademicCalendarManagement_\\(/);
-  assert.match(academic, /function enableAcademicCalendarReminders_\\(/);
-  assert.match(academic, /function sendAcademicCalendarReminders_\\(/);
+  assert.match(academic, /function listAcademicCalendarManagement_\(/);
+  assert.match(academic, /function enableAcademicCalendarReminders_\(/);
+  assert.match(academic, /function sendAcademicCalendarReminders_\(/);
   assert.match(academic, /DIGICLASS_CALENDAR_REMINDER_TENANTS/);
   assert.match(academic, /email_verified_at/);
   assert.match(academic, /delivery_status:"sent"/);
 });
 
-test("calendar client renders agenda and holidays and offers tenant admin forms", () => {
+test("calendar client provides event editing, cancellation and reminder controls", () => {
   assert.match(client, /Tambah agenda akademik/);
   assert.match(client, /Tambah hari libur/);
   assert.match(client, /academic\.calendar\.create/);
-  assert.match(client, /Siapkan modul agenda dan hari libur/);
+  assert.match(client, /academic\.calendar\.list/);
+  assert.match(client, /academic\.calendar\.reminders\.enable/);
+  assert.match(client, /Batalkan/);
+  assert.match(client, /Perbarui agenda/);
+  assert.match(client, /Sepanjang hari/);
   assert.match(client, /isCalendarEvent/);
   assert.match(client, /isHoliday/);
   assert.match(styles, /calendar-management-card/);
+  assert.match(styles, /danger-button/);
 });
 
 test("calendar client JavaScript parses", () => {
