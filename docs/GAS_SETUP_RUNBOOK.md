@@ -7,7 +7,7 @@ Status: paket sumber disiapkan; belum dipush ke project GAS, belum menjalankan i
 Runbook ini menyiapkan deployment ke **project Google Apps Script DigiClass yang sudah ada**, bukan membuat project GAS baru. Gunakan project yang telah ditetapkan sebagai target. Mulai dengan deployment uji privat; jangan mengaktifkan akses pengguna umum.
 
 Manifest gas/appsscript.json memakai:
-- Runtime V8 dan timezone Asia/Jakarta.
+- Runtime V8 dan timezone Asia/Jayapura.
 - Eksekusi web app sebagai pemilik deployment.
 - Akses web app MYSELF (hanya pemilik) untuk tahap pengujian awal.
 
