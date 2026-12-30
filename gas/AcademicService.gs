@@ -355,15 +355,14 @@ function initializeAcademicCalendarSchema_(tenantId,actor) {
   requireTenantActorPermission_(actor,"calendar.manage",tenantId);
   const db=getClassDatabaseForTenant_(tenantId);
   return repositoryWithLock_(function(){
-    const defs=CLASS_DATABASE_SCHEMA.filter(function(x){return ["AcademicEvents","AcademicHolidays","AcademicEventReminders"].indexOf(x.name)>=0;});
-    const result=ensureSchemaSheets_(db,defs);
+    const result=ensureSchemaSheets_(db,CLASS_DATABASE_SCHEMA);
     const metadata=getRequiredSheet_(db,"TenantMetadata"),meta=repositoryFindOne_(metadata,"tenant_id",tenantId);
     if(meta&&String(meta.schema_version||"")<"1.3.0")repositoryUpdateByKey_(metadata,"tenant_id",tenantId,{schema_version:"1.3.0",updated_at:new Date().toISOString()});
     const migrations=getRequiredSheet_(db,"TenantSchemaMigrations");
     const existing=repositoryList_(migrations,{tenant_id:tenantId,schema_name:"AcademicCalendar"},10);
     if(!existing.some(function(x){return x.migration_status==="completed"&&x.to_version==="1.3.0";})){
       repositoryAppend_(migrations,{migration_id:Utilities.getUuid(),schema_name:"AcademicCalendar",tenant_id:tenantId,
-        from_version:"1.2.0",to_version:"1.3.0",migration_status:"completed",checksum:"academic-calendar-v2",
+        from_version:String(meta&&meta.schema_version||"1.2.0"),to_version:"1.3.0",migration_status:"completed",checksum:"academic-calendar-v2",
         started_at:new Date().toISOString(),completed_at:new Date().toISOString(),executed_by:actor.userId,
         result_summary:"Added AcademicEventReminders without modifying existing records.",created_at:new Date().toISOString()});
     }
