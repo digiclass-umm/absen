@@ -80,7 +80,7 @@ test("runtime rekap dosen mengecualikan membership dan akun yang tidak aktif", (
   users.find(row=>row.user_id==="student-4").account_status="suspended";
   const result = api.getLecturerSessionAttendance_("tenant-a","session-1",lecturer);
   assert.equal(result.summary.total,2);
-  assert.deepEqual(result.students.map(row=>row.studentUserId).sort(),["student-1","student-2"]);
+  assert.equal(result.students.map(row=>row.studentUserId).sort().join(","),"student-1,student-2");
 });
 
 test("runtime rekap dosen gagal tertutup jika membership atau catatan presensi ganda", () => {
