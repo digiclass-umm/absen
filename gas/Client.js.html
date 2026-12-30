@@ -266,7 +266,19 @@ const DigiClassApi = {
     card.appendChild(actionButton("Kirim kode QR",function(){processStudentQr(input.value,status);},"primary-button"));
     card.appendChild(actionButton("Buka kamera",function(){startQrCamera(video,status);},"secondary-button"));
     host.appendChild(card);
-    api("report.myAttendance",{tenantId:state.tenantId}).then(function(r){const rows=Array.isArray(r.data)?r.data:[];host.appendChild(listCard("Riwayat presensi",rows,"session_title","attendance_status"));}).catch(function(){host.appendChild(makeCard("Riwayat presensi",makeEmpty("Riwayat presensi belum tersedia.")));});
+    api("report.myAttendance",{tenantId:state.tenantId}).then(function(r){
+      if(!r||!r.success) throw new Error(r&&r.error||"ATTENDANCE_HISTORY_UNAVAILABLE");
+      const rows=Array.isArray(r.data)?r.data:[];
+      const history=document.createElement("div");history.className="item-list";
+      if(!rows.length) history.appendChild(makeEmpty("Belum ada riwayat presensi."));
+      else rows.slice(0,30).forEach(function(row){
+        const sessionLabel=row.sessionTitle||row.sessionId||"Sesi perkuliahan";
+        const submitted=row.submittedAt?new Date(row.submittedAt).toLocaleString("id-ID"):"Waktu tidak tersedia";
+        const statusLabel=String(row.status||"belum tercatat").replace(/_/g," ");
+        history.appendChild(makeItem(sessionLabel,"Status: "+statusLabel+" • "+submitted));
+      });
+      host.appendChild(makeCard("Riwayat presensi",history));
+    }).catch(function(){host.appendChild(makeCard("Riwayat presensi",makeEmpty("Riwayat presensi belum tersedia.")));});
   }
   function processStudentQr(raw,status) {
     let qr;try{qr=JSON.parse(raw);}catch(e){status.textContent="Format QR tidak dikenali.";return;}
