@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const schema = readFileSync(new URL("../gas/ClassDatabase.gs", import.meta.url), "utf8");
+const notifications = readFileSync(new URL("../gas/NotificationService.gs", import.meta.url), "utf8");
 const academic = readFileSync(new URL("../gas/AcademicService.gs", import.meta.url), "utf8");
 const auth = readFileSync(new URL("../gas/AuthorizationService.gs", import.meta.url), "utf8");
 const router = readFileSync(new URL("../gas/Router.gs", import.meta.url), "utf8");
@@ -80,4 +81,25 @@ test("calendar client provides event editing, cancellation and reminder controls
 test("calendar client JavaScript parses", () => {
   const source = client.replace(/^<script>\s*/, "").replace(/\s*<\/script>\s*$/, "");
   assert.doesNotThrow(() => new Function(source));
+});
+
+test("notification inbox is tenant-scoped and user-specific", () => {
+  assert.match(schema, /CLASS_DATABASE_SCHEMA_VERSION = "1\\.4\\.0"/);
+  assert.match(schema, /"name":"Notifications"/);
+  assert.match(notifications, /function listMyNotifications_\\(/);
+  assert.match(notifications, /function markMyNotificationRead_\\(/);
+  assert.match(notifications, /user_id:actor\\.userId/);
+  assert.match(notifications, /function createOfferingNotifications_\\(/);
+  assert.match(router, /notification\\.list/);
+  assert.match(router, /notification\\.read/);
+  assert.match(auth, /"notification\\.read"/);
+  assert.match(client, /function renderNotifications\\(/);
+});
+test("assignment and released quiz outcomes create in-app notifications", () => {
+  assert.match(learning, /createOfferingNotifications_\\(tenantId,current\\.offering_id/);
+  assert.match(learning, /assignment_published/);
+  assert.match(learning, /quiz_published/);
+  assert.match(learning, /assignment_graded/);
+  assert.match(learning, /quiz_result_released/);
+  assert.match(learning, /result_release_policy==="after_grading"/);
 });
