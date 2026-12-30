@@ -268,10 +268,12 @@ Tanggal pencatatan: 31 Desember 2026
 
 - Agenda akademik dan hari libur kini mengirim notifikasi in-app saat pertama kali diterbitkan, kepada akun aktif yang termasuk cakupan tenant/kelas/peran; publikasi ulang tidak membuat notifikasi duplikat.
 
-- Tahap integrasi berikutnya menambahkan notifikasi ketika presensi dibuka (mahasiswa aktif pada kelas terkait) dan ketika presensi berhasil masuk (dosen pengampu aktif).
+- Presensi tidak mengirim notifikasi kepada mahasiswa saat sesi dibuka maupun kepada dosen saat presensi tercatat; dosen menyampaikan informasi secara langsung/live di kelas.
 - Publikasi pengumuman akademik dan materi pembelajaran kini mengirim notifikasi satu kali pada transisi pertama ke status terbit. Sasaran pengumuman mengikuti cakupan tenant, peran, atau kelas; kelas hanya mencakup mahasiswa dengan enrollment aktif.
 - Persetujuan pendaftaran mahasiswa mengantrekan notifikasi in-app untuk akun mahasiswa yang baru diprovisikan; kegagalan notifikasi tidak membatalkan proses persetujuan.
 - Kotak notifikasi menampilkan jumlah belum dibaca dan mendukung tindakan tandai semua dibaca, tetap hanya untuk pengguna dan tenant yang sedang aktif.
 - Seluruh perubahan tetap berada di source repository dan diuji melalui GitHub Actions. Tidak ada migrasi tenant produksi, pengiriman email, pemasangan trigger, atau deployment Apps Script yang dilakukan.
 
 - Pengiriman notifikasi dijalankan sebagai efek samping best-effort: tenant yang belum menjalankan migrasi 1.4.0 atau mengalami gangguan penulisan notifikasi tidak akan menghambat presensi, penilaian, publikasi materi, pengumuman, maupun agenda akademik.
+
+- Dashboard presensi dosen menyediakan daftar mahasiswa per sesi beserta rekap jumlah hadir (termasuk terlambat), izin/sakit, dan tanpa keterangan. Data roster dibatasi pada mahasiswa aktif di kelas, keanggotaan tenant aktif, serta penugasan dosen pada sesi yang dipilih.
