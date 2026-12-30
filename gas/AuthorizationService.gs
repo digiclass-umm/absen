@@ -4,7 +4,7 @@ const ROLE_PERMISSION_MAP_ = {
     "institution.read","institution.update","department.read","department.create","department.update",
     "account.read","account.create","account.update","account.suspend","account.activate","account.recover",
     "role.assign","role.revoke","assignment.create","assignment.update","assignment.revoke",
-    "class.read","class.provision","class.update","class.suspend","class.reconcile",
+    "class.read","class.provision","class.update","class.suspend","class.reconcile","calendar.manage",
     "membership.read","membership.approve","membership.reject","membership.revoke",
     "course.read","course.manage","schedule.read","schedule.manage",
     "attendance.session.open","attendance.session.close","attendance.read_class","attendance.correct","attendance.export",
@@ -12,7 +12,7 @@ const ROLE_PERMISSION_MAP_ = {
   ],
   CLASS_ADMIN: [
     "class.read","membership.read","membership.approve","membership.reject","membership.revoke",
-    "course.read","course.manage","schedule.read","schedule.manage","attendance.read_class",
+    "course.read","course.manage","schedule.read","schedule.manage","calendar.manage","attendance.read_class",
     "content.read","announcement.manage","report.read","report.export"
   ],
   LECTURER: [
