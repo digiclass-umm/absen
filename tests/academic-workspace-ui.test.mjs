@@ -34,5 +34,5 @@ test("schedule validation prevents overlapping active room or offering reservati
   assert.match(academic, /SCHEDULE_CONFLICT/);
   assert.match(academic, /SCHEDULE_TIME_INVALID/);
   assert.match(academic, /validateScheduleConflict_\(db,safe/);
-  assert.match(academic, /validateScheduleConflict_\(db,Object\.assign\(\{\},current,safe\)/);
+  assert.match(academic, /validateScheduleConflict_\(db,merged,"schedule_id",keyValue\)/);
 });
