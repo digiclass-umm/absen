@@ -20,7 +20,7 @@ const DigiClassApi = {
   const NAVIGATION = {
     SUPER_ADMIN: [["home","Beranda"],["accounts","Manajemen akun"],["tenants","Data kelas"],["reports","Laporan"],["security","Keamanan"]],
     CLASS_ADMIN: [["home","Beranda"],["members","Persetujuan mahasiswa"],["classes","Kelas & jadwal"],["reports","Laporan"]],
-    LECTURER: [["home","Beranda"],["classes","Kelas mengajar"],["attendance","Presensi"],["content","Materi & tugas"],["reports","Laporan"]],
+    LECTURER: [["home","Beranda"],["classes","Kelas mengajar"],["attendance","Presensi"],["content","Materi & tugas"],["quizzes","Kuis"],["reports","Laporan"]],
     STUDENT: [["home","Beranda"],["classes","Jadwal kuliah"],["attendance","Presensi saya"],["content","Materi & tugas"],["quizzes","Kuis"]],
     RECTORATE: [["home","Ringkasan institusi"],["reports","Laporan institusi"]],
     DEAN: [["home","Ringkasan fakultas"],["classes","Kelas fakultas"],["reports","Laporan fakultas"]]
@@ -181,6 +181,7 @@ const DigiClassApi = {
     }
     if (state.activePage==="content" && (role==="LECTURER"||role==="STUDENT")) renderLearningContent(host);
     if (state.activePage==="quizzes" && role==="STUDENT") renderStudentQuizzes(host);
+    if (state.activePage==="quizzes" && role==="LECTURER") renderLecturerQuizzes(host);
     if (state.activePage==="reports") {
       if(role==="SUPER_ADMIN"||role==="RECTORATE"||role==="DEAN") renderScopedAttendanceOverview(host);
       else renderAttendanceReports(host);
@@ -444,6 +445,70 @@ const DigiClassApi = {
       if(text===null)return;
       api("assignment.submit",{tenantId:state.tenantId,assignmentId:assignment.assignment_id,submission:{text:text}}).then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"SUBMISSION_FAILED");window.alert("Tugas berhasil dikumpulkan. Versi: "+r.data.version);}).catch(function(err){window.alert("Tugas belum berhasil dikumpulkan: "+err.message);});
     }
+  }
+
+
+  function renderLecturerQuizzes(host) {
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Buat kuis perkuliahan";
+    const form=document.createElement("form");form.className="credential-form";
+    const offering=document.createElement("select");offering.required=true;
+    const title=document.createElement("input");title.placeholder="Judul kuis";title.required=true;
+    const instructions=document.createElement("textarea");instructions.placeholder="Petunjuk pengerjaan";instructions.rows=3;
+    const duration=document.createElement("input");duration.type="number";duration.min="1";duration.max="240";duration.value="30";duration.placeholder="Durasi (menit)";
+    const attempts=document.createElement("input");attempts.type="number";attempts.min="1";attempts.max="10";attempts.value="1";attempts.placeholder="Maksimal percobaan";
+    const maxScore=document.createElement("input");maxScore.type="number";maxScore.min="1";maxScore.value="100";maxScore.placeholder="Nilai maksimum";
+    const submit=document.createElement("button");submit.type="submit";submit.className="primary-button";submit.textContent="Simpan kuis sebagai draft";
+    form.append(offering,title,instructions,duration,attempts,maxScore,submit);card.append(heading,form);host.appendChild(card);
+    const listCardEl=document.createElement("section");listCardEl.className="content-card";
+    const listTitle=document.createElement("h2");listTitle.textContent="Kuis yang dikelola";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat kuis…"));
+    listCardEl.append(listTitle,list);host.appendChild(listCardEl);
+    loadTenantList("CourseOfferings").then(function(rows){
+      offering.replaceChildren();rows.forEach(function(row){const o=document.createElement("option");o.value=row.offering_id;o.textContent=row.offering_name||row.offering_code||row.offering_id;offering.appendChild(o);});
+      if(!rows.length){const o=document.createElement("option");o.value="";o.textContent="Belum ada penawaran mata kuliah";offering.appendChild(o);submit.disabled=true;}
+    }).catch(function(){submit.disabled=true;});
+    function reload(){loadTenantList("Quizzes").then(function(rows){list.replaceChildren();if(!rows.length)list.appendChild(makeEmpty("Belum ada kuis."));
+      rows.forEach(function(quiz){const item=document.createElement("div");item.className="data-item";const info=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");name.textContent=quiz.title;meta.textContent="Status: "+quiz.quiz_status+" • Durasi: "+quiz.duration_minutes+" menit";info.append(name,meta);item.appendChild(info);
+        if(quiz.quiz_status==="draft"){
+          item.appendChild(actionButton("Tambah soal",function(){addQuestion(quiz);},"secondary-button"));
+          item.appendChild(actionButton("Publikasikan",function(){api("learning.publish",{tenantId:state.tenantId,sheetName:"Quizzes",id:quiz.quiz_id,status:"published"}).then(function(r){if(!r.success)throw new Error(r.error);reload();}).catch(function(e){window.alert("Publikasi gagal: "+e.message);});},"primary-button"));
+        }
+        item.appendChild(actionButton("Lihat pengumpulan",function(){showQuizSubmissions(quiz);},"secondary-button"));list.appendChild(item);
+      });
+    }).catch(function(e){list.replaceChildren(makeEmpty("Kuis gagal dimuat: "+e.message));});}
+    form.addEventListener("submit",function(e){e.preventDefault();submit.disabled=true;
+      api("quiz.create",{tenantId:state.tenantId,quiz:{offeringId:offering.value,title:title.value,instructions:instructions.value,durationMinutes:Number(duration.value),maxAttempts:Number(attempts.value),maxScore:Number(maxScore.value)}})
+      .then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"QUIZ_CREATE_FAILED");form.reset();duration.value="30";attempts.value="1";maxScore.value="100";reload();window.alert("Kuis disimpan sebagai draft. Tambahkan soal sebelum dipublikasikan.");})
+      .catch(function(err){window.alert("Kuis belum tersimpan: "+err.message);}).finally(function(){submit.disabled=false;});
+    });
+    function addQuestion(quiz){
+      const questionText=window.prompt("Teks soal:");if(!questionText)return;
+      const type=window.prompt("Jenis soal: essay / short_answer / single_choice / multiple_choice","essay");if(!type)return;
+      const points=Number(window.prompt("Bobot nilai soal","10")||"10");
+      let options=[],answerKey;
+      if(type==="single_choice"||type==="multiple_choice"){
+        options=(window.prompt("Pilihan jawaban, pisahkan dengan tanda |","A|B|C|D")||"").split("|").map(function(x){return x.trim();}).filter(Boolean);
+        answerKey=window.prompt("Kunci jawaban (harus sama dengan teks pilihan; pisahkan | untuk multiple_choice)",options[0]||"");
+      }
+      api("quiz.addQuestion",{tenantId:state.tenantId,question:{quizId:quiz.quiz_id,questionText:questionText,questionType:type,points:points,options:options,answerKey:answerKey,required:true}})
+      .then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"QUESTION_ADD_FAILED");window.alert("Soal berhasil ditambahkan.");}).catch(function(err){window.alert("Soal belum ditambahkan: "+err.message);});
+    }
+    function showQuizSubmissions(quiz){
+      api("quiz.listSubmissions",{tenantId:state.tenantId,quizId:quiz.quiz_id}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"QUIZ_SUBMISSIONS_FAILED");
+        const rows=Array.isArray(r.data)?r.data:[];
+        if(!rows.length){window.alert("Belum ada jawaban mahasiswa yang masuk.");return;}
+        rows.forEach(function(row){
+          const answerText=(row.answers||[]).map(function(a,i){return (i+1)+". "+a.questionText+"\\nJawaban: "+(typeof a.answer==="string"?a.answer:JSON.stringify(a.answer))+"\\nBobot: "+a.points;}).join("\\n\\n");
+          const score=window.prompt("Mahasiswa: "+row.studentName+"\\n"+answerText+"\\n\\nMasukkan nilai akhir (maks "+quiz.max_score+")",String(row.score||""));
+          if(score===null)return;
+          const feedback=window.prompt("Umpan balik untuk "+row.studentName,"")||"";
+          api("quiz.grade",{tenantId:state.tenantId,attemptId:row.attemptId,score:Number(score),feedback:feedback}).then(function(g){if(!g||!g.success)throw new Error(g&&g.error||"QUIZ_GRADE_FAILED");}).catch(function(e){window.alert("Nilai gagal disimpan: "+e.message);});
+        });
+      }).catch(function(err){window.alert("Jawaban kuis tidak dapat dimuat: "+err.message);});
+    }
+    reload();
   }
 
   function renderStudentQuizzes(host) {
