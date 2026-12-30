@@ -216,3 +216,73 @@ function assertLecturerAssignedToSession_(db, session, userId) {
   }, 10);
   if (!assignments.length) throw new Error("TEACHING_ASSIGNMENT_REQUIRED");
 }
+
+
+/**
+ * Lecturer publishes a short-lived shared QR payload. The shared token is
+ * never accepted as attendance itself; each student exchanges it for a
+ * student-bound, single-use challenge before GPS validation.
+ */
+function issueAttendanceQrChallenge_(tenantId, sessionId, actor) {
+  requireTenantActorPermission_(actor, "attendance.session.open", tenantId);
+  const db = getClassDatabaseForTenant_(tenantId);
+  const sessions = getRequiredSheet_(db, "ClassSessions");
+  const session = repositoryFindOne_(sessions, "session_id", sessionId);
+  if (!isAttendanceSessionOpen_(session)) throw new Error("ATTENDANCE_CLOSED");
+  assertLecturerAssignedToSession_(db, session, actor.userId);
+
+  const token = [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid()].join("").replace(/-/g, "");
+  const now = new Date();
+  const row = {
+    challenge_id: Utilities.getUuid(),
+    session_id: sessionId,
+    student_user_id: "*",
+    challenge_hash: hashSessionToken_(token),
+    challenge_status: "active",
+    issued_at: now.toISOString(),
+    expires_at: new Date(now.getTime() + 45000).toISOString(),
+    max_uses: 9999,
+    use_count: 0,
+    issued_by: actor.userId,
+    created_at: now.toISOString()
+  };
+  repositoryWithLock_(function() {
+    const current = repositoryFindOne_(sessions, "session_id", sessionId);
+    if (!isAttendanceSessionOpen_(current)) throw new Error("ATTENDANCE_CLOSED");
+    assertLecturerAssignedToSession_(db, current, actor.userId);
+    repositoryAppend_(getRequiredSheet_(db, "AttendanceChallenges"), row);
+  });
+  return { qrToken: token, expiresAt: row.expires_at, sessionId: sessionId };
+}
+
+/** Exchange the scanned shared QR for an individual 90-second student token. */
+function exchangeAttendanceQrChallenge_(tenantId, sessionId, actor, qrToken) {
+  requireTenantActorPermission_(actor, "attendance.submit", tenantId);
+  if (typeof qrToken !== "string" || !qrToken) throw new Error("CHALLENGE_REQUIRED");
+  const db = getClassDatabaseForTenant_(tenantId);
+  const sessions = getRequiredSheet_(db, "ClassSessions");
+  const session = repositoryFindOne_(sessions, "session_id", sessionId);
+  if (!isAttendanceSessionOpen_(session)) throw new Error("ATTENDANCE_CLOSED");
+
+  const memberships = repositoryList_(getRequiredSheet_(db, "Memberships"), {
+    tenant_id: tenantId, user_id: actor.userId, membership_status: "active"
+  }, 2);
+  const student = repositoryFindOne_(getRequiredSheet_(db, "Students"), "user_id", actor.userId);
+  if (memberships.length !== 1 || !student ||
+      student.membership_id !== memberships[0].membership_id ||
+      student.enrollment_status !== "active") throw new Error("ACTIVE_MEMBERSHIP_REQUIRED");
+  const offering = repositoryFindOne_(getRequiredSheet_(db, "CourseOfferings"), "offering_id", session.offering_id);
+  if (!offering || (offering.class_group_id && student.class_group_id !== offering.class_group_id)) {
+    throw new Error("STUDENT_NOT_ELIGIBLE_FOR_SESSION");
+  }
+
+  const qrHash = hashSessionToken_(qrToken);
+  const shared = repositoryList_(getRequiredSheet_(db, "AttendanceChallenges"), {
+    session_id: sessionId, student_user_id: "*", challenge_status: "active"
+  }, 100).filter(function(row) {
+    return row.challenge_hash === qrHash && Date.parse(row.expires_at) > Date.now();
+  });
+  if (shared.length !== 1) throw new Error("CHALLENGE_INVALID");
+
+  return issueAttendanceChallenge_(tenantId, sessionId, actor);
+}
