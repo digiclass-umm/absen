@@ -1330,14 +1330,12 @@ const DigiClassApi = {
     status.textContent="Memvalidasi QR dan keanggotaan…";
     api("attendance.exchangeQr",{tenantId:state.tenantId,sessionId:qr.sessionId,qrToken:qr.qrToken}).then(function(r){
       if(!r||!r.success||!r.data||!r.data.challengeToken)throw new Error(r&&r.error||"CHALLENGE_INVALID");
-      if(!navigator.geolocation)throw new Error("GEOLOCATION_UNAVAILABLE");
-      status.textContent="QR valid. Meminta izin lokasi perangkat…";
-      navigator.geolocation.getCurrentPosition(function(pos){
-        api("attendance.submit",{tenantId:state.tenantId,sessionId:qr.sessionId,challengeToken:r.data.challengeToken,position:{latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy:pos.coords.accuracy,deviceTime:new Date().toISOString()}})
-        .then(function(saved){if(!saved||!saved.success)throw new Error(saved&&saved.error||"ATTENDANCE_REJECTED");status.textContent="Presensi berhasil dicatat pada "+formatWitTime(saved.serverTime)+". Muat ulang halaman untuk memperbarui riwayat.";})
-        .catch(function(err){status.textContent="Presensi ditolak: "+err.message;});
-      },function(err){status.textContent="Lokasi tidak dapat diperoleh: "+(err.code===1?"izin lokasi ditolak":err.code===2?"lokasi tidak tersedia":err.code===3?"permintaan lokasi melewati batas waktu":err.message);},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
-    }).catch(function(err){status.textContent="QR tidak dapat digunakan: "+err.message;});
+      status.textContent="QR valid. Mengirim presensi…";
+      return api("attendance.submit",{tenantId:state.tenantId,sessionId:qr.sessionId,challengeToken:r.data.challengeToken});
+    }).then(function(saved){
+      if(!saved||!saved.success)throw new Error(saved&&saved.error||"ATTENDANCE_REJECTED");
+      status.textContent="Presensi berhasil dicatat pada "+formatWitTime(saved.serverTime||saved.submittedAt)+". Muat ulang halaman untuk memperbarui riwayat.";
+    }).catch(function(err){status.textContent="Presensi tidak dapat diproses: "+err.message;});
   }
   function stopQrCamera() {
     state.qrCameraScanning=false;
