@@ -190,3 +190,16 @@ Tanggal pencatatan: 30 Desember 2026
 - Tes alur kamera, cleanup lifecycle, race condition, pertukaran challenge, GPS, dan refresh panel ditambahkan ke `tests/attendance-qr-flow.test.mjs`.
 - GitHub Actions untuk commit kamera dan tes dasar telah berhasil; validasi commit penyempurnaan panel QR dosen masih berjalan saat pencatatan ini dibuat.
 - Fitur belum diuji pada perangkat fisik/runtime GAS; akses kamera membutuhkan HTTPS dan dukungan browser.
+
+
+## Dashboard operasional enam peran — 30 Desember 2026
+- Beranda keenam role sekarang menampilkan pintasan tindakan yang terhubung ke halaman kerja yang sudah tersedia: SUPER_ADMIN, CLASS_ADMIN, LECTURER, STUDENT, RECTORATE, dan DEAN.
+- Pintasan memakai navigasi aplikasi yang sama, sehingga perpindahan halaman memperbarui menu aktif dan menjalankan lifecycle halaman (termasuk penghentian kamera QR).
+- Admin Utama: manajemen akun, data tenant, laporan institusi, dan keamanan.
+- Admin Kelas/Jurusan: persetujuan mahasiswa, direktori, pengelolaan akademik, dan laporan presensi.
+- Dosen: kelas mengajar, QR presensi, materi/tugas, kuis, dan laporan.
+- Mahasiswa: jadwal, pemindaian/riwayat presensi, materi/tugas, dan kuis.
+- Rektorat: laporan institusi. Dekan: daftar kelas fakultas dan laporan fakultas.
+- Kartu ringkasan tidak lagi menampilkan label "Sesi Terverifikasi" statis yang dapat disalahartikan sebagai angka operasional. Diganti dengan konteks role, ruang lingkup, dan zona waktu WIT.
+- Tata letak pintasan menggunakan grid responsif yang menyesuaikan layar mobile dan desktop.
+- Tes dashboard diperbarui; GitHub Actions berhasil pada commit `56ce1783eb7ca7fd29b0968e4e1a29cb6f998dea`: 106 unit test lulus, 0 gagal.
