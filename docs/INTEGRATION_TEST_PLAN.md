@@ -106,3 +106,6 @@ Batas pengujian: pemeriksaan ini adalah tes kontrak/source-level yang berjalan d
 
 ## Kebijakan metode presensi QR (31 Desember 2026)
 Presensi mahasiswa dilakukan dengan memindai QR yang dibagikan dosen saat pertemuan kelas. Geofence/GPS bukan syarat presensi. Backend mencatat `validation_method=QR_CHALLENGE`, tidak membaca atau menyimpan koordinat, dan tetap mewajibkan autentikasi, membership/enrollment aktif, kesesuaian kelas, sesi terbuka, challenge individual sekali pakai, serta pencegahan presensi ganda. Data lokasi lama pada skema dipertahankan untuk kompatibilitas dan tidak digunakan oleh alur QR ini.
+
+
+Catatan risiko tanpa geofence: QR merupakan bukti bahwa mahasiswa memperoleh token sesi yang sedang ditampilkan, bukan bukti lokasi fisik yang mutlak. Dosen perlu menampilkan QR secara langsung di kelas dan membiarkan QR berotasi otomatis dengan masa berlaku singkat; jangan mengirim QR aktif ke kanal publik.
