@@ -489,7 +489,7 @@ const DigiClassApi = {
       let options=[],answerKey;
       if(type==="single_choice"||type==="multiple_choice"){
         options=(window.prompt("Pilihan jawaban, pisahkan dengan tanda |","A|B|C|D")||"").split("|").map(function(x){return x.trim();}).filter(Boolean);
-        answerKey=window.prompt("Kunci jawaban (harus sama dengan teks pilihan; pisahkan | untuk multiple_choice)",options[0]||"");
+        const keyText=window.prompt("Kunci jawaban (harus sama dengan teks pilihan; pisahkan | untuk multiple_choice)",options[0]||"");answerKey=type==="multiple_choice"?(keyText||"").split("|").map(function(x){return x.trim();}).filter(Boolean):keyText;
       }
       api("quiz.addQuestion",{tenantId:state.tenantId,question:{quizId:quiz.quiz_id,questionText:questionText,questionType:type,points:points,options:options,answerKey:answerKey,required:true}})
       .then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"QUESTION_ADD_FAILED");window.alert("Soal berhasil ditambahkan.");}).catch(function(err){window.alert("Soal belum ditambahkan: "+err.message);});
