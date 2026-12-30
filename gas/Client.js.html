@@ -1,4 +1,158 @@
 <script>
-/** Client RPC wrapper. Never persist session tokens in localStorage. */
-const DigiClassApi={call:function(action,payload,sessionToken){return new Promise(function(resolve,reject){google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).apiDispatch({action:action,payload:payload||{},sessionToken:sessionToken||""});});}};
+/* Session bearer stays in memory only. Never write it to localStorage/cookies. */
+const DigiClassApi = {
+  call: function(action, payload, sessionToken) {
+    return new Promise(function(resolve, reject) {
+      google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)
+        .apiDispatch({action: action, payload: payload || {}, sessionToken: sessionToken || ""});
+    });
+  }
+};
+
+(function () {
+  "use strict";
+  const state = { token: "", profile: null, activePage: "home", tenantId: "", mustChange: false };
+  const $ = function (id) { return document.getElementById(id); };
+  const ROLE_LABELS = {
+    SUPER_ADMIN: "Admin Utama", CLASS_ADMIN: "Admin Kelas", LECTURER: "Dosen",
+    STUDENT: "Mahasiswa", RECTORATE: "Rektorat", DEAN: "Dekan"
+  };
+  const NAVIGATION = {
+    SUPER_ADMIN: [["home","Beranda"],["accounts","Manajemen akun"],["tenants","Data kelas"],["reports","Laporan"],["security","Keamanan"]],
+    CLASS_ADMIN: [["home","Beranda"],["members","Persetujuan mahasiswa"],["classes","Kelas & jadwal"],["reports","Laporan"]],
+    LECTURER: [["home","Beranda"],["classes","Kelas mengajar"],["attendance","Presensi"],["content","Materi & tugas"],["reports","Laporan"]],
+    STUDENT: [["home","Beranda"],["classes","Jadwal kuliah"],["attendance","Presensi saya"],["content","Materi & tugas"],["quizzes","Kuis"]],
+    RECTORATE: [["home","Ringkasan institusi"],["reports","Laporan institusi"]],
+    DEAN: [["home","Ringkasan fakultas"],["classes","Kelas fakultas"],["reports","Laporan fakultas"]]
+  };
+  const PAGE_COPY = {
+    home:["RINGKASAN","Beranda","Ringkasan aktivitas dan informasi akademik."],
+    accounts:["ADMINISTRASI","Manajemen akun","Pengelolaan akun dan kewenangan pengguna."],
+    tenants:["ADMINISTRASI","Data kelas","Ruang kelas digital dan status tenant."],
+    members:["KEANGGOTAAN","Persetujuan mahasiswa","Tinjau permohonan keanggotaan mahasiswa."],
+    classes:["AKADEMIK","Kelas dan jadwal","Informasi kelas, mata kuliah, dan jadwal."],
+    attendance:["PRESENSI","Presensi","Aktivitas kehadiran perkuliahan."],
+    content:["PEMBELAJARAN","Materi dan tugas","Materi, penugasan, dan aktivitas pembelajaran."],
+    quizzes:["EVALUASI","Kuis","Evaluasi pembelajaran dan hasil kuis."],
+    reports:["PELAPORAN","Laporan","Ringkasan dan rekapitulasi akademik."],
+    security:["KEAMANAN","Keamanan akun","Pengaturan keamanan dan pemulihan akses."]
+  };
+
+  function showNotice(message, kind) {
+    const notice = $("loginNotice");
+    notice.textContent = message;
+    notice.className = "notice notice-" + (kind || "warning");
+  }
+  function api(action, payload) { return DigiClassApi.call(action, payload, state.token); }
+  function activeRole() {
+    const assignments = state.profile && state.profile.authorization && state.profile.authorization.assignments || [];
+    const priority = ["SUPER_ADMIN","CLASS_ADMIN","LECTURER","STUDENT","RECTORATE","DEAN"];
+    for (let i=0;i<priority.length;i++) if (assignments.some(function (a) { return a.role_code === priority[i]; })) return priority[i];
+    return "";
+  }
+  function selectedTenant() {
+    const assignments = state.profile.authorization.assignments || [];
+    const tenant = assignments.find(function (a) { return a.scope_type === "tenant"; });
+    return tenant ? tenant.scope_id : "";
+  }
+  function renderNavigation() {
+    const role = activeRole();
+    const items = NAVIGATION[role] || [];
+    $("mainNav").replaceChildren();
+    items.forEach(function (item) {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "nav-button" + (state.activePage === item[0] ? " active" : "");
+      button.textContent = item[1]; button.addEventListener("click", function () { state.activePage = item[0]; renderPage(); });
+      $("mainNav").appendChild(button);
+    });
+  }
+  function renderApp() {
+    const role = activeRole();
+    if (!role) { showNotice("Akun belum memiliki penugasan peran aktif. Hubungi administrator.", "error"); return; }
+    $("loginView").hidden = true; $("appView").hidden = false;
+    $("userName").textContent = state.profile.authorization.full_name || "Pengguna DigiClass";
+    $("userRole").textContent = ROLE_LABELS[role];
+    $("avatar").textContent = ($("userName").textContent.trim()[0] || "D").toUpperCase();
+    $("scopeLabel").textContent = state.tenantId ? "Ruang kelas terpilih" : "Ruang institusi";
+    $("credentialNotice").hidden = !state.mustChange;
+    renderNavigation(); renderPage();
+  }
+  function makeCard(title, content) {
+    const card = document.createElement("section"); card.className = "content-card";
+    const heading = document.createElement("h2"); heading.textContent = title; card.appendChild(heading);
+    card.appendChild(content); return card;
+  }
+  function makeEmpty(message) { const el=document.createElement("div");el.className="empty-state";el.textContent=message;return el; }
+  function makeItem(title, subtitle) {
+    const item=document.createElement("div");item.className="data-item";
+    const left=document.createElement("div");const strong=document.createElement("strong");strong.textContent=title || "Tanpa judul";
+    const small=document.createElement("small");small.textContent=subtitle || "—";left.append(strong,small);item.appendChild(left);return item;
+  }
+  function listCard(title, rows, titleField, subtitleField) {
+    const list=document.createElement("div");list.className="item-list";
+    if (!rows || !rows.length) list.appendChild(makeEmpty("Belum ada data untuk ditampilkan."));
+    else rows.slice(0,8).forEach(function (row) { list.appendChild(makeItem(row[titleField], row[subtitleField])); });
+    return makeCard(title,list);
+  }
+  function renderStats() {
+    const grid=document.createElement("div");grid.className="stat-grid";
+    [["Peran aktif",ROLE_LABELS[activeRole()]],["Ruang lingkup",state.tenantId ? "Tenant kelas" : "Institusi"],["Status sesi","Terlindungi"]];
+    const values=[["Peran aktif",ROLE_LABELS[activeRole()]],["Ruang lingkup",state.tenantId ? "Tenant kelas" : "Institusi"],["Sesi","Aktif"]];
+    values.forEach(function (v) {const card=document.createElement("div");card.className="stat-card";const small=document.createElement("small");small.textContent=v[0];const strong=document.createElement("strong");strong.textContent=v[1];card.append(small,strong);grid.appendChild(card);});
+    return grid;
+  }
+  function loadTenantList(sheetName) {
+    if (!state.tenantId) return Promise.resolve([]);
+    return api("academic.list",{tenantId:state.tenantId,sheetName:sheetName,filters:{},limit:100}).then(function (r) {
+      if (!r || !r.success) throw new Error((r && r.error) || "Gagal memuat data");
+      return Array.isArray(r.data) ? r.data : [];
+    });
+  }
+  function renderPage() {
+    const copy=PAGE_COPY[state.activePage] || PAGE_COPY.home;
+    $("pageEyebrow").textContent=copy[0];$("pageTitle").textContent=copy[1];$("pageDescription").textContent=copy[2];
+    const host=$("dashboardContent");host.replaceChildren(renderStats());
+    if (state.mustChange) {
+      const card=document.createElement("section");card.className="content-card";
+      const heading=document.createElement("h2");heading.textContent="Ganti PIN atau kata sandi sementara";
+      const form=document.createElement("form");form.className="credential-form";
+      const current=document.createElement("input");current.type="password";current.placeholder="PIN/kata sandi sementara";current.required=true;current.autocomplete="current-password";
+      const next=document.createElement("input");next.type="password";next.placeholder="PIN/kata sandi baru";next.required=true;next.autocomplete="new-password";
+      const submit=document.createElement("button");submit.className="primary-button";submit.textContent="Simpan kredensial baru";
+      form.append(current,next,submit);form.addEventListener("submit",function(e){e.preventDefault();submit.disabled=true;api("auth.changeSecret",{currentSecret:current.value,newSecret:next.value}).then(function(r){if(!r.success)throw new Error(r.error);state.mustChange=false;renderApp();}).catch(function(err){submit.disabled=false;window.alert("Tidak dapat mengganti kredensial: "+err.message);});});
+      card.append(heading,form);host.appendChild(card);return;
+    }
+    const role=activeRole();
+    if (["LECTURER","STUDENT","CLASS_ADMIN","DEAN","SUPER_ADMIN"].indexOf(role)>=0 && state.tenantId) {
+      const resources = state.activePage==="attendance" ? [["Sesi perkuliahan","ClassSessions","session_title","session_status"]] :
+        state.activePage==="content" ? [["Materi pembelajaran","LearningMaterials","title","publication_status"],["Tugas","Assignments","title","publication_status"]] :
+        [["Kelas","ClassGroups","class_name","class_code"],["Jadwal perkuliahan","ClassSchedules","schedule_name","day_of_week"]];
+      Promise.all(resources.map(function (r) {return loadTenantList(r[1]).then(function(rows){return listCard(r[0],rows,r[2],r[3]);});}))
+        .then(function(cards){if(state.activePage!=="home"){host.replaceChildren(renderStats());cards.forEach(function(c){host.appendChild(c);});}})
+        .catch(function(){host.appendChild(makeCard("Informasi",makeEmpty("Data belum dapat dimuat. Periksa hak akses dan koneksi layanan.")));});
+    } else if (role==="STUDENT" && state.activePage==="attendance") {
+      api("report.myAttendance",{tenantId:state.tenantId}).then(function(r){host.appendChild(makeCard("Riwayat presensi",makeEmpty(r.success ? "Riwayat presensi berhasil dimuat." : "Riwayat presensi belum tersedia.")));}).catch(function(){});
+    } else {
+      const descriptions={
+        SUPER_ADMIN:"Administrasi institusi, akun, penugasan peran, dan pemantauan tenant.",
+        CLASS_ADMIN:"Kelola keanggotaan mahasiswa, kelas, jadwal, dan laporan tenant.",
+        LECTURER:"Pantau kelas mengajar, kelola pembelajaran, dan buka sesi presensi.",
+        STUDENT:"Akses jadwal, materi, tugas, kuis, dan riwayat presensi.",
+        RECTORATE:"Ringkasan akademik institusi dan laporan lintas unit.",
+        DEAN:"Ringkasan akademik fakultas dan laporan pada ruang lingkup fakultas."
+      };
+      host.appendChild(makeCard("Ruang kerja "+ROLE_LABELS[role],makeEmpty(descriptions[role] || "Pilih menu untuk melanjutkan.")));
+    }
+  }
+  function startSession(token) {
+    state.token=token;
+    return api("auth.me",{}).then(function (result) {
+      if (!result || !result.success || !result.data || !result.data.authorization) throw new Error((result && result.error) || "AUTH_REQUIRED");
+      state.profile=result.data;state.mustChange=result.data.mustChangeCredential===true;state.tenantId=selectedTenant();renderApp();
+    });
+  }
+  $("loginForm").addEventListener("submit",function(e){e.preventDefault();showNotice("Login belum diaktifkan oleh backend. Silakan tunggu konfigurasi keamanan selesai.","warning");});
+  $("logoutButton").addEventListener("click",function(){const token=state.token;state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;api("auth.logout",{}).catch(function(){});});
+  window.DigiClassWorkspace={startSession:startSession};
+})();
 </script>
