@@ -78,7 +78,7 @@ function exportAcademicSummary_(tenantId,filters,actor) {
       [item.courseName,item.classGroupName].filter(Boolean).join(" • ")]);
   });
   const csv="\uFEFF"+rows.map(function(row){return row.map(csvSafeCell_).join(",");}).join("\r\n");
-  return {fileName:"laporan-akademik-"+new Date().toISOString().slice(0,10)+".csv",mimeType:"text/csv;charset=utf-8",content:csv};
+  return {fileName:"laporan-akademik-"+Utilities.formatDate(new Date(),"Asia/Jayapura","yyyy-MM-dd")+".csv",mimeType:"text/csv;charset=utf-8",content:csv};
 }
 function csvSafeCell_(value) {
   let s=String(value==null?"":value);
