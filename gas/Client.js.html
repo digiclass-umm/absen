@@ -11,7 +11,7 @@ const DigiClassApi = {
 
 (function () {
   "use strict";
-  const state = { token: "", profile: null, activePage: "home", tenantId: "", mustChange: false, qrRefreshTimer: null };
+  const state = { token: "", profile: null, activePage: "home", tenantId: "", mustChange: false, qrRefreshTimer: null, qrCameraStream: null, qrCameraFrame: 0, qrCameraVideo: null, qrCameraScanning: false };
   const $ = function (id) { return document.getElementById(id); };
   const ROLE_LABELS = {
     SUPER_ADMIN: "Admin Utama", CLASS_ADMIN: "Ketua Kelas/Jurusan", LECTURER: "Dosen",
@@ -172,6 +172,7 @@ const DigiClassApi = {
     (descriptions[role]||[]).forEach(function(item){const body=makeEmpty(item[1]);host.appendChild(makeCard(item[0],body));});
   }
   function renderPage() {
+    stopQrCamera();
     const copy=PAGE_COPY[state.activePage] || PAGE_COPY.home;
     $("pageEyebrow").textContent=copy[0];$("pageTitle").textContent=copy[1];$("pageDescription").textContent=copy[2];
     const host=$("dashboardContent");host.replaceChildren(renderStats());
@@ -914,12 +915,13 @@ const DigiClassApi = {
   }
   function renderStudentAttendance(host) {
     const card=document.createElement("section");card.className="content-card";const h=document.createElement("h2");h.textContent="Pindai QR presensi dosen";card.appendChild(h);
-    const info=document.createElement("p");info.className="quick-action-hint";info.textContent="Pindai QR dosen. Jika kamera tidak tersedia, tempel isi QR secara manual.";card.appendChild(info);
-    const video=document.createElement("video");video.className="qr-camera";video.playsInline=true;video.hidden=true;card.appendChild(video);
-    const status=document.createElement("div");status.className="empty-state";status.textContent="Siap melakukan presensi.";card.appendChild(status);
-    const input=document.createElement("input");input.placeholder="Tempel isi QR presensi";input.autocomplete="off";card.appendChild(input);
-    card.appendChild(actionButton("Kirim kode QR",function(){processStudentQr(input.value,status);},"primary-button"));
+    const info=document.createElement("p");info.className="quick-action-hint";info.textContent="Arahkan kamera ke QR dosen. Kamera hanya aktif selama pemindaian; input manual tetap tersedia jika browser tidak mendukung pemindai.";card.appendChild(info);
+    const video=document.createElement("video");video.className="qr-camera";video.playsInline=true;video.autoplay=true;video.muted=true;video.hidden=true;video.setAttribute("aria-label","Tampilan kamera pemindai QR");card.appendChild(video);
+    const status=document.createElement("div");status.className="empty-state";status.setAttribute("role","status");status.setAttribute("aria-live","polite");status.textContent="Siap melakukan presensi.";card.appendChild(status);
+    const input=document.createElement("input");input.placeholder="Tempel isi QR presensi";input.autocomplete="off";input.maxLength=4096;card.appendChild(input);
+    card.appendChild(actionButton("Kirim kode QR",function(){stopQrCamera();processStudentQr(input.value,status);},"primary-button"));
     card.appendChild(actionButton("Buka kamera",function(){startQrCamera(video,status);},"secondary-button"));
+    card.appendChild(actionButton("Hentikan kamera",function(){stopQrCamera();status.textContent="Kamera dihentikan. Anda dapat memindai ulang atau memasukkan kode secara manual.";},"secondary-button"));
     host.appendChild(card);
     api("report.myAttendance",{tenantId:state.tenantId}).then(function(r){
       if(!r||!r.success) throw new Error(r&&r.error||"ATTENDANCE_HISTORY_UNAVAILABLE");
@@ -936,26 +938,63 @@ const DigiClassApi = {
     }).catch(function(){host.appendChild(makeCard("Riwayat presensi",makeEmpty("Riwayat presensi belum tersedia.")));});
   }
   function processStudentQr(raw,status) {
-    let qr;try{qr=JSON.parse(raw);}catch(e){status.textContent="Format QR tidak dikenali.";return;}
-    if(!qr||qr.v!==1||qr.tenantId!==state.tenantId||!qr.sessionId||!qr.qrToken){status.textContent="QR tidak sesuai dengan ruang kelas akun ini.";return;}
+    const payload=String(raw||"").trim();
+    if(!payload||payload.length>4096){status.textContent="Isi QR kosong atau terlalu panjang.";return;}
+    let qr;try{qr=JSON.parse(payload);}catch(e){status.textContent="Format QR tidak dikenali. Pastikan kode berasal dari layar dosen.";return;}
+    if(!qr||qr.v!==1||qr.tenantId!==state.tenantId||typeof qr.sessionId!=="string"||!qr.sessionId.trim()||typeof qr.qrToken!=="string"||!qr.qrToken.trim()){
+      status.textContent="QR tidak sesuai dengan ruang kelas akun ini.";return;
+    }
+    stopQrCamera();
     status.textContent="Memvalidasi QR dan keanggotaan…";
     api("attendance.exchangeQr",{tenantId:state.tenantId,sessionId:qr.sessionId,qrToken:qr.qrToken}).then(function(r){
       if(!r||!r.success||!r.data||!r.data.challengeToken)throw new Error(r&&r.error||"CHALLENGE_INVALID");
-      if(!navigator.geolocation)throw new Error("GEOLOCATION_UNAVAILABLE");status.textContent="QR valid. Meminta izin lokasi perangkat…";
+      if(!navigator.geolocation)throw new Error("GEOLOCATION_UNAVAILABLE");
+      status.textContent="QR valid. Meminta izin lokasi perangkat…";
       navigator.geolocation.getCurrentPosition(function(pos){
         api("attendance.submit",{tenantId:state.tenantId,sessionId:qr.sessionId,challengeToken:r.data.challengeToken,position:{latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy:pos.coords.accuracy,deviceTime:new Date().toISOString()}})
-        .then(function(saved){if(!saved||!saved.success)throw new Error(saved&&saved.error||"ATTENDANCE_REJECTED");status.textContent="Presensi berhasil dicatat pada "+formatWitTime(saved.serverTime)+". Reload halaman untuk melihat riwayat terbaru.";})
+        .then(function(saved){if(!saved||!saved.success)throw new Error(saved&&saved.error||"ATTENDANCE_REJECTED");status.textContent="Presensi berhasil dicatat pada "+formatWitTime(saved.serverTime)+". Muat ulang halaman untuk memperbarui riwayat.";})
         .catch(function(err){status.textContent="Presensi ditolak: "+err.message;});
-      },function(err){status.textContent="Lokasi tidak dapat diperoleh: "+err.message;},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+      },function(err){status.textContent="Lokasi tidak dapat diperoleh: "+(err.code===1?"izin lokasi ditolak":err.code===2?"lokasi tidak tersedia":err.code===3?"permintaan lokasi melewati batas waktu":err.message);},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
     }).catch(function(err){status.textContent="QR tidak dapat digunakan: "+err.message;});
   }
+  function stopQrCamera() {
+    state.qrCameraScanning=false;
+    if(state.qrCameraFrame){cancelAnimationFrame(state.qrCameraFrame);state.qrCameraFrame=0;}
+    if(state.qrCameraStream){state.qrCameraStream.getTracks().forEach(function(track){track.stop();});state.qrCameraStream=null;}
+    if(state.qrCameraVideo){state.qrCameraVideo.pause();state.qrCameraVideo.srcObject=null;state.qrCameraVideo.hidden=true;state.qrCameraVideo=null;}
+  }
   function startQrCamera(video,status) {
-    if(!("BarcodeDetector" in window)||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status.textContent="Pemindai kamera belum didukung browser ini. Gunakan kolom kode QR.";return;}
+    stopQrCamera();
+    if(!window.isSecureContext){status.textContent="Kamera memerlukan koneksi aman HTTPS. Gunakan input manual atau buka DigiClass melalui HTTPS.";return;}
+    if(!("BarcodeDetector" in window)||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      status.textContent="Pemindai kamera tidak didukung browser ini. Gunakan kolom kode QR secara manual.";return;
+    }
+    status.textContent="Meminta akses kamera…";
     navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false}).then(function(stream){
-      video.srcObject=stream;video.hidden=false;return video.play().then(function(){const detector=new BarcodeDetector({formats:["qr_code"]});
-        const scan=function(){if(video.hidden){stream.getTracks().forEach(function(t){t.stop();});return;}detector.detect(video).then(function(codes){if(codes.length){stream.getTracks().forEach(function(t){t.stop();});video.hidden=true;processStudentQr(codes[0].rawValue,status);}else requestAnimationFrame(scan);}).catch(function(){status.textContent="Pemindaian gagal. Gunakan input manual.";stream.getTracks().forEach(function(t){t.stop();});});};scan();
+      if(state.activePage!=="attendance"||activeRole()!=="STUDENT"){stream.getTracks().forEach(function(track){track.stop();});return;}
+      state.qrCameraStream=stream;state.qrCameraVideo=video;state.qrCameraScanning=true;
+      video.srcObject=stream;video.hidden=false;
+      return video.play().then(function(){
+        const detector=new BarcodeDetector({formats:["qr_code"]});
+        status.textContent="Kamera aktif. Arahkan QR dosen ke dalam bingkai.";
+        const scan=function(){
+          if(!state.qrCameraScanning||state.qrCameraVideo!==video)return;
+          if(video.readyState<2){state.qrCameraFrame=requestAnimationFrame(scan);return;}
+          detector.detect(video).then(function(codes){
+            if(!state.qrCameraScanning||state.qrCameraVideo!==video)return;
+            if(codes&&codes.length&&codes[0].rawValue){const value=codes[0].rawValue;stopQrCamera();processStudentQr(value,status);return;}
+            state.qrCameraFrame=requestAnimationFrame(scan);
+          }).catch(function(){
+            stopQrCamera();status.textContent="Pemindaian gagal. Kamera dihentikan; gunakan input manual atau coba kembali.";
+          });
+        };
+        scan();
       });
-    }).catch(function(err){status.textContent="Kamera tidak dapat dibuka: "+err.message;});
+    }).catch(function(err){
+      stopQrCamera();
+      const message=err&&err.name==="NotAllowedError"?"izin kamera ditolak":err&&err.name==="NotFoundError"?"kamera tidak ditemukan":err&&err.name==="NotReadableError"?"kamera sedang digunakan aplikasi lain":(err&&err.message||"akses kamera gagal");
+      status.textContent="Kamera tidak dapat dibuka ("+message+"). Gunakan input manual atau coba kembali.";
+    });
   }
 
   function startSession(token) {
@@ -966,7 +1005,7 @@ const DigiClassApi = {
     });
   }
   $("loginForm").addEventListener("submit",function(e){e.preventDefault();showNotice("Login belum diaktifkan oleh backend. Silakan tunggu konfigurasi keamanan selesai.","warning");});
-  $("logoutButton").addEventListener("click",function(){if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;const token=state.token;state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;DigiClassApi.call("auth.logout",{},token).catch(function(){});});
+  $("logoutButton").addEventListener("click",function(){stopQrCamera();if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;const token=state.token;state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;DigiClassApi.call("auth.logout",{},token).catch(function(){});});
   window.DigiClassWorkspace={startSession:startSession};
 })();
 </script>
