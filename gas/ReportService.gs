@@ -77,12 +77,12 @@ function exportAcademicSummary_(tenantId,filters,actor) {
     rows.push(["Penawaran",item.offeringName,String(item.sessionCount)+" / "+String(item.attendanceRecords),
       [item.courseName,item.classGroupName].filter(Boolean).join(" • ")]);
   });
-  const csv="\\uFEFF"+rows.map(function(row){return row.map(csvSafeCell_).join(",");}).join("\\r\\n");
+  const csv="\uFEFF"+rows.map(function(row){return row.map(csvSafeCell_).join(",");}).join("\r\n");
   return {fileName:"laporan-akademik-"+new Date().toISOString().slice(0,10)+".csv",mimeType:"text/csv;charset=utf-8",content:csv};
 }
 function csvSafeCell_(value) {
   let s=String(value==null?"":value);
-  if(/^[\\s\\u0000-\\u001f]*[=+@-]/.test(s))s="'"+s;
+  if(/^[\s\u0000-\u001f]*[=+@-]/.test(s))s="'"+s;
   return csvCell_(s);
 }
 
