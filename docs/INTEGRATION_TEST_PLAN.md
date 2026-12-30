@@ -85,3 +85,20 @@ Status dokumen: checklist untuk digunakan setelah tersedia lingkungan GAS non-pr
 
 ## 10. Batas saat ini
 Login masih fail-closed sampai transport broker dan konfigurasi lingkungan disiapkan. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions hanya memvalidasi unit test, sintaks, dan kontrak statis; bukan pengganti pengujian terpadu runtime.
+
+
+## Matriks integrasi presensi — penguatan berikutnya
+Pengujian kontrak repository kini juga memeriksa batas kewenangan koreksi presensi: hanya SUPER_ADMIN memiliki permission `attendance.correct`; CLASS_ADMIN dan LECTURER tidak memilikinya, dan belum ada route koreksi publik. Kebijakan ini dipertahankan sampai ada keputusan kebijakan eksplisit.
+
+Sebelum uji runtime non-produksi, jalankan skenario tambahan berikut:
+- [ ] Dosen yang ditugaskan dapat membaca rekap sesi; dosen tanpa penugasan ditolak.
+- [ ] Mahasiswa, termasuk mahasiswa dari tenant lain, tidak dapat memanggil endpoint rekap dosen.
+- [ ] Membership tenant aktif, enrollment kelas aktif, dan akun pusat aktif menjadi syarat roster.
+- [ ] Satu mahasiswa tanpa catatan presensi dihitung sebagai tanpa keterangan; status terlambat masuk kategori hadir.
+- [ ] Status izin/sakit masuk kategori excused; status tak dikenal tidak boleh dihitung hadir.
+- [ ] Membership, record mahasiswa aktif, atau catatan presensi ganda membuat rekap gagal tertutup dengan `ATTENDANCE_ROSTER_INCONSISTENT`.
+- [ ] Rekap tidak mengembalikan koordinat GPS mentah atau metadata lokasi sensitif.
+- [ ] Pastikan tidak ada notifikasi ketika sesi dibuka atau ketika presensi mahasiswa berhasil dikirim.
+- [ ] Koreksi presensi ditunda dari uji operasional sampai tersedia workflow backend tervalidasi, alasan wajib, audit trail, dan pengujian otorisasi SUPER_ADMIN.
+
+Batas pengujian: pemeriksaan ini adalah tes kontrak/source-level yang berjalan di CI. Skenario role/session/data nyata tetap memerlukan lingkungan GAS non-produksi dan akun uji; jangan menandainya lulus berdasarkan tes statis.
