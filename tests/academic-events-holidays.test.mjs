@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const schema = readFileSync(new URL("../gas/ClassDatabase.gs", import.meta.url), "utf8");
 const notifications = readFileSync(new URL("../gas/NotificationService.gs", import.meta.url), "utf8");
+const learning = readFileSync(new URL("../gas/LearningService.gs", import.meta.url), "utf8");
 const academic = readFileSync(new URL("../gas/AcademicService.gs", import.meta.url), "utf8");
 const auth = readFileSync(new URL("../gas/AuthorizationService.gs", import.meta.url), "utf8");
 const router = readFileSync(new URL("../gas/Router.gs", import.meta.url), "utf8");
@@ -11,7 +12,7 @@ const client = readFileSync(new URL("../gas/Client.js.html", import.meta.url), "
 const styles = readFileSync(new URL("../gas/Styles.html", import.meta.url), "utf8");
 
 test("tenant schema includes event, holiday and reminder log sheets", () => {
-  assert.match(schema, /CLASS_DATABASE_SCHEMA_VERSION = "1\.3\.0"/);
+  assert.match(schema, /CLASS_DATABASE_SCHEMA_VERSION = "1\.4\.0"/);
   assert.match(schema, /"name":"AcademicEvents"/);
   assert.match(schema, /"name":"AcademicHolidays"/);
   assert.match(schema, /"name":"AcademicEventReminders"/);
@@ -19,7 +20,7 @@ test("tenant schema includes event, holiday and reminder log sheets", () => {
   assert.doesNotMatch(schema, /"recipient_email"/);
   assert.match(academic, /function initializeAcademicCalendarSchema_\(/);
   assert.match(academic, /ensureSchemaSheets_\(db,CLASS_DATABASE_SCHEMA\)/);
-  assert.match(academic, /to_version:"1\.3\.0"/);
+  assert.match(academic, /to_version:"1\.4\.0"/);
 });
 
 test("calendar writes require explicit calendar management permission", () => {
@@ -84,19 +85,19 @@ test("calendar client JavaScript parses", () => {
 });
 
 test("notification inbox is tenant-scoped and user-specific", () => {
-  assert.match(schema, /CLASS_DATABASE_SCHEMA_VERSION = "1\\.4\\.0"/);
+  assert.match(schema, /CLASS_DATABASE_SCHEMA_VERSION = "1\.4\.0"/);
   assert.match(schema, /"name":"Notifications"/);
-  assert.match(notifications, /function listMyNotifications_\\(/);
-  assert.match(notifications, /function markMyNotificationRead_\\(/);
-  assert.match(notifications, /user_id:actor\\.userId/);
-  assert.match(notifications, /function createOfferingNotifications_\\(/);
-  assert.match(router, /notification\\.list/);
-  assert.match(router, /notification\\.read/);
-  assert.match(auth, /"notification\\.read"/);
-  assert.match(client, /function renderNotifications\\(/);
+  assert.match(notifications, /function listMyNotifications_\(/);
+  assert.match(notifications, /function markMyNotificationRead_\(/);
+  assert.match(notifications, /user_id:actor\.userId/);
+  assert.match(notifications, /function createOfferingNotifications_\(/);
+  assert.match(router, /notification\.list/);
+  assert.match(router, /notification\.read/);
+  assert.match(auth, /"notification\.read"/);
+  assert.match(client, /function renderNotifications\(/);
 });
 test("assignment and released quiz outcomes create in-app notifications", () => {
-  assert.match(learning, /createOfferingNotifications_\\(tenantId,current\\.offering_id/);
+  assert.match(learning, /createOfferingNotifications_\(tenantId,current\.offering_id/);
   assert.match(learning, /assignment_published/);
   assert.match(learning, /quiz_published/);
   assert.match(learning, /assignment_graded/);
