@@ -516,6 +516,17 @@ const DigiClassApi = {
     const heading=document.createElement("h2");heading.textContent="Kuis yang tersedia";
     const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat kuis…"));
     card.append(heading,list);host.appendChild(card);
+
+    const resultsCard=document.createElement("section");resultsCard.className="content-card";
+    const resultsHeading=document.createElement("h2");resultsHeading.textContent="Hasil kuis";
+    const resultsList=document.createElement("div");resultsList.className="item-list";resultsList.appendChild(makeEmpty("Memuat hasil kuis…"));
+    resultsCard.append(resultsHeading,resultsList);host.appendChild(resultsCard);
+    api("quiz.myResults",{tenantId:state.tenantId}).then(function(r){
+      if(!r||!r.success)throw new Error(r&&r.error||"QUIZ_RESULTS_UNAVAILABLE");
+      const rows=Array.isArray(r.data)?r.data:[];resultsList.replaceChildren();
+      if(!rows.length){resultsList.appendChild(makeEmpty("Nilai akan tampil setelah dosen menyelesaikan penilaian."));return;}
+      rows.forEach(function(row){resultsList.appendChild(makeItem(row.quizTitle,"Percobaan "+row.attemptNumber+" • Nilai "+row.score+" / "+row.maxScore+" • Dinilai "+(row.gradedAt?new Date(row.gradedAt).toLocaleString("id-ID"):"—")));});
+    }).catch(function(err){resultsList.replaceChildren(makeEmpty("Hasil kuis belum dapat dimuat: "+err.message));});
     loadTenantList("Quizzes").then(function(rows){
       const published=rows.filter(function(row){return row.quiz_status==="published";});
       list.replaceChildren();
