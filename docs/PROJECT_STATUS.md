@@ -289,4 +289,6 @@ Tanggal pencatatan: 31 Desember 2026
 - Client mahasiswa tidak lagi meminta izin lokasi atau mengirim koordinat. Setelah QR dosen ditukar menjadi challenge personal, client langsung mengirim challenge ke endpoint presensi.
 - Pengujian kontrak diperbarui agar memastikan tidak ada ketergantungan geolocation pada alur QR. Pengujian runtime perangkat fisik dan GAS non-produksi masih diperlukan.
 - Fungsi/helper geofence lama tidak dihapus menyeluruh sebelum audit referensi dan kompatibilitas selesai; alur presensi aktif tidak memanggilnya.
+- Rotasi QR diperketat: penerbitan QR baru langsung mengonsumsi seluruh QR bersama aktif sebelumnya pada sesi itu; pertukaran QR baru juga mengonsumsi challenge individual aktif sebelumnya milik mahasiswa. Ini mencegah token lama tetap berlaku dan mencegah penumpukan challenge aktif.
+- Dua tes runtime baru memeriksa rotasi QR bersama dan penggantian challenge individual. Suite berisi 157 tes; satu pemeriksaan awal menemukan bahwa QR bersama lama perlu ditandai langsung sebagai consumed (bukan hanya menaikkan use_count), dan implementasi telah diperbaiki. Validasi CI ulang untuk perbaikan terakhir masih menunggu hasil.
 - Tidak ada deployment GAS atau perubahan data produksi.
