@@ -303,6 +303,9 @@ const DigiClassApi = {
       [["academic","Akademik"],["registration","Registrasi"],["examination","Ujian"],["orientation","Orientasi"],["meeting","Rapat"],["ceremony","Seremoni"],["other","Lainnya"]].forEach(function(x){const o=document.createElement("option");o.value=x[0];o.textContent=x[1];eventType.appendChild(o);});
       const eventStart=field(eventForm,"Tanggal mulai","start_date","date",true);
       const eventEnd=field(eventForm,"Tanggal selesai","end_date","date",true);
+      const eventAllDay=field(eventForm,"Sepanjang hari","all_day","checkbox",false);eventAllDay.checked=true;
+      const eventStartTime=field(eventForm,"Waktu mulai (WIT)","start_time_local","time",false);
+      const eventEndTime=field(eventForm,"Waktu selesai (WIT)","end_time_local","time",false);
       const eventTarget=field(eventForm,"Sasaran","target_type","select",true);
       [["tenant","Seluruh tenant"],["role","Peran pengguna"]].forEach(function(x){const o=document.createElement("option");o.value=x[0];o.textContent=x[1];eventTarget.appendChild(o);});
       const eventTargetId=field(eventForm,"Kode peran sasaran (opsional)","target_id","text",false);eventTargetId.placeholder="Kosongkan untuk semua peran";
@@ -312,7 +315,7 @@ const DigiClassApi = {
       eventForm.addEventListener("submit",function(e){
         e.preventDefault();eventSubmit.disabled=true;
         const record={title:eventTitle.value.trim(),description:eventDescription.value.trim(),event_type:eventType.value,
-          start_date:eventStart.value,end_date:eventEnd.value,all_day:"true",target_type:eventTarget.value,
+          start_date:eventStart.value,end_date:eventEnd.value,all_day:eventAllDay.checked?"true":"false",start_time_local:eventAllDay.checked?"":eventStartTime.value,end_time_local:eventAllDay.checked?"":eventEndTime.value,target_type:eventTarget.value,
           target_id:eventTargetId.value.trim()||(eventTarget.value==="role"?"ALL":""),publication_status:eventStatus.value};
         const action=editingEventId?"academic.calendar.update":"academic.calendar.create";
         const args=editingEventId?{tenantId:state.tenantId,recordType:"event",keyValue:editingEventId,patch:record}:{tenantId:state.tenantId,recordType:"event",record:record};
@@ -384,7 +387,7 @@ const DigiClassApi = {
         const edit=actionButton("Edit",function(){
           if(kind==="event"){
             editingEventId=item.id;eventTitle.value=item.title;eventDescription.value=item.description;eventType.value=item.eventType;
-            eventStart.value=item.startDate;eventEnd.value=item.endDate;eventTarget.value=item.targetType;
+            eventStart.value=item.startDate;eventEnd.value=item.endDate;eventAllDay.checked=item.allDay;eventStartTime.value=item.startTime;eventEndTime.value=item.endTime;eventTarget.value=item.targetType;
             eventTargetId.value=item.targetId;eventStatus.value=item.status;eventSubmit.textContent="Perbarui agenda";
             eventForm.scrollIntoView({behavior:"smooth",block:"center"});
           }else{
