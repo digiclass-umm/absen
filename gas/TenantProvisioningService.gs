@@ -216,3 +216,19 @@ function provisionTenantForUser_(requestId,userId) {
   const actorContext=createAuthorizedActorContext_(userId,TENANT_PROVISIONING_PERMISSION,"institution",request.institution_id);
   return provisionApprovedTenant_(requestId,actorContext);
 }
+
+
+/** Institution-scoped tenant directory projection for authorized administrators. */
+function listManagedTenants_(institutionId, actor) {
+  requireActorPermission_(actor, "class.read", "institution", institutionId);
+  return mainRepositoryList_("TenantDirectory", {institution_id:institutionId}, 1000).map(function(row) {
+    return {
+      tenantId:row.tenant_id,
+      tenantCode:row.tenant_code,
+      tenantName:row.tenant_name,
+      status:row.tenant_status,
+      organizationalUnitId:row.organizational_unit_id,
+      lastHealthStatus:row.last_health_status || ""
+    };
+  });
+}
