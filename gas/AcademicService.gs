@@ -235,6 +235,8 @@ function getAcademicCalendar_(tenantId,filters,actor) {
   const hasTenantRole=function(code){return roles.some(function(x){return x.role_code===code&&x.scope_type==="tenant"&&String(x.scope_id)===String(tenantId);});};
   const lecturer=hasTenantRole("LECTURER"),student=hasTenantRole("STUDENT"),classAdmin=hasTenantRole("CLASS_ADMIN");
   const dean=roles.some(function(x){return x.role_code==="DEAN"&&x.scope_type==="faculty";});
+  const lecturerScope=lecturer&&!classAdmin&&!dean;
+  const studentScope=student&&!classAdmin&&!dean&&!lecturer;
   if(dean&&!classAdmin&&!lecturer&&!student)requireTenantActorPermission_(actor,"class.read",tenantId);
   else requireTenantActorPermission_(actor,"course.read",tenantId);
   const from=String(f.startDate||"").slice(0,10),until=String(f.endDate||"").slice(0,10);
@@ -246,27 +248,26 @@ function getAcademicCalendar_(tenantId,filters,actor) {
   const rooms=repositoryList_(getRequiredSheet_(db,"Rooms"),{},2000);
   const offerings=repositoryList_(getRequiredSheet_(db,"CourseOfferings"),{},5000);
   const assignments=repositoryList_(getRequiredSheet_(db,"TeachingAssignments"),{assignment_status:"active"},5000);
-  const studentRow=student?repositoryFindOne_(getRequiredSheet_(db,"Students"),"user_id",userId):null;
-  if(student){
+  const studentRow=studentScope?repositoryFindOne_(getRequiredSheet_(db,"Students"),"user_id",userId):null;
+  if(studentScope){
     const membership=repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:tenantId,user_id:userId,membership_status:"active"},2);
     if(!studentRow||!studentRow.class_group_id||!membership.length)throw new Error("ACTIVE_MEMBERSHIP_REQUIRED");
   }
   const assigned={};
-  if(lecturer)assignments.forEach(function(x){
+  if(lecturerScope)assignments.forEach(function(x){
     if(String(x.lecturer_user_id)===userId&&(!x.valid_from||Date.parse(x.valid_from)<=Date.now())&&(!x.valid_until||Date.parse(x.valid_until)>=Date.now()))assigned[String(x.offering_id)]=true;
   });
   const selected=offerings.filter(function(x){
     if(f.periodId&&String(x.period_id)!==String(f.periodId))return false;
-    if(lecturer&&!assigned[String(x.offering_id)])return false;
-    if(student&&String(x.class_group_id)!==String(studentRow.class_group_id))return false;
+    if(lecturerScope&&!assigned[String(x.offering_id)])return false;
+    if(studentScope&&String(x.class_group_id)!==String(studentRow.class_group_id))return false;
     return true;
   });
   const allowed={};selected.forEach(function(x){allowed[String(x.offering_id)]=true;});
-  const courseById={},groupById={},roomById={},periodById={},offeringById={};
+  const courseById={},groupById={},roomById={},offeringById={};
   courses.forEach(function(x){courseById[String(x.course_id)]=x;});
   groups.forEach(function(x){groupById[String(x.class_group_id)]=x;});
   rooms.forEach(function(x){roomById[String(x.room_id)]=x;});
-  periods.forEach(function(x){periodById[String(x.period_id)]=x;});
   selected.forEach(function(x){offeringById[String(x.offering_id)]=x;});
   const schedules=repositoryList_(getRequiredSheet_(db,"ClassSchedules"),{schedule_status:"active"},10000)
     .filter(function(x){
