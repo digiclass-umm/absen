@@ -308,17 +308,25 @@ const DigiClassApi = {
       active.forEach(function(x){const o=document.createElement("option");o.value=x.tenantId;o.textContent=x.tenantName+" ("+x.tenantCode+")";tenant.appendChild(o);});
       if(!active.length){const o=document.createElement("option");o.value="";o.textContent="Belum ada tenant aktif";tenant.appendChild(o);submit.disabled=true;}
     }).catch(function(err){tenant.replaceChildren();const o=document.createElement("option");o.value="";o.textContent="Tenant gagal dimuat";tenant.appendChild(o);submit.disabled=true;window.alert("Daftar tenant gagal dimuat: "+err.message);});
+    let pendingCreatedUserId="";
     form.addEventListener("submit",function(event){
       event.preventDefault();if(!tenant.value)return;
       submit.disabled=true;
-      api("account.create",{institutionId:institutionId,fullName:name.value,identifier:identifier.value,identifierType:type.value}).then(function(created){
-        if(!created||!created.success||!created.data)throw new Error(created&&created.error||"ACCOUNT_CREATE_FAILED");
-        return api("account.assignRole",{institutionId:institutionId,userId:created.data.userId,roleCode:role.value,scopeType:"tenant",scopeId:tenant.value,reason:"Dibuat melalui dashboard Admin Utama"}).then(function(assigned){
+      const assign=function(userId){
+        return api("account.assignRole",{institutionId:institutionId,userId:userId,roleCode:role.value,scopeType:"tenant",scopeId:tenant.value,reason:"Dibuat melalui dashboard Admin Utama"}).then(function(assigned){
           if(!assigned||!assigned.success)throw new Error(assigned&&assigned.error||"ROLE_ASSIGNMENT_FAILED");
+          pendingCreatedUserId="";
           window.alert("Akun dan peran berhasil dibuat. Status akun masih menunggu provisioning kredensial melalui broker autentikasi.");
           renderPage();
         });
-      }).catch(function(err){submit.disabled=false;window.alert("Akun belum berhasil dibuat: "+err.message);});
+      };
+      const createOrRetry=pendingCreatedUserId?Promise.resolve({data:{userId:pendingCreatedUserId}}):
+        api("account.create",{institutionId:institutionId,fullName:name.value,identifier:identifier.value,identifierType:type.value}).then(function(created){
+          if(!created||!created.success||!created.data)throw new Error(created&&created.error||"ACCOUNT_CREATE_FAILED");
+          pendingCreatedUserId=created.data.userId;return created;
+        });
+      createOrRetry.then(function(created){return assign(created.data.userId);})
+        .catch(function(err){submit.disabled=false;window.alert((pendingCreatedUserId?"Akun sudah dibuat, tetapi penetapan peran belum selesai. Tekan ulang untuk mencoba penetapan peran tanpa membuat akun baru. ":"Akun belum berhasil dibuat: ")+err.message);});
     });
     const directory=document.createElement("section");directory.className="content-card";
     const title=document.createElement("h2");title.textContent="Direktori akun institusi";
