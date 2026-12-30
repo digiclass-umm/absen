@@ -119,9 +119,6 @@ function writeTenantAudit_(db,actorId,action,entityType,entityId,outcome) {
 function validateAcademicRelationships_(db,sheetName,row,excludeId) {
   const get=function(name,key,value){return repositoryFindOne_(getRequiredSheet_(db,name),key,value);};
   const requireRow=function(value,code){if(!value)throw new Error(code||"RESOURCE_NOT_AVAILABLE");return value;};
-  const activeMembership=function(userId,type){
-    return repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:db.getId?undefined:undefined},0);
-  };
   if(sheetName==="ClassGroups"){
     requireRow(get("AcademicPeriods","period_id",row.period_id),"ACADEMIC_PERIOD_NOT_FOUND");
     if(row.homeroom_lecturer_user_id){
