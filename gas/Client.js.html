@@ -165,6 +165,37 @@ const DigiClassApi = {
       if(role==="STUDENT") host.appendChild(makeCard("Aktivitas mahasiswa",makeEmpty("Periksa jadwal kuliah, materi, tugas, dan riwayat kehadiran melalui menu di bawah.")));
       if(role==="LECTURER") host.appendChild(makeCard("Aktivitas dosen",makeEmpty("Buka sesi perkuliahan dari menu Presensi untuk menerbitkan QR dinamis. Pantau rekap kehadiran melalui menu Laporan.")));
     }
+  function renderMembershipRequests(host) {
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Permohonan keanggotaan mahasiswa";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat permohonan…"));
+    card.append(heading,list);host.appendChild(card);
+    api("membership.list",{tenantId:state.tenantId}).then(function(result){
+      if(!result||!result.success)throw new Error(result&&result.error||"MEMBERSHIP_LIST_FAILED");
+      const rows=Array.isArray(result.data)?result.data:[];
+      list.replaceChildren();
+      if(!rows.length){list.appendChild(makeEmpty("Tidak ada permohonan yang menunggu peninjauan."));return;}
+      rows.forEach(function(row){
+        const item=document.createElement("section");item.className="data-item";
+        const info=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");
+        name.textContent=row.fullName||"Mahasiswa";
+        meta.textContent="NIM: "+(row.studentNumber||"—")+" • "+(row.email||"Tanpa email")+" • Status: "+String(row.status||"pending").replace(/_/g," ");
+        info.append(name,meta);item.appendChild(info);
+        const actions=document.createElement("div");actions.className="item-actions";
+        const approve=actionButton("Setujui",function(){review(row,"approved",approve,reject);},"primary-button");
+        const reject=actionButton("Tolak",function(){review(row,"rejected",approve,reject);},"secondary-button");
+        actions.append(approve,reject);item.appendChild(actions);list.appendChild(item);
+      });
+    }).catch(function(err){list.replaceChildren(makeEmpty("Permohonan tidak dapat dimuat: "+err.message));});
+    function review(row,decision,approve,reject){
+      approve.disabled=true;reject.disabled=true;
+      api("membership.review",{tenantId:state.tenantId,requestId:row.requestId,decision:decision,note:decision==="approved"?"Disetujui melalui dashboard":"Ditolak melalui dashboard"}).then(function(result){
+        if(!result||!result.success)throw new Error(result&&result.error||"MEMBERSHIP_REVIEW_FAILED");
+        renderPage();
+      }).catch(function(err){approve.disabled=false;reject.disabled=false;window.alert("Keputusan tidak dapat diproses: "+err.message);});
+    }
+  }
+
   function renderAttendanceReports(host) {
     const card=document.createElement("section");card.className="content-card";
     const heading=document.createElement("h2");heading.textContent="Rekap presensi per sesi";
@@ -198,7 +229,9 @@ const DigiClassApi = {
     }).catch(function(err){list.replaceChildren(makeEmpty("Rekap belum dapat dimuat: "+err.message));});
   }
 
-    if (state.activePage==="reports" && ["LECTURER","CLASS_ADMIN","SUPER_ADMIN","RECTORATE","DEAN"].indexOf(role)>=0 && state.tenantId) {
+    if (state.activePage==="members" && role==="CLASS_ADMIN" && state.tenantId) {
+      renderMembershipRequests(host);
+    } else if (state.activePage==="reports" && ["LECTURER","CLASS_ADMIN","SUPER_ADMIN","RECTORATE","DEAN"].indexOf(role)>=0 && state.tenantId) {
       renderAttendanceReports(host);
     } else if (state.activePage==="attendance" && role==="LECTURER") {
       renderLecturerAttendance(host);
