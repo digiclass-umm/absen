@@ -310,6 +310,34 @@ const DigiClassApi = {
   function renderAdminTenants(host) {
     const institutionId=selectedInstitution();
     if(!institutionId){host.appendChild(makeCard("Data kelas",makeEmpty("Scope institusi Admin Utama tidak ditemukan.")));return;}
+    const requestCard=document.createElement("section");requestCard.className="content-card";
+    const requestHeading=document.createElement("h2");requestHeading.textContent="Permohonan ruang kelas digital";
+    const requestList=document.createElement("div");requestList.className="item-list";requestList.appendChild(makeEmpty("Memuat permohonan…"));
+    requestCard.append(requestHeading,requestList);host.appendChild(requestCard);
+    api("tenant.listRequests",{institutionId:institutionId}).then(function(r){
+      if(!r||!r.success)throw new Error(r&&r.error||"TENANT_REQUEST_LIST_FAILED");
+      const rows=Array.isArray(r.data)?r.data:[].filter(function(x){return x.status==="pending";});
+      requestList.replaceChildren();
+      const pending=rows.filter(function(x){return x.status==="pending";});
+      if(!pending.length)requestList.appendChild(makeEmpty("Tidak ada permohonan tenant yang menunggu peninjauan."));
+      pending.forEach(function(row){
+        const item=document.createElement("section");item.className="data-item";
+        const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
+        title.textContent=row.tenantName||row.tenantCode;meta.textContent="Kode: "+row.tenantCode+" • Alasan: "+(row.reason||"Tidak dicantumkan");
+        info.append(title,meta);item.appendChild(info);
+        const actions=document.createElement("div");actions.className="item-actions";
+        const approve=actionButton("Setujui",function(){reviewTenant(row,"approved",approve,reject);},"primary-button");
+        const reject=actionButton("Tolak",function(){reviewTenant(row,"rejected",approve,reject);},"secondary-button");
+        actions.append(approve,reject);item.appendChild(actions);requestList.appendChild(item);
+      });
+    }).catch(function(err){requestList.replaceChildren(makeEmpty("Permohonan tidak dapat dimuat: "+err.message));});
+    function reviewTenant(row,decision,approve,reject){
+      approve.disabled=true;reject.disabled=true;
+      api("tenant.review",{institutionId:institutionId,requestId:row.requestId,decision:decision,note:decision==="approved"?"Disetujui oleh Admin Utama":"Ditolak oleh Admin Utama"}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"TENANT_REVIEW_FAILED");
+        renderPage();
+      }).catch(function(err){approve.disabled=false;reject.disabled=false;window.alert("Peninjauan gagal: "+err.message);});
+    }
     api("tenant.list",{institutionId:institutionId}).then(function(r){
       if(!r||!r.success)throw new Error(r&&r.error||"TENANT_LIST_FAILED");
       const rows=Array.isArray(r.data)?r.data:[];
