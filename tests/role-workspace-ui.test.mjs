@@ -42,3 +42,16 @@ test('workspace uses dark glassmorphism and mobile-first bottom navigation', () 
   assert.match(html, /id="mainNav"/);
   assert.match(html, /id="dashboardContent"/);
 });
+
+
+test('role-specific dashboard primary actions and Admin Utama overview are present', () => {
+  assert.match(client, /PRESENSI/);
+  assert.match(client, /BUAT QR ABSEN/);
+  assert.match(client, /CLASS_ADMIN: \{ label:"PRESENSI"/);
+  assert.match(client, /SUPER_ADMIN: \[/);
+  assert.match(client, /Kendali institusi/);
+  assert.match(client, /Direktori tenant/);
+  assert.match(styles, /\.round-action-student/);
+  assert.match(styles, /\.round-action-lecturer/);
+  assert.match(styles, /\.round-action-admin/);
+});
