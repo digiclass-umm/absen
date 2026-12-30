@@ -131,6 +131,8 @@ function getAcademicSummaryReport_(tenantId,filters,actor) {
   const sessions=repositoryList_(getRequiredSheet_(db,"ClassSessions"),{},10000);
   const records=repositoryList_(getRequiredSheet_(db,"AttendanceRecords"),{},20000);
   const students=repositoryList_(getRequiredSheet_(db,"Students"),{},10000);
+  const memberships=repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:tenantId,membership_status:"active"},10000);
+  const activeStudentIds={};memberships.forEach(function(x){activeStudentIds[String(x.user_id)]=true;});
   const lecturers=repositoryList_(getRequiredSheet_(db,"Lecturers"),{},5000);
   const actorAssignments=mainRepositoryList_("RoleAssignments",{user_id:actor.userId,assignment_status:"active"},1000);
   const lecturerScope=actorAssignments.some(function(x){return x.role_code==="LECTURER"&&x.scope_type==="tenant"&&String(x.scope_id)===String(tenantId)&&isRoleAssignmentCurrentlyActive_(x,Date.now());}) &&
@@ -146,11 +148,11 @@ function getAcademicSummaryReport_(tenantId,filters,actor) {
   const offeringIds={};selectedOfferings.forEach(function(row){offeringIds[String(row.offering_id)]=true;});
   const selectedSessions=sessions.filter(function(row){return !!offeringIds[String(row.offering_id)];});
   const sessionIds={};selectedSessions.forEach(function(row){sessionIds[String(row.session_id)]=true;});
-  const selectedAssignments=assignments.filter(function(row){return !!offeringIds[String(row.offering_id)];});
+  const selectedAssignments=assignments.filter(function(row){return !!offeringIds[String(row.offering_id)]&&(!row.valid_from||Date.parse(row.valid_from)<=Date.now())&&(!row.valid_until||Date.parse(row.valid_until)>=Date.now());});
   const lecturerIds={};selectedAssignments.forEach(function(row){lecturerIds[String(row.lecturer_user_id)]=true;});
   const groupIds={};selectedOfferings.forEach(function(row){groupIds[String(row.class_group_id)]=true;});
   const courseIds={};selectedOfferings.forEach(function(row){courseIds[String(row.course_id)]=true;});
-  const studentRows=students.filter(function(row){return (!f.classGroupId||String(row.class_group_id)===String(f.classGroupId))&&(!lecturerScope||!!groupIds[String(row.class_group_id)]);});
+  const studentRows=students.filter(function(row){return !!activeStudentIds[String(row.user_id)]&&(!f.classGroupId||String(row.class_group_id)===String(f.classGroupId))&&(!lecturerScope||!!groupIds[String(row.class_group_id)]);});
   const attendance=records.filter(function(row){return !!sessionIds[String(row.session_id)];});
   const counts={present:0,late:0,excused:0,other:0};
   attendance.forEach(function(row){const status=String(row.attendance_status||"").toLowerCase();if(Object.prototype.hasOwnProperty.call(counts,status))counts[status]++;else counts.other++;});
