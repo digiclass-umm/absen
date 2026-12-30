@@ -70,4 +70,13 @@ input{width:100%;border:1px solid rgba(150,184,222,.2);border-radius:10px;paddin
 .calendar-day-empty{border:0;background:transparent}
 .academic-calendar-card h3{margin:5px 0 0;color:#b9d5f4;font-size:11px}
 @media(max-width:380px){.academic-calendar-grid{gap:3px}.calendar-day{min-height:49px;border-radius:7px}.calendar-day small{font-size:7px}}
+
+.calendar-management-card{display:flex;flex-direction:column;gap:12px}
+.calendar-management-card h3{margin:8px 0 0;color:#b9d5f4;font-size:12px}
+.calendar-entry-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.calendar-field{display:flex;flex-direction:column;gap:5px;min-width:0;color:#a9c0dc;font-size:10px}
+.calendar-field input,.calendar-field select{width:100%;min-width:0;box-sizing:border-box;padding:10px;border:1px solid rgba(139,180,224,.22);border-radius:9px;background:rgba(5,17,32,.76);color:#e1efff;font:inherit}
+.calendar-entry-form button{grid-column:1/-1;min-height:42px}
+.calendar-management-card .muted-text{margin:0;color:#91a9c4;font-size:10px;line-height:1.5}
+@media(max-width:420px){.calendar-entry-form{grid-template-columns:1fr}}
 </style>
