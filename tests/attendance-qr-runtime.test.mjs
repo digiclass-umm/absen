@@ -147,6 +147,38 @@ test("runtime QR: dosen menerbitkan QR, mahasiswa menukar token dan presensi sat
   );
 });
 
+test("runtime QR: QR terbaru menggantikan token bersama sebelumnya", () => {
+  const {api,dbA} = harness();
+  const first = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
+  const second = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
+  const shared = dbA.sheets.AttendanceChallenges.rows().filter(row => row.student_user_id === "*");
+  assert.equal(shared.length,2);
+  assert.equal(shared.filter(row => row.challenge_status === "active").length,1);
+  assert.equal(shared.find(row => row.challenge_hash === "test-hash:" + first.qrToken).challenge_status,"consumed");
+  assert.throws(
+    () => api.exchangeAttendanceQrChallenge_("tenant-a","session-1",student,first.qrToken),
+    /CHALLENGE_INVALID/
+  );
+  assert.ok(api.exchangeAttendanceQrChallenge_("tenant-a","session-1",student,second.qrToken).challengeToken);
+});
+
+test("runtime QR: pertukaran QR baru menggantikan challenge individual yang belum dipakai", () => {
+  const {api,dbA} = harness();
+  const issued = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
+  const first = api.exchangeAttendanceQrChallenge_("tenant-a","session-1",student,issued.qrToken);
+  const second = api.exchangeAttendanceQrChallenge_("tenant-a","session-1",student,issued.qrToken);
+  const challenges = dbA.sheets.AttendanceChallenges.rows()
+    .filter(row => row.student_user_id === "student-1");
+  assert.equal(challenges.length,2);
+  assert.equal(challenges[0].challenge_status,"consumed");
+  assert.equal(challenges[1].challenge_status,"active");
+  assert.throws(
+    () => api.submitQrAttendance_("tenant-a","session-1",student,first.challengeToken),
+    /CHALLENGE_INVALID/
+  );
+  assert.equal(api.submitQrAttendance_("tenant-a","session-1",student,second.challengeToken).success,true);
+});
+
 test("runtime QR: dosen yang tidak ditugaskan tidak dapat menerbitkan QR", () => {
   const {api} = harness();
   const otherLecturer = {...lecturer,userId:"lecturer-else",permissions:["attendance.session.open"]};
