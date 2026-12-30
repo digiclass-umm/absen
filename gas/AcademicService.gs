@@ -149,9 +149,9 @@ function validateAcademicRelationships_(db,sheetName,row,excludeId) {
     const offering=requireRow(get("CourseOfferings","offering_id",row.offering_id),"OFFERING_NOT_FOUND");
     const lecturer=requireRow(get("Lecturers","lecturer_record_id",row.lecturer_record_id),"LECTURER_NOT_IN_TENANT");
     const membership=requireRow(get("Memberships","membership_id",lecturer.membership_id),"MEMBERSHIP_NOT_FOUND");
-    if(String(lecturer.user_id)!==String(row.lecturer_user_id)||String(membership.user_id)!==String(row.lecturer_user_id)||membership.membership_type!=="lecturer"||membership.membership_status!=="active"||lecturer.lecturer_status!=="active")throw new Error("LECTURER_MEMBERSHIP_INVALID");
+    if(String(membership.tenant_id)!==tenantId||String(lecturer.user_id)!==String(row.lecturer_user_id)||String(membership.user_id)!==String(row.lecturer_user_id)||membership.membership_type!=="lecturer"||membership.membership_status!=="active"||lecturer.lecturer_status!=="active")throw new Error("LECTURER_MEMBERSHIP_INVALID");
     const user=mainRepositoryFind_("Users","user_id",row.lecturer_user_id);
-    const centralMembership=mainRepositoryList_("LecturerAffiliations",{user_id:row.lecturer_user_id,tenant_id:getTenantIdFromDatabase_(db),status:"active"},2);
+    const centralMembership=mainRepositoryList_("LecturerAffiliations",{user_id:row.lecturer_user_id,tenant_id:tenantId,status:"active"},2);
     if(!user||user.account_status!=="active"||!centralMembership.length)throw new Error("LECTURER_NOT_AUTHORIZED");
     const roles=mainRepositoryList_("RoleAssignments",{user_id:row.lecturer_user_id,role_code:"LECTURER",scope_type:"tenant",scope_id:tenantId,assignment_status:"active"},10)
       .filter(function(x){return isRoleAssignmentCurrentlyActive_(x,Date.now());});
