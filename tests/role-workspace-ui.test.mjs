@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const html = fs.readFileSync(new URL('../gas/Index.html', import.meta.url), 'utf8');
+const client = fs.readFileSync(new URL('../gas/Client.js.html', import.meta.url), 'utf8');
+const styles = fs.readFileSync(new URL('../gas/Styles.html', import.meta.url), 'utf8');
+const script = client.match(/<script>([\\s\\S]*)<\\/script>/i)?.[1] || '';
+
+test('DigiClass client script has valid JavaScript syntax', () => {
+  assert.doesNotThrow(() => new vm.Script(script));
+});
+
+test('role-aware navigation covers all six DigiClass roles', () => {
+  for (const role of ['SUPER_ADMIN','CLASS_ADMIN','LECTURER','STUDENT','RECTORATE','DEAN']) {
+    assert.match(script, new RegExp(role + ':'));
+  }
+  assert.match(script, /function activeRole\\(\\)/);
+  assert.match(script, /function renderNavigation\\(\\)/);
+});
+
+test('session bearer is kept in memory and not persisted in browser storage', () => {
+  assert.match(client, /const state = \\{ token: ""/);
+  assert.doesNotMatch(client, /localStorage|sessionStorage|document\\.cookie/);
+  assert.match(script, /DigiClassWorkspace=\\{startSession:startSession\\}/);
+});
+
+test('login remains fail-closed while backend transport is disabled', () => {
+  assert.match(html, /id="loginButton"[^>]*disabled/);
+  assert.match(html, /Login sementara dikunci/);
+  assert.match(script, /Login belum diaktifkan oleh backend/);
+});
+
+test('workspace includes responsive navigation and dashboard containers', () => {
+  assert.match(html, /id="mainNav"/);
+  assert.match(html, /id="dashboardContent"/);
+  assert.match(styles, /@media\\(max-width:800px\\)/);
+  assert.match(styles, /@media\\(max-width:480px\\)/);
+});
