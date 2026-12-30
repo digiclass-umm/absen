@@ -344,3 +344,22 @@ test("runtime QR: presensi ganda dengan challenge baru ditolak dan challenge ked
   assert.equal(Number(studentChallenges[1].use_count),1);
   assert.equal(dbA.sheets.AttendanceRecords.rows().length,1);
 });
+
+test("runtime QR: dua submission bersamaan dengan challenge sama hanya menghasilkan satu presensi", async () => {
+  const {api,dbA} = harness();
+  const issued = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
+  const individual = api.exchangeAttendanceQrChallenge_("tenant-a","session-1",student,issued.qrToken);
+
+  const attempts = await Promise.allSettled([
+    Promise.resolve().then(() => api.submitQrAttendance_("tenant-a","session-1",student,individual.challengeToken)),
+    Promise.resolve().then(() => api.submitQrAttendance_("tenant-a","session-1",student,individual.challengeToken))
+  ]);
+
+  assert.equal(attempts.filter(result => result.status === "fulfilled").length,1);
+  assert.equal(attempts.filter(result => result.status === "rejected").length,1);
+  assert.equal(dbA.sheets.AttendanceRecords.rows().length,1);
+  const challenge = dbA.sheets.AttendanceChallenges.rows()
+    .find(row => row.student_user_id === "student-1");
+  assert.equal(challenge.challenge_status,"consumed");
+  assert.equal(Number(challenge.use_count),1);
+});
