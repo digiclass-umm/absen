@@ -273,3 +273,24 @@ test("runtime QR: membership aktif ganda ditolak sebelum challenge diterbitkan",
   );
   assert.equal(dbA.sheets.AttendanceChallenges.rows().filter(x => x.student_user_id === "student-1").length,0);
 });
+
+
+test("runtime QR: presensi ganda dengan challenge baru ditolak dan challenge kedua dikonsumsi", () => {
+  const {api,dbA} = harness();
+  const issued = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
+  const firstChallenge = api.exchangeAttendanceQrChallenge_("tenant-a","session-1",student,issued.qrToken);
+  assert.equal(api.submitQrAttendance_("tenant-a","session-1",student,firstChallenge.challengeToken).success,true);
+
+  const secondChallenge = api.exchangeAttendanceQrChallenge_("tenant-a","session-1",student,issued.qrToken);
+  assert.throws(
+    () => api.submitQrAttendance_("tenant-a","session-1",student,secondChallenge.challengeToken),
+    /ATTENDANCE_ALREADY_SUBMITTED/
+  );
+
+  const studentChallenges = dbA.sheets.AttendanceChallenges.rows()
+    .filter(row => row.student_user_id === "student-1");
+  assert.equal(studentChallenges.length,2);
+  assert.equal(studentChallenges[1].challenge_status,"consumed");
+  assert.equal(Number(studentChallenges[1].use_count),1);
+  assert.equal(dbA.sheets.AttendanceRecords.rows().length,1);
+});
