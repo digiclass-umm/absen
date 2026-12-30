@@ -278,3 +278,39 @@ function assertQuizAvailable_(quiz, nowMs) {
     throw new Error("RESOURCE_NOT_AVAILABLE");
   }
 }
+
+
+/** Student-safe quiz projection. Answer keys and explanations never leave the server. */
+function getStudentQuiz_(tenantId, quizId, actor) {
+  requireTenantActorPermission_(actor, "quiz.take", tenantId);
+  const db = getClassDatabaseForTenant_(tenantId);
+  const quiz = repositoryFindOne_(getRequiredSheet_(db, "Quizzes"), "quiz_id", quizId);
+  assertQuizAvailable_(quiz, Date.now());
+  assertStudentEligibleForOffering_(db, tenantId, actor.userId, quiz.offering_id);
+  const questions = repositoryList_(getRequiredSheet_(db, "QuizQuestions"), {quiz_id:quizId}, 500);
+  return {
+    quizId:quiz.quiz_id,
+    title:quiz.title,
+    instructions:quiz.instructions || "",
+    durationMinutes:Number(quiz.duration_minutes) || 30,
+    maxAttempts:Math.max(1, Number(quiz.max_attempts) || 1),
+    questions:questions.sort(function(a,b) {
+      return (Number(a.sequence_number)||0)-(Number(b.sequence_number)||0);
+    }).map(function(question) {
+      let options = [];
+      try {
+        const parsed = JSON.parse(question.options_json || "[]");
+        if (Array.isArray(parsed)) options = parsed;
+      } catch (ignored) {}
+      return {
+        questionId:question.question_id,
+        sequence:Number(question.sequence_number)||0,
+        type:question.question_type,
+        text:question.question_text,
+        options:options,
+        points:Number(question.points)||0,
+        required:String(question.is_required).toLowerCase()==="true"
+      };
+    })
+  };
+}
