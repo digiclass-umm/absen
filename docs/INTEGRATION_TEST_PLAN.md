@@ -41,7 +41,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia lingkungan GAS non-pr
 
 ## 5. Presensi QR tanpa geofence
 - [ ] Dosen membuka sesi yang menjadi penugasannya.
-- [ ] QR dinamis diterbitkan, memiliki masa berlaku, dan dapat diperbarui.
+- [ ] QR dinamis diterbitkan hanya untuk sesi aktif dan dosen yang ditugaskan; masa berlaku 45 detik, batas penggunaan 9.999 pertukaran, penghitung penggunaan diperbarui atomik, dan QR dapat diperbarui.
 - [ ] Mahasiswa memindai QR pada tenant dan sesi yang sesuai.
 - [ ] Challenge individual hanya dapat digunakan sekali dan kedaluwarsa sesuai kebijakan.
 - [ ] Alur presensi tidak meminta izin lokasi dan tidak bergantung pada GPS, radius, atau akurasi lokasi.
