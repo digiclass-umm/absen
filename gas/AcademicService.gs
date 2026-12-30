@@ -225,8 +225,8 @@ function validateAcademicRecord_(sheetName,record,headers,isPatch) {
   if(record.meeting_url&&!/^https?:\/\//i.test(String(record.meeting_url)))throw new Error("VALIDATION_FAILED");
   if(["AcademicEvents","AcademicHolidays"].indexOf(sheetName)>=0){
     const start=String(record.start_date||""),end=String(record.end_date||"");
-    if(start&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)||isNaN(Date.parse(start+"T00:00:00+09:00"))))throw new Error("VALIDATION_DATE");
-    if(end&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(end)||isNaN(Date.parse(end+"T00:00:00+09:00"))))throw new Error("VALIDATION_DATE");
+    if(start&&(!/^\d{4}-\d{2}-\d{2}$/.test(start)||isNaN(Date.parse(start+"T00:00:00+09:00"))))throw new Error("VALIDATION_DATE");
+    if(end&&(!/^\d{4}-\d{2}-\d{2}$/.test(end)||isNaN(Date.parse(end+"T00:00:00+09:00"))))throw new Error("VALIDATION_DATE");
     if(start&&end&&end<start)throw new Error("SCHEDULE_DATE_INVALID");
     if(record.publication_status&&["draft","published","cancelled"].indexOf(String(record.publication_status))<0)throw new Error("VALIDATION_PUBLICATION_STATUS");
   }
@@ -234,7 +234,7 @@ function validateAcademicRecord_(sheetName,record,headers,isPatch) {
     if(record.event_type&&["academic","registration","examination","orientation","meeting","ceremony","other"].indexOf(String(record.event_type))<0)throw new Error("VALIDATION_FAILED");
     if(record.target_type&&["tenant","class_group","role"].indexOf(String(record.target_type))<0)throw new Error("VALIDATION_FAILED");
     if(record.target_type==="class_group"&&!record.target_id)throw new Error("VALIDATION_FAILED");
-    ["start_time_local","end_time_local"].forEach(function(field){if(record[field]&&!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(record[field])))throw new Error("VALIDATION_FAILED");});
+    ["start_time_local","end_time_local"].forEach(function(field){if(record[field]&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(record[field])))throw new Error("VALIDATION_FAILED");});
   }
   if(sheetName==="AcademicHolidays"&&record.holiday_type&&["national","regional","institutional","academic"].indexOf(String(record.holiday_type))<0)throw new Error("VALIDATION_FAILED");
 
@@ -312,13 +312,14 @@ function getAcademicCalendar_(tenantId,filters,actor) {
       classGroupName:g.group_name||g.group_code||"",roomName:r.room_name||r.room_code||""};
   }).sort(function(a,b){return Date.parse(a.plannedStartAt)-Date.parse(b.plannedStartAt);});
 
+  const calendarGroupScope={};selected.forEach(function(x){if(x.class_group_id)calendarGroupScope[String(x.class_group_id)]=true;});
   const calendarSheetReady=!!db.getSheetByName("AcademicEvents")&&!!db.getSheetByName("AcademicHolidays");
   const canManageCalendar=classAdmin||roles.some(function(x){return x.role_code==="SUPER_ADMIN"&&x.scope_type==="institution";});
   const events=calendarSheetReady?repositoryList_(getRequiredSheet_(db,"AcademicEvents"),{},5000).filter(function(x){
     if(x.publication_status!=="published"&&!(canManageCalendar&&x.publication_status==="draft"))return false;
     if(from&&String(x.end_date)<from)return false;if(until&&String(x.start_date)>until)return false;
     if(x.target_type==="class_group"&&studentScope&&String(x.target_id)!==String(studentRow.class_group_id))return false;
-    if(x.target_type==="class_group"&&!studentScope&&lecturerScope)return false;
+    if(x.target_type==="class_group"&&lecturerScope&&!calendarGroupScope[String(x.target_id)])return false;
     if(x.target_type==="role"&&String(x.target_id)!=="ALL"&&roles.every(function(r){return r.role_code!==String(x.target_id);}))return false;
     return true;
   }).map(function(x){return {eventId:x.event_id,title:x.title,description:x.description||"",eventType:x.event_type,
