@@ -28,6 +28,7 @@ function tenantUpdateRecord_(tenantId,sheetName,keyValue,patch,actor,permission)
   const currentRow=repositoryFindOne_(getRequiredSheet_(db,sheetName),key,keyValue);
   if(!currentRow)throw new Error("RESOURCE_NOT_AVAILABLE");
   const merged=Object.assign({},currentRow,safe);
+  if(["AcademicEvents","AcademicHolidays"].indexOf(sheetName)>=0)validateAcademicRecord_(sheetName,merged,headers,false);
   validateAcademicRelationships_(db,sheetName,merged,keyValue);
   if(sheetName==="ClassSchedules")validateScheduleConflict_(db,merged,"schedule_id",keyValue);
   if(headers.indexOf("updated_at")>=0)safe.updated_at=new Date().toISOString(); repositoryWithLock_(function(){repositoryUpdateByKey_(getRequiredSheet_(db,sheetName),key,keyValue,safe);});
@@ -120,6 +121,10 @@ function validateAcademicRelationships_(db,sheetName,row,excludeId) {
   const tenantId=getTenantIdFromDatabase_(db);
   const get=function(name,key,value){return repositoryFindOne_(getRequiredSheet_(db,name),key,value);};
   const requireRow=function(value,code){if(!value)throw new Error(code||"RESOURCE_NOT_AVAILABLE");return value;};
+  if(sheetName==="AcademicEvents"){
+    if(row.target_type==="class_group")requireRow(get("ClassGroups","class_group_id",row.target_id),"CLASS_GROUP_NOT_FOUND");
+    if(row.target_type==="role"&&["ALL","STUDENT","LECTURER","CLASS_ADMIN","DEAN","RECTORATE"].indexOf(String(row.target_id||""))<0)throw new Error("VALIDATION_FAILED");
+  }
   if(sheetName==="ClassGroups"){
     requireRow(get("AcademicPeriods","period_id",row.period_id),"ACADEMIC_PERIOD_NOT_FOUND");
     if(row.homeroom_lecturer_user_id){
@@ -235,6 +240,7 @@ function validateAcademicRecord_(sheetName,record,headers,isPatch) {
     if(record.target_type&&["tenant","class_group","role"].indexOf(String(record.target_type))<0)throw new Error("VALIDATION_FAILED");
     if(record.target_type==="class_group"&&!record.target_id)throw new Error("VALIDATION_FAILED");
     ["start_time_local","end_time_local"].forEach(function(field){if(record[field]&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(record[field])))throw new Error("VALIDATION_FAILED");});
+    if(record.start_time_local&&record.end_time_local&&record.end_time_local<=record.start_time_local)throw new Error("VALIDATION_FAILED");
   }
   if(sheetName==="AcademicHolidays"&&record.holiday_type&&["national","regional","institutional","academic"].indexOf(String(record.holiday_type))<0)throw new Error("VALIDATION_FAILED");
 
