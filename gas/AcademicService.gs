@@ -408,11 +408,17 @@ function enableAcademicCalendarReminders_(tenantId,actor) {
   requireTenantActorPermission_(actor,"calendar.manage",tenantId);
   const db=getClassDatabaseForTenant_(tenantId);
   if(!db.getSheetByName("AcademicEventReminders"))throw new Error("CALENDAR_SCHEMA_NOT_READY");
+  const userProperties=PropertiesService.getUserProperties();
+  const propertyKey="DIGICLASS_CALENDAR_REMINDER_TENANTS";
+  let tenantIds=[];try{tenantIds=JSON.parse(userProperties.getProperty(propertyKey)||"[]");}catch(ignore){tenantIds=[];}
+  if(!Array.isArray(tenantIds))tenantIds=[];
+  const alreadyEnabled=tenantIds.indexOf(String(tenantId))>=0;
+  if(!alreadyEnabled){tenantIds.push(String(tenantId));userProperties.setProperty(propertyKey,JSON.stringify(tenantIds));}
   const triggers=ScriptApp.getProjectTriggers();
   const existing=triggers.some(function(t){return t.getHandlerFunction()==="sendAcademicCalendarReminders_";});
   if(!existing)ScriptApp.newTrigger("sendAcademicCalendarReminders_").timeBased().everyDays(1).atHour(8).inTimezone("Asia/Jayapura").create();
   writeTenantAudit_(db,actor.userId,"ENABLE_ACADEMIC_EVENT_REMINDERS","AcademicCalendar","daily-08-wit","success");
-  return {enabled:true,alreadyEnabled:existing,schedule:"Setiap hari pukul 08.00 WIT",timezone:"Asia/Jayapura"};
+  return {enabled:true,alreadyEnabled:alreadyEnabled&&existing,schedule:"Setiap hari pukul 08.00 WIT",timezone:"Asia/Jayapura"};
 }
 
 /** Trigger worker: sends one email reminder the day before each published event. */
@@ -420,7 +426,10 @@ function sendAcademicCalendarReminders_() {
   const today=Utilities.formatDate(new Date(),"Asia/Jayapura","yyyy-MM-dd");
   const tomorrowDate=new Date(today+"T12:00:00+09:00");tomorrowDate.setDate(tomorrowDate.getDate()+1);
   const tomorrow=Utilities.formatDate(tomorrowDate,"Asia/Jayapura","yyyy-MM-dd");
-  const tenants=mainRepositoryList_("TenantDirectory",{tenant_status:"active"},5000);
+  const userProperties=PropertiesService.getUserProperties();
+  let tenantIds=[];try{tenantIds=JSON.parse(userProperties.getProperty("DIGICLASS_CALENDAR_REMINDER_TENANTS")||"[]");}catch(ignore){tenantIds=[];}
+  if(!Array.isArray(tenantIds)||!tenantIds.length)return {tenants:0,events:0,sent:0,skipped:0,failed:0};
+  const tenants=mainRepositoryList_("TenantDirectory",{tenant_status:"active"},5000).filter(function(t){return tenantIds.indexOf(String(t.tenant_id))>=0;});
   const summary={tenants:0,events:0,sent:0,skipped:0,failed:0};
   tenants.forEach(function(tenant){
     const tenantId=String(tenant.tenant_id||"");
@@ -476,7 +485,7 @@ function getAcademicEventReminderRecipients_(tenantId,event) {
     const offerings=repositoryList_(getRequiredSheet_(db,"CourseOfferings"),{class_group_id:groupId},1000);
     const offeringIds={};offerings.forEach(function(x){offeringIds[String(x.offering_id)]=true;});
     repositoryList_(getRequiredSheet_(db,"TeachingAssignments"),{assignment_status:"active"},3000).forEach(function(x){
-      if(offeringIds[String(x.offering_id)])userIds[String(x.lecturer_user_id)]=true;
+      if(offeringIds[String(x.offering_id)]&&(!x.valid_from||Date.parse(x.valid_from)<=Date.now())&&(!x.valid_until||Date.parse(x.valid_until)>=Date.now()))userIds[String(x.lecturer_user_id)]=true;
     });
   }else{
     mainRepositoryList_("RoleAssignments",{scope_type:"tenant",scope_id:tenantId,assignment_status:"active"},5000)
