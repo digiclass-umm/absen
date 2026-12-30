@@ -372,12 +372,14 @@ function initializeAcademicCalendarSchema_(tenantId,actor) {
   });
 }
 function createAcademicCalendarRecord_(tenantId,recordType,record,actor) {
+  requireTenantActorPermission_(actor,"calendar.manage",tenantId);
   const sheet=recordType==="event"?"AcademicEvents":recordType==="holiday"?"AcademicHolidays":"";
   if(!sheet)throw new Error("ENTITY_NOT_SUPPORTED");
   if(!getClassDatabaseForTenant_(tenantId).getSheetByName(sheet))throw new Error("CALENDAR_SCHEMA_NOT_READY");
   return tenantCreateRecord_(tenantId,sheet,record,actor,"calendar.manage");
 }
 function updateAcademicCalendarRecord_(tenantId,recordType,keyValue,patch,actor) {
+  requireTenantActorPermission_(actor,"calendar.manage",tenantId);
   const sheet=recordType==="event"?"AcademicEvents":recordType==="holiday"?"AcademicHolidays":"";
   if(!sheet)throw new Error("ENTITY_NOT_SUPPORTED");
   if(!getClassDatabaseForTenant_(tenantId).getSheetByName(sheet))throw new Error("CALENDAR_SCHEMA_NOT_READY");
