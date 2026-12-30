@@ -16,7 +16,7 @@ Tanggal pencatatan: 30 Desember 2026
 ## Modul GAS tersedia di repository
 - Fondasi skema dan provisioning: `MainDatabase.gs`, `ClassDatabase.gs`, `TenantProvisioningService.gs`.
 - Repository: `RepositoryCore.gs`, `DatabaseMainRepository.gs`, `DatabaseClassRepository.gs`.
-- Identitas, autentikasi, sesi, dan izin: `AccountManagementService.gs`, `AdminBootstrapService.gs`, `AuthService.gs`, `SessionService.gs`, `AuthorizationService.gs`, `AuthRateLimitService.gs`.
+- Identitas, autentikasi, sesi, dan izin: `AccountManagementService.gs` (termasuk recovery credential), `AdminBootstrapService.gs`, `AuthService.gs`, `SessionService.gs`, `AuthorizationService.gs`, `AuthRateLimitService.gs`.
 - Membership: `MembershipService.gs`.
 - Akademik: `AcademicService.gs`.
 - Presensi GPS: `AttendanceService.gs`.
@@ -45,7 +45,7 @@ Tanggal pencatatan: 30 Desember 2026
 
 ## Validasi otomatis
 - Ditambahkan `scripts/validate-project.mjs` untuk memeriksa sintaks file GAS, permukaan fungsi publik, resolusi helper, jumlah/keunikan skema, target router, dan penguncian autentikasi.
-- Ditambahkan unit test pada `tests/attendance-geometry.test.mjs`, `tests/learning-workflows.test.mjs`, `tests/authorization-scope.test.mjs`, `tests/central-atomic-repository.test.mjs`, `tests/credential-lifecycle.test.mjs`, `tests/session-credential-version.test.mjs`, `tests/admin-bootstrap.test.mjs`, dan `services/auth-broker/security.test.mjs` untuk geofence, jendela tugas/kuis, scope tenant/institusi/fakultas, serta tanda tangan broker autentikasi.
+- Ditambahkan unit test pada `tests/attendance-geometry.test.mjs`, `tests/learning-workflows.test.mjs`, `tests/authorization-scope.test.mjs`, `tests/central-atomic-repository.test.mjs`, `tests/credential-lifecycle.test.mjs`, `tests/session-credential-version.test.mjs`, `tests/admin-bootstrap.test.mjs`, `tests/account-recovery.test.mjs`, dan `services/auth-broker/security.test.mjs` untuk geofence, jendela tugas/kuis, scope tenant/institusi/fakultas, serta tanda tangan broker autentikasi.
 - Presensi kini mengulang validasi sesi, membership, mahasiswa, offering, ruangan, akurasi GPS, dan geofence di dalam lock yang sama dengan pengecekan duplikasi, pencatatan, serta konsumsi challenge. Pembukaan sesi dan penerbitan challenge juga memeriksa ulang status sesi di dalam lock.
 - Alur tugas/kuis kini memvalidasi membership tenant dan kelompok kelas, menghitung versi submission serta nomor attempt di dalam lock, memeriksa ulang deadline, mencegah jawaban ganda, membatasi grading dosen pada offering yang ditugaskan, dan mengikuti enum status yang ditetapkan pada skema.
 - Audit kontrak scope menemukan ketidaksesuaian penggunaan nilai `class` dengan enum skema RoleAssignments. Seluruh assignment tenant dan pemeriksaan layanan diselaraskan menjadi `tenant`; Dekan menggunakan `faculty` dan Rektorat/Admin Utama menggunakan `institution`.
@@ -55,7 +55,7 @@ Tanggal pencatatan: 30 Desember 2026
 - Provisioning credential memakai row reservasi reset_required dan dapat dilanjutkan setelah timeout provider; penulisan reservasi dilakukan langsung di dalam lock untuk menghindari nested ScriptLock. Aktivasi akun menolak jika credential aktif atau role assignment yang masih berlaku belum tersedia.
 - Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
-- GitHub Actions terakhir berhasil pada commit `f83e3f54d1d69f2da643c41850dc6ceea0215b52` (run 112): instalasi 231 dependency broker berhasil, 33 unit test lulus, 53 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup seluruh file GAS dan JavaScript broker.
+- GitHub Actions terakhir berhasil pada commit `f83e3f54d1d69f2da643c41850dc6ceea0215b52` (run 112): instalasi 231 dependency broker berhasil, 37 unit test lulus, 53 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup seluruh file GAS dan JavaScript broker.
 
 ## Autentikasi eksternal
 - Keputusan arsitektur tercatat pada `docs/ADR_EXTERNAL_AUTH_BROKER.md`: Firebase Authentication sebagai verifier, melalui broker Cloud Run yang hanya menerima permintaan HMAC bertimestamp dan nonce unik.
@@ -72,6 +72,14 @@ Tanggal pencatatan: 30 Desember 2026
 - Proses membuat/melanjutkan identitas, role SUPER_ADMIN pada scope institusi, reservasi credential, dan aktivasi akun secara fail-closed; akun wajib mengganti PIN pada login pertama.
 - Runbook operator: `docs/ADMIN_BOOTSTRAP_RUNBOOK.md`. Tes validasi input dan batas privat: `tests/admin-bootstrap.test.mjs`.
 - Bootstrap belum dijalankan; tidak ada akun, credential, resource cloud, Spreadsheet, atau deployment yang dibuat/diubah pada lingkungan aktif.
+
+
+## Pemulihan akun
+- Ditambahkan aksi API `account.recoverCredential`, hanya tersedia bagi SUPER_ADMIN melalui permission `account.recover` pada scope institusi yang sama.
+- Service memastikan target akun berada pada institusi yang diminta, hanya ada satu identifier aktif dan satu credential Firebase aktif, serta memvalidasi kebijakan PIN/password sementara.
+- Semua sesi DigiClass dicabut sebelum broker menerima credential sementara. Credential wajib diganti pada login berikutnya; secret sementara tidak disimpan di Spreadsheet dan tidak dikembalikan pada respons API.
+- Tindakan dicatat ke AuditLog sebagai `ACCOUNT_CREDENTIAL_RECOVERED`; pengiriman credential sementara ke pemilik akun dilakukan operator melalui kanal terpisah yang tepercaya.
+- Pengujian pemulihan mencakup izin, ambiguitas identitas/credential, kebijakan secret, dan invalidasi sesi.
 
 ## Batas kesiapan
 - Login masih **fail-closed**: broker belum dikonfigurasi di Script Properties dan transport sesi browser belum disetujui/diuji. Tidak ada fallback SHA-256/HMAC yang tidak layak untuk password/PIN.
