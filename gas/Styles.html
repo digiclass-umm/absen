@@ -79,4 +79,11 @@ input{width:100%;border:1px solid rgba(150,184,222,.2);border-radius:10px;paddin
 .calendar-entry-form button{grid-column:1/-1;min-height:42px}
 .calendar-management-card .muted-text{margin:0;color:#91a9c4;font-size:10px;line-height:1.5}
 @media(max-width:420px){.calendar-entry-form{grid-template-columns:1fr}}
+
+.calendar-management-row{align-items:center;gap:10px}
+.calendar-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.calendar-row-actions .secondary-button,.calendar-row-actions .danger-button{padding:7px 9px;font-size:9px;white-space:nowrap}
+.danger-button{border:1px solid rgba(255,112,130,.3);background:rgba(125,35,53,.28);color:#ffb3bf;border-radius:9px;padding:8px 11px;font-size:10px;font-weight:700;cursor:pointer}
+.calendar-field input[type="checkbox"]{width:18px;height:18px;accent-color:#43c5e8}
+@media(max-width:420px){.calendar-management-row{align-items:flex-start;flex-direction:column}.calendar-row-actions{justify-content:flex-start}}
 </style>
