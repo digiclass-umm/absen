@@ -26,7 +26,6 @@ function openAttendanceSession_(tenantId, sessionId, actor, openMinutes) {
     });
   });
   writeTenantAudit_(db, actor.userId, "ATTENDANCE_SESSION_OPEN", "session", sessionId, "success");
-  try { notifyAttendanceSessionOpened_(tenantId,initial); } catch(notificationError) {}
   return { success: true, closesAt: close.toISOString() };
 }
 
@@ -119,8 +118,47 @@ function submitGeofenceAttendance_(tenantId, sessionId, actor, position, challen
   });
 
   writeTenantAudit_(db, actor.userId, "ATTENDANCE_SUBMITTED", "attendance", record.attendance_id, "success");
-  try { notifyAttendanceSubmitted_(tenantId,initialSession,record); } catch(notificationError) {}
   return { success: true, status: "present", submittedAt: now };
+}
+
+
+/** Lecturer-only attendance roster and session recap for an assigned offering. */
+function getLecturerSessionAttendance_(tenantId,sessionId,actor) {
+  requireTenantActorPermission_(actor,"attendance.read_class",tenantId);
+  const db=getClassDatabaseForTenant_(tenantId);
+  const session=repositoryFindOne_(getRequiredSheet_(db,"ClassSessions"),"session_id",sessionId);
+  if(!session)throw new Error("SESSION_NOT_FOUND");
+  assertLecturerAssignedToSession_(db,session,actor.userId);
+  const offering=repositoryFindOne_(getRequiredSheet_(db,"CourseOfferings"),"offering_id",session.offering_id);
+  if(!offering)throw new Error("OFFERING_NOT_FOUND");
+  const memberships=repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:tenantId,membership_status:"active"},5000);
+  const membershipByUser={};memberships.forEach(function(m){membershipByUser[String(m.user_id)]=m;});
+  const students=repositoryList_(getRequiredSheet_(db,"Students"),{class_group_id:offering.class_group_id,enrollment_status:"active"},5000);
+  const users=mainRepositoryList_("Users",{}),userById={};
+  users.forEach(function(user){userById[String(user.user_id)]=user;});
+  const records=repositoryList_(getRequiredSheet_(db,"AttendanceRecords"),{session_id:sessionId},5000);
+  const recordByUser={};records.forEach(function(record){recordByUser[String(record.student_user_id)]=record;});
+  const summary={present:0,excused:0,unexcused:0,total:0};
+  const roster=[];
+  students.forEach(function(student){
+    const membership=membershipByUser[String(student.user_id)];
+    if(!membership||String(student.membership_id)!==String(membership.membership_id))return;
+    const user=userById[String(student.user_id)]||{};
+    if(user.account_status!=="active")return;
+    const record=recordByUser[String(student.user_id)]||null;
+    const raw=String(record&&record.attendance_status||"").toLowerCase();
+    let category="unexcused",label="Tanpa Keterangan";
+    if(["present","late","hadir","terlambat"].indexOf(raw)>=0){category="present";label="Hadir";summary.present++;}
+    else if(["excused","sick","permission","izin","sakit"].indexOf(raw)>=0){category="excused";label="Izin/Sakit";summary.excused++;}
+    else {summary.unexcused++;}
+    summary.total++;
+    roster.push({studentUserId:student.user_id,studentName:user.preferred_name||user.full_name||"Mahasiswa",
+      studentNumber:student.student_number||"",status:record?raw:"unrecorded",statusLabel:label,category:category,
+      submittedAt:record&&record.submitted_at||""});
+  });
+  roster.sort(function(x,y){return x.studentName.localeCompare(y.studentName);});
+  return {sessionId:session.session_id,sessionTitle:session.session_title||session.session_id,
+    summary:summary,students:roster};
 }
 
 function issueAttendanceChallenge_(tenantId, sessionId, actor) {
