@@ -94,3 +94,25 @@ function reviewStudentMembership_(requestId,decision,tenantId,actor,note) {
     throw new Error("MEMBERSHIP_APPROVAL_NEEDS_RECONCILIATION");
   }
 }
+
+
+/** Return only reviewable membership request fields inside the caller's tenant. */
+function listMembershipRequests_(tenantId, actor) {
+  requireTenantActorPermission_(actor, "membership.read", tenantId);
+  const rows = mainRepositoryList_("MembershipRequests", {tenant_id:tenantId}, 5000);
+  return rows.filter(function(row) {
+    return ["pending","provisioning","needs_reconciliation"].indexOf(String(row.request_status || "")) >= 0;
+  }).map(function(row) {
+    return {
+      requestId:row.request_id,
+      fullName:row.full_name,
+      studentNumber:row.student_number,
+      email:row.email,
+      status:row.request_status,
+      createdAt:row.created_at,
+      updatedAt:row.updated_at
+    };
+  }).sort(function(a,b) {
+    return (Date.parse(a.createdAt || "") || 0) - (Date.parse(b.createdAt || "") || 0);
+  });
+}
