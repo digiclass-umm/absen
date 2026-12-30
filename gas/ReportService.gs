@@ -55,6 +55,37 @@ function exportAttendanceSummary_(tenantId,sessionId,actor) {
   return {fileName:"attendance-"+sessionId+".csv",mimeType:"text/csv",content:csv};
 }
 function csvCell_(value) { const s=String(value==null?"":value); return '"' + s.replace(/"/g,'""') + '"'; }
+/** Export the same server-scoped academic summary shown in the workspace. */
+function exportAcademicSummary_(tenantId,filters,actor) {
+  requireTenantActorPermission_(actor,"report.export",tenantId);
+  const summary=getAcademicSummaryReport_(tenantId,filters,actor);
+  const rows=[
+    ["Jenis","Nama/Label","Jumlah","Keterangan"],
+    ["Ringkasan","Mahasiswa aktif",summary.totals.students,""],
+    ["Ringkasan","Dosen ditugaskan",summary.totals.lecturers,""],
+    ["Ringkasan","Mata kuliah",summary.totals.courses,""],
+    ["Ringkasan","Penawaran",summary.totals.offerings,""],
+    ["Ringkasan","Sesi",summary.totals.sessions,""],
+    ["Ringkasan","Presensi tercatat",summary.totals.attendanceRecords,""],
+    ["Presensi","Hadir",summary.attendance.present,""],
+    ["Presensi","Terlambat",summary.attendance.late,""],
+    ["Presensi","Izin",summary.attendance.excused,""],
+    ["Presensi","Status lain",summary.attendance.other,""],
+    ["Penawaran","Nama penawaran","Jumlah sesi / presensi","Mata kuliah • Kelas"]
+  ];
+  (summary.byOffering||[]).forEach(function(item){
+    rows.push(["Penawaran",item.offeringName,String(item.sessionCount)+" / "+String(item.attendanceRecords),
+      [item.courseName,item.classGroupName].filter(Boolean).join(" • ")]);
+  });
+  const csv="\\uFEFF"+rows.map(function(row){return row.map(csvSafeCell_).join(",");}).join("\\r\\n");
+  return {fileName:"laporan-akademik-"+new Date().toISOString().slice(0,10)+".csv",mimeType:"text/csv;charset=utf-8",content:csv};
+}
+function csvSafeCell_(value) {
+  let s=String(value==null?"":value);
+  if(/^[\\s\\u0000-\\u001f]*[=+@-]/.test(s))s="'"+s;
+  return csvCell_(s);
+}
+
 /** Admin Kelas may view tenant reports; lecturers are limited to assigned offerings. */
 function assertAttendanceReportAccess_(db,session,tenantId,userId) {
   const snapshot = getUserAuthorizationSnapshot_(userId);
