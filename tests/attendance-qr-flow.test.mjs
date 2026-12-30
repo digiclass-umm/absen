@@ -34,3 +34,36 @@ test("token QR bukan bukti presensi dan route penukaran terdaftar", () => {
   assert.match(attendance, /validation_method: "GPS_GEOFENCE_CHALLENGE"/);
   assert.match(attendance, /function consumeAttendanceChallenge_/);
 });
+
+
+const client = fs.readFileSync(new URL("../gas/Client.js.html", import.meta.url), "utf8");
+
+test("Pemindai kamera QR mahasiswa memiliki fallback manual dan kontrol berhenti", () => {
+  const start = client.indexOf("function renderStudentAttendance");
+  const end = client.indexOf("function startSession", start);
+  const body = client.slice(start, end);
+  assert.match(body, /Tempel isi QR presensi/);
+  assert.match(body, /Hentikan kamera/);
+  assert.match(body, /role",\s*"status"/);
+  assert.match(body, /maxLength=4096/);
+});
+
+test("Siklus kamera QR dihentikan saat navigasi, logout, pemindaian sukses, dan error", () => {
+  assert.match(client, /function stopQrCamera\(\)/);
+  assert.match(client, /cancelAnimationFrame\(state\.qrCameraFrame\)/);
+  assert.match(client, /state\.qrCameraStream\.getTracks\(\)\.forEach\(function\(track\)\{track\.stop\(\);\}\)/);
+  assert.match(client, /function renderPage\(\)\s*\{\s*stopQrCamera\(\)/);
+  assert.match(client, /logoutButton.*stopQrCamera\(\)/);
+  assert.match(client, /if\(!window\.isSecureContext\)/);
+});
+
+test("QR kamera tetap memakai pertukaran token mahasiswa dan validasi GPS server", () => {
+  const start = client.indexOf("function processStudentQr");
+  const end = client.indexOf("function stopQrCamera", start);
+  const body = client.slice(start, end);
+  assert.match(body, /attendance\.exchangeQr/);
+  assert.match(body, /attendance\.submit/);
+  assert.match(body, /navigator\.geolocation\.getCurrentPosition/);
+  assert.match(body, /challengeToken:r\.data\.challengeToken/);
+  assert.match(body, /tenantId:state\.tenantId/);
+});
