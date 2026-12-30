@@ -278,11 +278,11 @@ const DigiClassApi = {
         }).catch(function(err){migrationStatus.textContent="Persiapan gagal: "+err.message;})
           .finally(function(){migrateButton.disabled=false;});
       },"secondary-button");
-      reminderButtonRef=actionButton("Aktifkan pengingat email harian (08.00 WIT)",function(){
+      reminderButtonRef=actionButton("Aktifkan pengingat email harian (sekitar 08.00 WIT)",function(){
         reminderButtonRef.disabled=true;
         api("academic.calendar.reminders.enable",{tenantId:state.tenantId}).then(function(r){
           if(!r||!r.success)throw new Error(r&&r.error||"REMINDER_ENABLE_FAILED");
-          reminderStatus.textContent=r.data.alreadyEnabled?"Pengingat otomatis sudah aktif.":"Pengingat otomatis aktif. Email dikirim sehari sebelum kegiatan, pukul 08.00 WIT.";
+          reminderStatus.textContent=r.data.alreadyEnabled?"Pengingat otomatis sudah aktif.":"Pengingat otomatis aktif. Email dikirim sehari sebelum kegiatan, sekitar pukul 08.00 WIT.";
         }).catch(function(err){reminderStatus.textContent="Pengingat belum aktif: "+err.message;})
           .finally(function(){reminderButtonRef.disabled=false;});
       },"secondary-button");
