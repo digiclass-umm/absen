@@ -22,3 +22,8 @@ test("lecturers can publish learning resources and students can submit assignmen
 test("learning workspace is connected to lecturer and student content menu", () => {
   assert.match(client, /state\.activePage==="content" && \["LECTURER","STUDENT"\]/);
 });
+
+test("material links use the Database Kelas resource_uri field", () => {
+  assert.match(client, /material\.resource_uri/);
+  assert.doesNotMatch(client, /material\.attachment_uri/);
+});
