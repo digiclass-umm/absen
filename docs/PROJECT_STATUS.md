@@ -203,3 +203,11 @@ Tanggal pencatatan: 30 Desember 2026
 - Kartu ringkasan tidak lagi menampilkan label "Sesi Terverifikasi" statis yang dapat disalahartikan sebagai angka operasional. Diganti dengan konteks role, ruang lingkup, dan zona waktu WIT.
 - Tata letak pintasan menggunakan grid responsif yang menyesuaikan layar mobile dan desktop.
 - Tes dashboard diperbarui; GitHub Actions berhasil pada commit `56ce1783eb7ca7fd29b0968e4e1a29cb6f998dea`: 106 unit test lulus, 0 gagal.
+
+
+## Pembatasan daftar akademik dosen
+- Pembacaan melalui endpoint generik `academic.list` kini menerapkan scope server-side untuk akun yang hanya memiliki peran LECTURER pada tenant terkait.
+- Data dibatasi ke penugasan mengajar aktif dan masa berlaku penugasan; relasi ke mata kuliah, kelas, periode, jadwal, sesi, materi, tugas, kuis, dan ruang diturunkan dari offering yang ditugaskan.
+- Jenis entitas yang belum memiliki aturan scope eksplisit ditolak untuk dosen-only (deny by default); filter dari browser tidak dianggap sebagai otorisasi.
+- Pengguna dengan peran kewenangan lebih luas tetap mengikuti pemeriksaan scope/permission yang sudah ada.
+- Pengujian GitHub Actions: workflow validasi berhasil pada commit `6997b8c14fb4dc282881c3b9d9d046e3ac53a6fb`.
