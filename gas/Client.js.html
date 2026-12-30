@@ -190,7 +190,7 @@ const DigiClassApi = {
           left.append(title,detail);summary.appendChild(left);list.appendChild(summary);
           const detailList=document.createElement("div");detailList.className="empty-state";detailList.hidden=true;
           if(!rows.length) detailList.textContent="Belum ada catatan presensi.";
-          else detailList.textContent=rows.map(function(row){return String(row.studentUserId||"Mahasiswa")+" — "+String(row.status||"—")+" — "+String(row.submittedAt||"");}).join("\\n");
+          else detailList.textContent=rows.map(function(row){return String(row.studentUserId||"Mahasiswa")+" — "+String(row.status||"—")+" — "+String(row.submittedAt||"");}).join("\n");
           const toggle=actionButton("Lihat rincian",function(){detailList.hidden=!detailList.hidden;toggle.textContent=detailList.hidden?"Lihat rincian":"Tutup rincian";},"secondary-button");
           list.append(toggle,detailList);
         });
@@ -198,7 +198,9 @@ const DigiClassApi = {
     }).catch(function(err){list.replaceChildren(makeEmpty("Rekap belum dapat dimuat: "+err.message));});
   }
 
-    if (state.activePage==="reports" && ["LECTURER","CLASS_ADMIN","SUPER_ADMIN","RECTORATE","DEAN"].indexOf(role)>=0 && state.tenantId) {\n      renderAttendanceReports(host);\n    } else if (state.activePage==="attendance" && role==="LECTURER") {
+    if (state.activePage==="reports" && ["LECTURER","CLASS_ADMIN","SUPER_ADMIN","RECTORATE","DEAN"].indexOf(role)>=0 && state.tenantId) {
+      renderAttendanceReports(host);
+    } else if (state.activePage==="attendance" && role==="LECTURER") {
       renderLecturerAttendance(host);
     } else if (state.activePage==="attendance" && role==="STUDENT") {
       renderStudentAttendance(host);
