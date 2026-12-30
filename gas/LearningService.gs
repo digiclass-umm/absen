@@ -20,7 +20,13 @@ function publishLearningResource_(tenantId, sheetName, id, status, actor) {
     requireTenantActorPermission_(actor,"announcement.manage",tenantId);
   } else {
     requireTenantActorPermission_(actor,"content.manage",tenantId);
-    if(actor.roleCode==="LECTURER"||actor.role_code==="LECTURER")assertLecturerAssignedToOffering_(db,current.offering_id,actor.userId);
+    const tenant=mainRepositoryFind_("TenantDirectory","tenant_id",tenantId);
+    const assignments=getUserAuthorizationSnapshot_(actor.userId).assignments||[];
+    const hasAdminScope=assignments.some(function(a){
+      return (a.role_code==="CLASS_ADMIN"&&a.scope_type==="tenant"&&String(a.scope_id)===String(tenantId))||
+        (a.role_code==="SUPER_ADMIN"&&a.scope_type==="institution"&&tenant&&String(a.scope_id)===String(tenant.institution_id));
+    });
+    if(!hasAdminScope)assertLecturerAssignedToOffering_(db,current.offering_id,actor.userId);
   }
   if(sheetName==="Quizzes"&&status==="published"){
     const questions=repositoryList_(getRequiredSheet_(db,"QuizQuestions"),{quiz_id:id},500);
