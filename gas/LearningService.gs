@@ -378,7 +378,7 @@ function createQuiz_(tenantId, input, actor) {
     quiz_id:Utilities.getUuid(),offering_id:offeringId,title:title,instructions:instructions,
     version_number:1,available_from:String(input.availableFrom||""),available_until:String(input.availableUntil||""),
     duration_minutes:duration,max_attempts:attempts,shuffle_questions:false,shuffle_options:false,
-    result_release_policy:"manual",max_score:maxScore,quiz_status:"draft",created_by:actor.userId,
+    result_release_policy:"after_grading",max_score:maxScore,quiz_status:"draft",created_by:actor.userId,
     published_at:"",created_at:now,updated_at:now
   };
   repositoryWithLock_(function(){repositoryAppend_(getRequiredSheet_(db,"Quizzes"),quiz);});
@@ -473,4 +473,22 @@ function gradeQuizAttempt_(tenantId,attemptId,score,feedback,actor) {
   });
   writeTenantAudit_(db,actor.userId,"QUIZ_ATTEMPT_GRADED","quiz_attempt",attemptId,"success");
   return {attemptId:attemptId,score:numeric,gradedAt:now};
+}
+
+
+/** Student can read only their own released, lecturer-graded quiz results. */
+function getMyQuizResults_(tenantId,actor) {
+  requireTenantActorPermission_(actor,"quiz.read_own_result",tenantId);
+  const db=getClassDatabaseForTenant_(tenantId);
+  const quizzes=repositoryList_(getRequiredSheet_(db,"Quizzes"),{},5000);
+  const quizById={};quizzes.forEach(function(q){quizById[String(q.quiz_id)]=q;});
+  const attempts=repositoryList_(getRequiredSheet_(db,"QuizAttempts"),{student_user_id:actor.userId},5000);
+  return attempts.filter(function(attempt){
+    const quiz=quizById[String(attempt.quiz_id)];
+    return quiz&&quiz.result_release_policy==="after_grading"&&attempt.attempt_status==="graded";
+  }).map(function(attempt){
+    const quiz=quizById[String(attempt.quiz_id)];
+    return {attemptId:attempt.attempt_id,quizTitle:quiz.title,attemptNumber:attempt.attempt_number,
+      score:Number(attempt.final_score)||0,maxScore:Number(quiz.max_score)||100,gradedAt:attempt.graded_at};
+  }).sort(function(a,b){return (Date.parse(b.gradedAt)||0)-(Date.parse(a.gradedAt)||0);});
 }
