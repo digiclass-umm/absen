@@ -19,7 +19,7 @@ test("academic workspace exposes core tenant entities and uses the secured API",
   assert.match(client, /loadTenantList\(selector\.value\)/);
   assert.match(client, /spec\[2\]==="lookup"/);
   assert.match(client, /Pilih dosen/);
-  assert.match(client, /Pilih penawaran mata kuliah/);
+  assert.match(client, /offering_id:\["CourseOfferings","offering_id"\]/);
 
 });
 
