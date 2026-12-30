@@ -86,7 +86,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia lingkungan GAS non-pr
 - Kegagalan tidak meninggalkan data ganda atau status setengah jadi yang tidak dapat direkonsiliasi.
 
 ## 10. Batas saat ini
-Login masih fail-closed sampai transport broker dan konfigurasi lingkungan disiapkan. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions menjalankan 152 tes otomatis, termasuk simulasi runtime alur QR AttendanceService dan rekap presensi dosen dengan penyimpanan tiruan, selain validasi sintaks dan kontrak statis. Simulasi ini bukan pengganti pengujian pada runtime Google Apps Script dan integrasi broker.
+Login masih fail-closed sampai transport broker dan konfigurasi lingkungan disiapkan. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions menjalankan 155 tes otomatis, termasuk simulasi runtime alur QR AttendanceService dan rekap presensi dosen dengan penyimpanan tiruan, pemeriksaan batas akses mahasiswa, privasi metadata lokasi, serta kontrak tanpa notifikasi saat presensi. Simulasi ini bukan pengganti pengujian pada runtime Google Apps Script dan integrasi broker.
 
 
 ## Matriks integrasi presensi — penguatan berikutnya
@@ -94,13 +94,13 @@ Pengujian kontrak repository kini juga memeriksa batas kewenangan koreksi presen
 
 Sebelum uji runtime non-produksi, jalankan skenario tambahan berikut:
 - [ ] Dosen yang ditugaskan dapat membaca rekap sesi; dosen tanpa penugasan ditolak.
-- [ ] Mahasiswa, termasuk mahasiswa dari tenant lain, tidak dapat memanggil endpoint rekap dosen.
+- [x] Simulasi runtime memastikan mahasiswa dengan izin presensi sendiri tidak dapat memanggil fungsi rekap dosen; pembatasan tenant/penugasan juga diuji.
 - [ ] Membership tenant aktif, enrollment kelas aktif, dan akun pusat aktif menjadi syarat roster.
 - [ ] Satu mahasiswa tanpa catatan presensi dihitung sebagai tanpa keterangan; status terlambat masuk kategori hadir.
 - [ ] Status izin/sakit masuk kategori excused; status tak dikenal tidak boleh dihitung hadir.
 - [ ] Membership, record mahasiswa aktif, atau catatan presensi ganda membuat rekap gagal tertutup dengan `ATTENDANCE_ROSTER_INCONSISTENT`.
-- [ ] Rekap tidak mengembalikan koordinat GPS mentah atau metadata lokasi sensitif.
-- [ ] Pastikan tidak ada notifikasi ketika sesi dibuka atau ketika presensi mahasiswa berhasil dikirim.
+- [x] Simulasi runtime memastikan rekap tidak mengembalikan koordinat GPS mentah atau metadata lokasi sensitif.
+- [x] Tes kontrak memastikan pembukaan sesi dan pengiriman presensi tidak memanggil fungsi notifikasi.
 - [ ] Koreksi presensi ditunda dari uji operasional sampai tersedia workflow backend tervalidasi, alasan wajib, audit trail, dan pengujian otorisasi SUPER_ADMIN.
 
 Batas pengujian: pemeriksaan ini adalah tes kontrak/source-level yang berjalan di CI. Skenario role/session/data nyata tetap memerlukan lingkungan GAS non-produksi dan akun uji; jangan menandainya lulus berdasarkan tes statis.
