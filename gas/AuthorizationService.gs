@@ -8,23 +8,19 @@ const ROLE_PERMISSION_MAP_ = {
     "membership.read","membership.approve","membership.reject","membership.revoke",
     "course.read","course.manage","schedule.read","schedule.manage",
     "attendance.session.open","attendance.session.close","attendance.read_class","attendance.correct","attendance.export",
-    "content.read","content.manage","announcement.manage","report.read","report.export","audit.read","security.manage"
-  ],
+    "content.read","content.manage","announcement.manage","report.read","report.export","audit.read","security.manage", "notification.read"],
   CLASS_ADMIN: [
     "class.read","membership.read","membership.approve","membership.reject","membership.revoke",
     "course.read","course.manage","schedule.read","schedule.manage","calendar.manage","attendance.read_class",
-    "content.read","announcement.manage","report.read","report.export"
-  ],
+    "content.read","announcement.manage","report.read","report.export", "notification.read"],
   LECTURER: [
     "course.read","schedule.read","attendance.session.open","attendance.session.close",
-    "attendance.read_class","content.read","content.manage","assignment_work.grade","quiz.manage","quiz.grade","report.read","report.export"
-  ],
+    "attendance.read_class","content.read","content.manage","assignment_work.grade","quiz.manage","quiz.grade","report.read","report.export", "notification.read"],
   STUDENT: [
     "course.read","schedule.read","attendance.submit","attendance.read_own",
-    "content.read","assignment_work.submit","assignment_work.read_own","quiz.take","quiz.read_own_result"
-  ],
-  RECTORATE: ["institution.read","class.read","report.read","report.export"],
-  DEAN: ["department.read","class.read","report.read","report.export"]
+    "content.read","assignment_work.submit","assignment_work.read_own","quiz.take","quiz.read_own_result", "notification.read"],
+  RECTORATE: ["institution.read","class.read","report.read","report.export", "notification.read"],
+  DEAN: ["department.read","class.read","report.read","report.export", "notification.read"]
 };
 
 function authorizeAction_(userId, permissionCode, targetScopeType, targetScopeId) {
