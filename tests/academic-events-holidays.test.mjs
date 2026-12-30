@@ -128,3 +128,12 @@ test("attendance and all published academic learning resources generate scoped n
   assert.match(notifications, /function notifyAnnouncementPublication_\\(/);
   assert.match(notifications, /announcement_published/);
 });
+
+test("notification inbox supports marking all current-user notifications as read", () => {
+  assert.match(notifications, /function markAllMyNotificationsRead_\\(/);
+  assert.match(notifications, /repositoryList_\\(sheet,\\{user_id:String\\(actor\\.userId\\)\\}/);
+  assert.match(router, /notification\\.readAll/);
+  assert.match(router, /markAllMyNotificationsRead_\\(payload\\.tenantId,actor\\)/);
+  assert.match(client, /notification\\.readAll/);
+  assert.match(client, /Tandai semua dibaca/);
+});
