@@ -114,7 +114,7 @@ Tanggal pencatatan: 30 Desember 2026
 
 ## Dashboard role-specific actions
 - Mahasiswa: tombol aksi utama "PRESENSI" berbentuk lingkaran besar dengan warna kuning/emas kontras pada tema dark glassmorphism.
-- Dosen: tombol aksi utama "BUAT QR ABSEN" berbentuk lingkaran besar berwarna hijau/toska kontras. Saat ini tombol mengarahkan ke area Presensi; penerbitan QR aktual masih memerlukan kontrak QR bertanda tangan di backend karena API yang tersedia baru membuka sesi dan menerbitkan challenge individual terikat mahasiswa.
+- Dosen: tombol aksi utama "BUAT QR ABSEN" berbentuk lingkaran besar berwarna hijau/toska kontras. Halaman Presensi dapat membuka sesi sesuai penugasan dosen, menerbitkan QR dinamis berumur pendek, dan memperbaruinya otomatis. Panel QR tunggal dipertahankan saat refresh.
 - Ketua Kelas/Jurusan (role internal CLASS_ADMIN): tombol "PRESENSI" lingkaran besar berwarna jingga, disertai ringkasan administrasi kelas/jurusan, persetujuan mahasiswa, pemantauan presensi, dan pengingat kesiapan data akademik.
 - Admin Utama: dashboard memuat ringkasan tanggung jawab kendali institusi, manajemen akun, direktori tenant/provisioning, serta keamanan dan audit. Angka statistik operasional belum ditampilkan sebagai angka rekaan; perlu endpoint ringkasan terotorisasi untuk data aktual.
 - Semua tombol aksi memakai tampilan mobile-first, tetap menggunakan tema dark glassmorphism, dan tidak mengklaim operasi presensi/QR selesai sebelum backend menjalankan alur yang sesuai.
@@ -176,3 +176,17 @@ Tanggal pencatatan: 30 Desember 2026
 - GitHub Actions berhasil pada commit `173bf6ccbfbd19d394ab87cf62b4122056eb0362`: 96 unit test lulus, 0 gagal, dan 54 pemeriksaan statis lulus, 0 gagal. Pembaruan README pada commit `6ef01b71b65b9f3907411f70b3252813ac03674a` juga lulus.
 - Status operasional: paket siap untuk disalin ke folder kerja clasp lokal. Belum ada source yang dipush ke GAS, initializer belum dijalankan, database baru belum dibuat, broker belum dideploy/dikonfigurasi, dan deployment web app belum dibuat.
 - Gerbang yang masih membutuhkan tindakan operator: memverifikasi Script ID project GAS yang sudah ada sebelum push; kemudian menyetujui secara terpisah pembuatan database uji baru dan konfigurasi layanan autentikasi non-produksi. Akses deployment tetap privat sampai review keamanan selesai.
+
+
+## Penyempurnaan alur QR Presensi — 30 Desember 2026
+- Mahasiswa dapat memindai QR dosen melalui kamera perangkat menggunakan BarcodeDetector jika didukung browser.
+- Input manual tetap tersedia sebagai fallback browser/perangkat tanpa BarcodeDetector.
+- Kamera hanya aktif selama pemindaian; stream dan animation frame dihentikan saat QR terbaca, navigasi halaman, logout, pemindaian gagal, atau pengguna memilih tombol hentikan kamera.
+- Penanganan kondisi HTTPS, izin kamera ditolak, kamera tidak ditemukan/sedang dipakai, dan browser yang tidak mendukung pemindai.
+- Perlindungan race condition: stream yang baru diberikan browser setelah pengguna berpindah halaman langsung dihentikan dan tidak dipasang ke elemen video yang sudah terlepas.
+- Payload QR divalidasi di client secara defensif (ukuran, versi, tenant, session, token), tetapi otoritas tetap di backend.
+- QR bersama tetap ditukar menjadi challenge individual mahasiswa; presensi tetap memerlukan geolocation dan validasi GPS/geofence server-side. Token QR bersama bukan bukti kehadiran.
+- Refresh QR dosen mengganti panel aktif, tidak menumpuk kartu, dan hanya berjalan ketika dosen masih berada di halaman Presensi.
+- Tes alur kamera, cleanup lifecycle, race condition, pertukaran challenge, GPS, dan refresh panel ditambahkan ke `tests/attendance-qr-flow.test.mjs`.
+- GitHub Actions untuk commit kamera dan tes dasar telah berhasil; validasi commit penyempurnaan panel QR dosen masih berjalan saat pencatatan ini dibuat.
+- Fitur belum diuji pada perangkat fisik/runtime GAS; akses kamera membutuhkan HTTPS dan dukungan browser.
