@@ -248,3 +248,13 @@ Tanggal pencatatan: 30 Desember 2026
 - Akses penulisan menggunakan permission calendar.manage yang hanya diberikan kepada SUPER_ADMIN dan CLASS_ADMIN. Dosen/mahasiswa tidak memperoleh kewenangan mengelola agenda.
 - Agenda dan hari libur terintegrasi ke kalender bulanan dan agenda tanggal, termasuk kegiatan multi-hari; zona tanggal menggunakan WIT (Asia/Jayapura).
 - Validasi server memeriksa format tanggal, rentang tanggal, kategori, sasaran, dan status publikasi. Tidak ada migrasi tenant produksi atau deployment GAS yang dijalankan selama pengembangan ini.
+
+
+## 2026-12-30 — Penyempurnaan agenda, pembatalan, dan pengingat
+- Skema Database Kelas ditingkatkan ke 1.3.0 (29 sheet) dengan AcademicEventReminders sebagai log pengiriman anti-duplikasi. Migrasi tenant kalender kini menyiapkan ketiga sheet secara non-destruktif.
+- Admin Kelas dan Admin Utama yang berwenang dapat melihat daftar agenda dan hari libur beserta status draf/terbit/dibatalkan, mengedit data, dan membatalkan tanpa menghapus riwayat.
+- Form agenda mendukung kegiatan sepanjang hari maupun kegiatan dengan waktu mulai/selesai WIT.
+- Pengingat email otomatis dijadwalkan setiap hari pukul 08.00 WIT untuk agenda terbit yang dimulai esok hari. Pengiriman hanya ke akun aktif dengan email utama yang sudah diverifikasi.
+- Pengingat mendukung sasaran tenant, kelas, dan peran; log AcademicEventReminders mencegah pengiriman ganda per agenda/pengguna/tanggal.
+- Trigger hanya memproses tenant yang secara eksplisit diaktifkan oleh pengguna pemilik trigger, untuk mencegah lintas-tenant akibat aktivasi oleh satu admin.
+- Pengaktifan trigger memerlukan tindakan Admin Kelas/Admin Utama dan persetujuan otorisasi Google Apps Script. Tidak ada email yang dikirim selama pengembangan ini; trigger dan migrasi tenant produksi belum dijalankan.
