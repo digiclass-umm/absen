@@ -4,7 +4,7 @@ Sistem pengelolaan kelas dan presensi digital untuk Jurusan Bisnis Digital, Univ
 
 ## Status proyek
 
-Repository fondasi untuk proyek baru. Implementasi dilakukan bertahap setelah arsitektur, keamanan, skema data, dan kesiapan implementasi tervalidasi.
+Repository implementasi aktif untuk aplikasi DIGICLASS Mobile. Modul GAS, antarmuka enam peran, skema Database Utama/Kelas, autentikasi broker, presensi, pembelajaran, direktori, dan laporan dikembangkan serta divalidasi bertahap. Runtime GAS dan deployment tetap menunggu konfigurasi lingkungan non-produksi.
 
 ## Prinsip arsitektur
 
