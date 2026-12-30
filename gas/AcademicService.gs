@@ -323,6 +323,7 @@ function getAcademicCalendar_(tenantId,filters,actor) {
 
   const calendarGroupScope={};selected.forEach(function(x){if(x.class_group_id)calendarGroupScope[String(x.class_group_id)]=true;});
   const calendarSheetReady=!!db.getSheetByName("AcademicEvents")&&!!db.getSheetByName("AcademicHolidays");
+  const reminderSchemaReady=!!db.getSheetByName("AcademicEventReminders");
   const canManageCalendar=classAdmin||roles.some(function(x){return x.role_code==="SUPER_ADMIN"&&x.scope_type==="institution";});
   const events=calendarSheetReady?repositoryList_(getRequiredSheet_(db,"AcademicEvents"),{},5000).filter(function(x){
     if(x.publication_status!=="published"&&!(canManageCalendar&&x.publication_status==="draft"))return false;
@@ -342,7 +343,7 @@ function getAcademicCalendar_(tenantId,filters,actor) {
     periods:periods.map(function(x){
       return {periodId:x.period_id,name:x.period_name||x.period_code||"",startDate:x.start_date||"",endDate:x.end_date||"",status:x.period_status||""};
     }),
-    schedules:schedules,sessions:sessions,events:events,holidays:holidays,calendarSchemaReady:calendarSheetReady,canManageCalendar:canManageCalendar};
+    schedules:schedules,sessions:sessions,events:events,holidays:holidays,calendarSchemaReady:calendarSheetReady,reminderSchemaReady:reminderSchemaReady,canManageCalendar:canManageCalendar};
 }
 
 
