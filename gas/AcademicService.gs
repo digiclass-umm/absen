@@ -240,7 +240,7 @@ function getAcademicCalendar_(tenantId,filters,actor) {
   if(dean&&!classAdmin&&!lecturer&&!student)requireTenantActorPermission_(actor,"class.read",tenantId);
   else requireTenantActorPermission_(actor,"course.read",tenantId);
   const from=String(f.startDate||"").slice(0,10),until=String(f.endDate||"").slice(0,10);
-  if((from&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(from))||(until&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(until))||(from&&until&&from>until))throw new Error("VALIDATION_DATE");
+  if((from&&!/^\d{4}-\d{2}-\d{2}$/.test(from))||(until&&!/^\d{4}-\d{2}-\d{2}$/.test(until))||(from&&isNaN(Date.parse(from+"T00:00:00+09:00")))||(until&&isNaN(Date.parse(until+"T00:00:00+09:00")))||(from&&until&&from>until))throw new Error("VALIDATION_DATE");
   const db=getClassDatabaseForTenant_(tenantId);
   const periods=repositoryList_(getRequiredSheet_(db,"AcademicPeriods"),{},2000);
   const groups=repositoryList_(getRequiredSheet_(db,"ClassGroups"),{},3000);
