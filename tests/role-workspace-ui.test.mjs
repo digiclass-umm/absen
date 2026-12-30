@@ -60,3 +60,25 @@ test("class and schedule cards use Database Kelas field names", () => {
   assert.match(client, /ClassGroups","group_name","group_code/);
   assert.match(client, /ClassSchedules","day_of_week","start_time_local/);
 });
+
+
+test('dashboard menyediakan pintasan yang dapat digunakan untuk keenam role', () => {
+  for (const role of ['SUPER_ADMIN','CLASS_ADMIN','LECTURER','STUDENT','RECTORATE','DEAN']) {
+    assert.match(script, new RegExp(role + ': \\['));
+  }
+  assert.match(script, /function navigateToPage\(page\)/);
+  assert.match(script, /function renderRoleOverview\(role, host\)/);
+  assert.match(script, /role-shortcut-grid/);
+  assert.match(script, /Buat QR absen/);
+  assert.match(script, /Tinjau persetujuan/);
+  assert.match(script, /Lihat laporan fakultas/);
+});
+
+test('ringkasan dashboard tidak menampilkan angka sesi statis yang seolah-olah data backend', () => {
+  const start = script.indexOf('function renderStats()');
+  const end = script.indexOf('function loadTenantList', start);
+  const body = script.slice(start, end);
+  assert.match(body, /Zona waktu/);
+  assert.match(body, /WIT · UTC\+9/);
+  assert.doesNotMatch(body, /\["Sesi","Terverifikasi"\]/);
+});
