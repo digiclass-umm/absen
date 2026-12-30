@@ -19,7 +19,7 @@ const DigiClassApi = {
   };
   const NAVIGATION = {
     SUPER_ADMIN: [["home","Beranda"],["accounts","Manajemen akun"],["tenants","Data kelas"],["reports","Laporan"],["security","Keamanan"]],
-    CLASS_ADMIN: [["home","Beranda"],["members","Persetujuan mahasiswa"],["classes","Kelas & jadwal"],["reports","Laporan"]],
+    CLASS_ADMIN: [["home","Beranda"],["members","Persetujuan mahasiswa"],["directory","Direktori"],["classes","Kelas & jadwal"],["reports","Laporan"]],
     LECTURER: [["home","Beranda"],["classes","Kelas mengajar"],["attendance","Presensi"],["content","Materi & tugas"],["quizzes","Kuis"],["reports","Laporan"]],
     STUDENT: [["home","Beranda"],["classes","Jadwal kuliah"],["attendance","Presensi saya"],["content","Materi & tugas"],["quizzes","Kuis"]],
     RECTORATE: [["home","Ringkasan institusi"],["reports","Laporan institusi"]],
@@ -30,6 +30,7 @@ const DigiClassApi = {
     accounts:["ADMINISTRASI","Manajemen akun","Pengelolaan akun dan kewenangan pengguna."],
     tenants:["ADMINISTRASI","Data kelas","Ruang kelas digital dan status tenant."],
     members:["KEANGGOTAAN","Persetujuan mahasiswa","Tinjau permohonan keanggotaan mahasiswa."],
+    directory:["DIREKTORI","Direktori mahasiswa & dosen","Cari dan tinjau data anggota aktif ruang kelas."],
     classes:["AKADEMIK","Kelas dan jadwal","Informasi kelas, mata kuliah, dan jadwal."],
     attendance:["PRESENSI","Presensi","Aktivitas kehadiran perkuliahan."],
     content:["PEMBELAJARAN","Materi dan tugas","Materi, penugasan, dan aktivitas pembelajaran."],
@@ -172,6 +173,7 @@ const DigiClassApi = {
     if (state.activePage==="accounts" && role==="SUPER_ADMIN") renderAdminAccounts(host);
     if (state.activePage==="tenants" && role==="SUPER_ADMIN") renderAdminTenants(host);
     if (state.activePage==="members" && role==="CLASS_ADMIN") renderMembershipRequests(host);
+    if (state.activePage==="directory" && role==="CLASS_ADMIN") renderTenantDirectory(host);
     if (state.activePage==="classes") renderAcademicWorkspace(host,role);
     if (state.activePage==="attendance") {
       if(role==="LECTURER") renderLecturerAttendance(host);
@@ -338,7 +340,21 @@ const DigiClassApi = {
       if(!rows.length)list.appendChild(makeEmpty("Belum ada akun terdaftar."));
       rows.forEach(function(row){
         const roles=(row.roles||[]).map(function(x){return x.roleCode+" ("+x.scopeType+")";}).join(", ")||"Belum ada peran";
-        list.appendChild(makeItem(row.fullName||row.identifier,row.identifierType+": "+row.identifier+" • "+row.accountStatus+" • "+roles));
+        const item=document.createElement("div");item.className="data-item";
+        const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
+        title.textContent=row.fullName||row.identifier;meta.textContent=row.identifierType+": "+row.identifier+" • "+row.accountStatus+" • "+roles;info.append(title,meta);item.appendChild(info);
+        if(row.accountStatus==="active"||row.accountStatus==="suspended"){
+          const nextStatus=row.accountStatus==="active"?"suspended":"active";
+          const control=actionButton(row.accountStatus==="active"?"Nonaktifkan":"Aktifkan",function(){
+            const reason=window.prompt("Alasan perubahan status akun:");if(!reason||!reason.trim())return;
+            control.disabled=true;
+            api("account.setStatus",{institutionId:institutionId,userId:row.userId,status:nextStatus,reason:reason.trim()})
+              .then(function(result){if(!result||!result.success)throw new Error(result&&result.error||"ACCOUNT_STATUS_UPDATE_FAILED");renderPage();})
+              .catch(function(err){control.disabled=false;window.alert("Status akun tidak dapat diubah: "+err.message);});
+          },"secondary-button");
+          item.appendChild(control);
+        }
+        list.appendChild(item);
       });
     }).catch(function(err){list.replaceChildren(makeEmpty("Direktori akun tidak dapat dimuat: "+err.message));});
   }
