@@ -4,7 +4,7 @@
  * Tenant Spreadsheet IDs must be resolved by trusted server-side provisioning,
  * never accepted from browser input.
  */
-const CLASS_DATABASE_SCHEMA_VERSION = "1.1.0";
+const CLASS_DATABASE_SCHEMA_VERSION = "1.2.0";
 const CLASS_DATABASE_SCHEMA = [
   {
     "name": "TenantMetadata",
@@ -465,7 +465,9 @@ const CLASS_DATABASE_SCHEMA = [
       "result_summary",
       "created_at"
     ]
-  }
+  },
+  {"name":"AcademicEvents","headers":["event_id","title","description","event_type","start_date","end_date","all_day","start_time_local","end_time_local","target_type","target_id","publication_status","created_by","created_at","updated_at"]},
+  {"name":"AcademicHolidays","headers":["holiday_id","name","description","start_date","end_date","holiday_type","applies_to","publication_status","created_by","created_at","updated_at"]}
 ];
 
 /**
