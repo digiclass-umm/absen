@@ -12,9 +12,20 @@ function publishLearningResource_(tenantId, sheetName, id, status, actor) {
   if (allowedStatuses[sheetName].indexOf(String(status)) < 0) {
     throw new Error("VALIDATION_PUBLICATION_STATUS");
   }
-  requireTenantActorPermission_(actor, "content.manage", tenantId);
-  const key = CLASS_RECORD_KEYS_[sheetName];
   const db = getClassDatabaseForTenant_(tenantId);
+  const key = CLASS_RECORD_KEYS_[sheetName];
+  const current = repositoryFindOne_(getRequiredSheet_(db,sheetName),key,id);
+  if(!current)throw new Error("RESOURCE_NOT_AVAILABLE");
+  if(sheetName==="Announcements"){
+    requireTenantActorPermission_(actor,"announcement.manage",tenantId);
+  } else {
+    requireTenantActorPermission_(actor,"content.manage",tenantId);
+    if(actor.roleCode==="LECTURER"||actor.role_code==="LECTURER")assertLecturerAssignedToOffering_(db,current.offering_id,actor.userId);
+  }
+  if(sheetName==="Quizzes"&&status==="published"){
+    const questions=repositoryList_(getRequiredSheet_(db,"QuizQuestions"),{quiz_id:id},500);
+    if(!questions.length)throw new Error("VALIDATION_FAILED");
+  }
   const now = new Date().toISOString();
   const patch = { published_at: status === "published" ? now : "", updated_at: now };
   if (sheetName === "LearningMaterials") patch.publication_status = status;
@@ -23,8 +34,8 @@ function publishLearningResource_(tenantId, sheetName, id, status, actor) {
   if (sheetName === "Announcements") patch.publication_status = status;
 
   repositoryWithLock_(function() {
-    const current = repositoryFindOne_(getRequiredSheet_(db, sheetName), key, id);
-    if (!current) throw new Error("RESOURCE_NOT_AVAILABLE");
+    const latest = repositoryFindOne_(getRequiredSheet_(db, sheetName), key, id);
+    if (!latest) throw new Error("RESOURCE_NOT_AVAILABLE");
     repositoryUpdateByKey_(getRequiredSheet_(db, sheetName), key, id, patch);
   });
   writeTenantAudit_(db, actor.userId, "PUBLISH_" + sheetName.toUpperCase(), sheetName, id, "success");
