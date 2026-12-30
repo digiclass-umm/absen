@@ -1,6 +1,6 @@
 # Status Fondasi dan Implementasi Proyek
 
-Tanggal pencatatan: 29 Desember 2026
+Tanggal pencatatan: 30 Desember 2026
 
 ## Repository
 - Repository aktif: `digiclass-umm/absen`, branch `main`.
@@ -16,7 +16,7 @@ Tanggal pencatatan: 29 Desember 2026
 ## Modul GAS tersedia di repository
 - Fondasi skema dan provisioning: `MainDatabase.gs`, `ClassDatabase.gs`, `TenantProvisioningService.gs`.
 - Repository: `RepositoryCore.gs`, `DatabaseMainRepository.gs`, `DatabaseClassRepository.gs`.
-- Identitas, autentikasi, sesi, dan izin: `AccountManagementService.gs`, `AuthService.gs`, `SessionService.gs`, `AuthorizationService.gs`, `AuthRateLimitService.gs`.
+- Identitas, autentikasi, sesi, dan izin: `AccountManagementService.gs`, `AdminBootstrapService.gs`, `AuthService.gs`, `SessionService.gs`, `AuthorizationService.gs`, `AuthRateLimitService.gs`.
 - Membership: `MembershipService.gs`.
 - Akademik: `AcademicService.gs`.
 - Presensi GPS: `AttendanceService.gs`.
@@ -41,11 +41,11 @@ Tanggal pencatatan: 29 Desember 2026
 - Provisioning tenant memiliki adapter API yang membangun scope institusi dari request server-side.
 
 - Permukaan fungsi publik GAS dibatasi pada `doGet` dan `apiDispatch`; helper, initializer, dan validator memakai suffix underscore.
-- Review statis terakhir: 20 file GAS; permukaan fungsi publik tetap hanya `doGet` dan `apiDispatch`; tidak ada helper internal yang belum terdefinisi; 19 sheet Database Utama dan 26 sheet Database Kelas.
+- Review statis terakhir: 21 file GAS; permukaan fungsi publik tetap hanya `doGet` dan `apiDispatch`; tidak ada helper internal yang belum terdefinisi; 19 sheet Database Utama dan 26 sheet Database Kelas.
 
 ## Validasi otomatis
 - Ditambahkan `scripts/validate-project.mjs` untuk memeriksa sintaks file GAS, permukaan fungsi publik, resolusi helper, jumlah/keunikan skema, target router, dan penguncian autentikasi.
-- Ditambahkan unit test pada `tests/attendance-geometry.test.mjs`, `tests/learning-workflows.test.mjs`, `tests/authorization-scope.test.mjs`, `tests/central-atomic-repository.test.mjs`, `tests/credential-lifecycle.test.mjs`, `tests/session-credential-version.test.mjs`, dan `services/auth-broker/security.test.mjs` untuk geofence, jendela tugas/kuis, scope tenant/institusi/fakultas, serta tanda tangan broker autentikasi.
+- Ditambahkan unit test pada `tests/attendance-geometry.test.mjs`, `tests/learning-workflows.test.mjs`, `tests/authorization-scope.test.mjs`, `tests/central-atomic-repository.test.mjs`, `tests/credential-lifecycle.test.mjs`, `tests/session-credential-version.test.mjs`, `tests/admin-bootstrap.test.mjs`, dan `services/auth-broker/security.test.mjs` untuk geofence, jendela tugas/kuis, scope tenant/institusi/fakultas, serta tanda tangan broker autentikasi.
 - Presensi kini mengulang validasi sesi, membership, mahasiswa, offering, ruangan, akurasi GPS, dan geofence di dalam lock yang sama dengan pengecekan duplikasi, pencatatan, serta konsumsi challenge. Pembukaan sesi dan penerbitan challenge juga memeriksa ulang status sesi di dalam lock.
 - Alur tugas/kuis kini memvalidasi membership tenant dan kelompok kelas, menghitung versi submission serta nomor attempt di dalam lock, memeriksa ulang deadline, mencegah jawaban ganda, membatasi grading dosen pada offering yang ditugaskan, dan mengikuti enum status yang ditetapkan pada skema.
 - Audit kontrak scope menemukan ketidaksesuaian penggunaan nilai `class` dengan enum skema RoleAssignments. Seluruh assignment tenant dan pemeriksaan layanan diselaraskan menjadi `tenant`; Dekan menggunakan `faculty` dan Rektorat/Admin Utama menggunakan `institution`.
@@ -55,7 +55,7 @@ Tanggal pencatatan: 29 Desember 2026
 - Provisioning credential memakai row reservasi reset_required dan dapat dilanjutkan setelah timeout provider; penulisan reservasi dilakukan langsung di dalam lock untuk menghindari nested ScriptLock. Aktivasi akun menolak jika credential aktif atau role assignment yang masih berlaku belum tersedia.
 - Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
-- GitHub Actions terakhir berhasil pada commit `a5a539e90849cfb7b821e6505a0cbe9bdd44fff2`: instalasi 231 dependency broker berhasil, 29 unit test lulus, 53 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup seluruh file GAS dan JavaScript broker.
+- GitHub Actions terakhir berhasil pada commit `f83e3f54d1d69f2da643c41850dc6ceea0215b52` (run 112): instalasi 231 dependency broker berhasil, 33 unit test lulus, 53 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup seluruh file GAS dan JavaScript broker.
 
 ## Autentikasi eksternal
 - Keputusan arsitektur tercatat pada `docs/ADR_EXTERNAL_AUTH_BROKER.md`: Firebase Authentication sebagai verifier, melalui broker Cloud Run yang hanya menerima permintaan HMAC bertimestamp dan nonce unik.
@@ -64,6 +64,14 @@ Tanggal pencatatan: 29 Desember 2026
 - Perubahan secret wajib memverifikasi secret lama, menolak secret baru yang sama, menandai credential tidak lagi wajib diganti, dan mencabut seluruh sesi DigiClass. SessionService juga membandingkan versi waktu credential dengan waktu penerbitan sesi sehingga sesi lama tetap ditolak meski proses pencabutan sesi parsial. API membatasi pengguna yang wajib mengganti secret hanya pada auth.me, auth.logout, dan auth.changeSecret.
 - Aktivasi akun terkelola mensyaratkan tepat satu credential aktif dan minimal satu role assignment aktif.
 - Panduan konfigurasi/deployment broker: `services/auth-broker/README.md`.
+
+
+## Admin Utama bootstrap
+- Ditambahkan `gas/AdminBootstrapService.gs` sebagai operasi bootstrap manual yang hanya dijalankan operator dari editor GAS; tidak ada route API/browser untuk membuat Admin Utama.
+- Username, PIN awal satu kali, nama, dan institusi dibaca dari Script Properties. PIN diteruskan ke Firebase Auth melalui broker, tidak ditulis ke Spreadsheet/log, dan dihapus dari Script Properties setelah aktivasi berhasil.
+- Proses membuat/melanjutkan identitas, role SUPER_ADMIN pada scope institusi, reservasi credential, dan aktivasi akun secara fail-closed; akun wajib mengganti PIN pada login pertama.
+- Runbook operator: `docs/ADMIN_BOOTSTRAP_RUNBOOK.md`. Tes validasi input dan batas privat: `tests/admin-bootstrap.test.mjs`.
+- Bootstrap belum dijalankan; tidak ada akun, credential, resource cloud, Spreadsheet, atau deployment yang dibuat/diubah pada lingkungan aktif.
 
 ## Batas kesiapan
 - Login masih **fail-closed**: broker belum dikonfigurasi di Script Properties dan transport sesi browser belum disetujui/diuji. Tidak ada fallback SHA-256/HMAC yang tidak layak untuk password/PIN.
