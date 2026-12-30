@@ -14,7 +14,7 @@ test("student quiz projection requires quiz permission and eligible published qu
   assert.match(body, /assertQuizAvailable_\(quiz, Date\.now\(\)\)/);
   assert.match(body, /assertStudentEligibleForOffering_\(db, tenantId, actor\.userId, quiz\.offering_id\)/);
   assert.match(body, /questionId:question\.question_id/);
-  assert.match(body, /question\.required===true/);
+  assert.match(body, /required:String\(question\.is_required\)/);
   assert.doesNotMatch(body, /answer_key_json|explanation:/);
 });
 
