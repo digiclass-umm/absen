@@ -91,3 +91,19 @@ test("runtime rekap dosen gagal tertutup jika membership atau catatan presensi g
   db.sheets.AttendanceRecords.data.push({...db.sheets.AttendanceRecords.data[0]});
   assert.throws(()=>api.getLecturerSessionAttendance_("tenant-a","session-1",lecturer),/ATTENDANCE_ROSTER_INCONSISTENT/);
 });
+
+test("runtime rekap dosen menolak mahasiswa yang hanya memiliki izin presensi sendiri", () => {
+  const {api} = makeHarness();
+  const studentActor = {userId:"student-1",permissions:["attendance.submit","attendance.read_own"]};
+  assert.throws(
+    () => api.getLecturerSessionAttendance_("tenant-a","session-1",studentActor),
+    /ACCESS_DENIED/
+  );
+});
+
+test("runtime rekap dosen tidak mengembalikan koordinat atau metadata lokasi", () => {
+  const {api} = makeHarness();
+  const result = api.getLecturerSessionAttendance_("tenant-a","session-1",lecturer);
+  const serialized = JSON.stringify(result);
+  assert.doesNotMatch(serialized,/latitude|longitude|location_accuracy|distance_from_room|geofence/i);
+});
