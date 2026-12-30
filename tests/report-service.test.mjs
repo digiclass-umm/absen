@@ -34,3 +34,12 @@ test("student attendance history includes readable session titles and newest-fir
   assert.match(body, /sessionTitle:session\.session_title\|\|session\.session_name/);
   assert.match(body, /Date\.parse\(b\.submittedAt/);
 });
+
+\ntest("academic CSV export reuses server-scoped report and neutralizes spreadsheet formulas", () => {
+  assert.match(report, /function exportAcademicSummary_\(/);
+  assert.match(report, /getAcademicSummaryReport_\(tenantId,filters,actor\)/);
+  assert.match(report, /function csvSafeCell_\(/);
+  assert.match(report, /report\\.export/);
+  assert.match(client, /report\\.exportAcademicSummary/);
+  assert.match(client, /Ekspor CSV/);
+});
