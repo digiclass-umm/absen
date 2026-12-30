@@ -2,7 +2,7 @@
 const ROLE_PERMISSION_MAP_ = {
   SUPER_ADMIN: [
     "institution.read","institution.update","department.read","department.create","department.update",
-    "account.read","account.create","account.update","account.suspend","account.activate",
+    "account.read","account.create","account.update","account.suspend","account.activate","account.recover",
     "role.assign","role.revoke","assignment.create","assignment.update","assignment.revoke",
     "class.read","class.provision","class.update","class.suspend","class.reconcile",
     "membership.read","membership.approve","membership.reject","membership.revoke",
