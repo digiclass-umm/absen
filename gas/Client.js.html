@@ -1334,7 +1334,7 @@ const DigiClassApi = {
       return api("attendance.submit",{tenantId:state.tenantId,sessionId:qr.sessionId,challengeToken:r.data.challengeToken});
     }).then(function(saved){
       if(!saved||!saved.success)throw new Error(saved&&saved.error||"ATTENDANCE_REJECTED");
-      status.textContent="Presensi berhasil dicatat pada "+formatWitTime(saved.serverTime||saved.submittedAt)+". Muat ulang halaman untuk memperbarui riwayat.";
+      status.textContent="Presensi berhasil dicatat pada "+formatWitTime(saved.serverTime)+". Muat ulang halaman untuk memperbarui riwayat.";
     }).catch(function(err){status.textContent="Presensi tidak dapat diproses: "+err.message;});
   }
   function stopQrCamera() {
