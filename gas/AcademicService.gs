@@ -4,6 +4,13 @@ function tenantCreateRecord_(tenantId, sheetName, record, actor, permission) {
   const db=getClassDatabaseForTenant_(tenantId), now=new Date().toISOString();
   const safe=Object.assign({},record); const headers=repositoryReadTable_(getRequiredSheet_(db,sheetName)).headers;
   validateAcademicRecord_(sheetName,safe,headers,false);
+  if(sheetName==="TeachingAssignments"){
+    const lecturer=repositoryFindOne_(getRequiredSheet_(db,"Lecturers"),"lecturer_record_id",safe.lecturer_record_id);
+    if(!lecturer||String(lecturer.user_id)!==String(safe.lecturer_user_id))throw new Error("LECTURER_NOT_IN_TENANT");
+    if(!repositoryFindOne_(getRequiredSheet_(db,"CourseOfferings"),"offering_id",safe.offering_id))throw new Error("RESOURCE_NOT_AVAILABLE");
+    if(String(safe.assignment_status)==="active"&&repositoryList_(getRequiredSheet_(db,"TeachingAssignments"),{offering_id:safe.offering_id,lecturer_user_id:safe.lecturer_user_id,assignment_status:"active"},2).length)throw new Error("DUPLICATE_TEACHING_ASSIGNMENT");
+    safe.assigned_by=actor.userId;
+  }
   if(headers.indexOf("created_at")>=0)safe.created_at=now; if(headers.indexOf("updated_at")>=0)safe.updated_at=now; if(headers.indexOf("created_by")>=0)safe.created_by=actor.userId;
   const keyField=CLASS_RECORD_KEYS_[sheetName]; if(!keyField) throw new Error("ENTITY_NOT_SUPPORTED");
   safe[keyField]=safe[keyField]||Utilities.getUuid();
@@ -40,7 +47,7 @@ function validateAcademicRecord_(sheetName,record,headers,isPatch) {
     ClassGroups:["period_id","group_code","group_name","study_level","capacity","group_status"],
     Courses:["course_code","course_name","credits","course_status"],
     CourseOfferings:["course_id","period_id","class_group_id","offering_code","offering_name","planned_meetings","offering_status"],
-    TeachingAssignments:["offering_id","teaching_role","assignment_status"],
+    TeachingAssignments:["offering_id","lecturer_user_id","lecturer_record_id","teaching_role","assignment_status"],
     Rooms:["room_code","room_name","room_type","room_status"],
     ClassSchedules:["offering_id","room_id","day_of_week","start_time_local","end_time_local","timezone","schedule_status"],
     ClassSessions:["offering_id","session_number","session_title","planned_start_at","session_status"]
@@ -62,4 +69,18 @@ function validateAcademicRecord_(sheetName,record,headers,isPatch) {
     if(record[field]&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(record[field])))throw new Error("VALIDATION_FAILED");
   });
   if(record.meeting_url&&!/^https?:\/\//i.test(String(record.meeting_url)))throw new Error("VALIDATION_FAILED");
+}
+
+/** Tenant-scoped lecturer choices for academic assignment forms. */
+function listTenantLecturers_(tenantId,actor) {
+  requireTenantActorPermission_(actor,"course.manage",tenantId);
+  const db=getClassDatabaseForTenant_(tenantId);
+  const lecturers=repositoryList_(getRequiredSheet_(db,"Lecturers"),{lecturer_status:"active"},1000);
+  const users=mainRepositoryList_("Users",{});
+  const byId={};users.forEach(function(user){byId[String(user.user_id)]=user;});
+  return lecturers.map(function(row){
+    const user=byId[String(row.user_id)]||{};
+    return {lecturerRecordId:row.lecturer_record_id,userId:row.user_id,
+      name:user.preferred_name||user.full_name||row.lecturer_code||"Dosen",lecturerCode:row.lecturer_code||""};
+  });
 }
