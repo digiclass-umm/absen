@@ -32,6 +32,7 @@ function publishLearningResource_(tenantId, sheetName, id, status, actor) {
     const questions=repositoryList_(getRequiredSheet_(db,"QuizQuestions"),{quiz_id:id},500);
     if(!questions.length)throw new Error("VALIDATION_FAILED");
   }
+  const wasPublished = (sheetName==="Assignments"&&current.assignment_status==="published")||(sheetName==="Quizzes"&&current.quiz_status==="published");
   const now = new Date().toISOString();
   const patch = { published_at: status === "published" ? now : "", updated_at: now };
   if (sheetName === "LearningMaterials") patch.publication_status = status;
@@ -45,6 +46,13 @@ function publishLearningResource_(tenantId, sheetName, id, status, actor) {
     repositoryUpdateByKey_(getRequiredSheet_(db, sheetName), key, id, patch);
   });
   writeTenantAudit_(db, actor.userId, "PUBLISH_" + sheetName.toUpperCase(), sheetName, id, "success");
+  if(status==="published"&&!wasPublished&&(sheetName==="Assignments"||sheetName==="Quizzes")){
+    createOfferingNotifications_(tenantId,current.offering_id,
+      sheetName==="Assignments"?"assignment_published":"quiz_published",
+      sheetName==="Assignments"?"Tugas baru":"Kuis baru",
+      String(current.title||"Aktivitas pembelajaran")+" telah diterbitkan.",
+      sheetName==="Assignments"?"assignment":"quiz",id);
+  }
   return { success: true };
 }
 
@@ -132,6 +140,9 @@ function gradeAssignmentSubmission_(tenantId, submissionId, score, feedback, act
     });
   });
   writeTenantAudit_(db, actor.userId, "ASSIGNMENT_GRADED", "submission", submissionId, "success");
+  createUserNotification_(tenantId,initial.student_user_id,"assignment_graded","Tugas telah dinilai",
+    String(initialAssignment.title||"Tugas")+" telah dinilai. Silakan periksa hasil dan umpan balik.",
+    "assignment",initialAssignment.assignment_id);
   return { success: true };
 }
 
@@ -489,6 +500,11 @@ function gradeQuizAttempt_(tenantId,attemptId,score,feedback,actor) {
     });
   });
   writeTenantAudit_(db,actor.userId,"QUIZ_ATTEMPT_GRADED","quiz_attempt",attemptId,"success");
+  if(quiz.result_release_policy==="after_grading"){
+    createUserNotification_(tenantId,attempt.student_user_id,"quiz_result_released","Hasil kuis tersedia",
+      "Hasil kuis "+String(quiz.title||"")+" telah diterbitkan. Silakan periksa nilai Anda.",
+      "quiz",quiz.quiz_id);
+  }
   return {attemptId:attemptId,score:numeric,gradedAt:now};
 }
 
