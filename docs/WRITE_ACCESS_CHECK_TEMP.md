@@ -1,3 +1,3 @@
 # Temporary GitHub write-access check
 
-This temporary file verifies repository create, update, and delete permissions. It contains no project configuration or secrets.
+Create and update permissions have both been verified. This file is only a temporary access test and will be deleted immediately.
