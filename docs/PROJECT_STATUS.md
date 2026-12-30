@@ -102,3 +102,11 @@ Tanggal pencatatan: 30 Desember 2026
 - Menambahkan alur pemanggilan auth.me, auth.logout, auth.changeSecret, daftar data tenant, dan riwayat presensi mahasiswa melalui API yang sudah tersedia.
 - Login tetap disabled dan tidak mengirim secret ke backend karena Router masih sengaja mengembalikan AUTH_TRANSPORT_NOT_ENABLED. Shell ini merupakan fondasi UI, bukan klaim bahwa autentikasi atau dashboard produksi sudah aktif.
 - Pengujian UI ditambahkan pada `tests/role-workspace-ui.test.mjs`, meliputi sintaks client, cakupan enam role, penyimpanan token di memori, kondisi fail-closed login, dan struktur responsif.
+
+
+## Design direction — dark glassmorphism mobile-first
+- Menetapkan kembali tema utama DigiClass sebagai dark mode bernuansa navy/biru gelap dengan aksen cahaya biru.
+- Kontainer menggunakan glassmorphism: latar semi-transparan, blur, border halus, dan highlight internal.
+- Layout dashboard dioptimalkan untuk mobile browser terlebih dahulu; pada layar kecil sidebar berubah menjadi bottom navigation yang ringkas dan mudah dijangkau.
+- Kartu statistik dan konten memakai grid ringkas; tampilan desktop tetap responsif sebagai adaptasi, bukan target desain utama.
+- Login tetap dalam keadaan terkunci sampai transport autentikasi dinyatakan siap.
