@@ -89,7 +89,12 @@ function submitQrAttendance_(tenantId, sessionId, actor, challengeToken) {
       session_id: sessionId,
       student_user_id: actor.userId
     }, 1);
-    if (duplicates.length) throw new Error("ATTENDANCE_ALREADY_SUBMITTED");
+    if (duplicates.length) {
+      // A valid challenge is one-time even when the student already has a
+      // record (for example, after a second QR scan or a retried request).
+      consumeAttendanceChallenge_(db, challenge);
+      throw new Error("ATTENDANCE_ALREADY_SUBMITTED");
+    }
 
     record.student_record_id = student.student_record_id;
     record.membership_id = memberships[0].membership_id;
