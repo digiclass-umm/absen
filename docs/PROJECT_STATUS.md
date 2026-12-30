@@ -211,3 +211,11 @@ Tanggal pencatatan: 30 Desember 2026
 - Jenis entitas yang belum memiliki aturan scope eksplisit ditolak untuk dosen-only (deny by default); filter dari browser tidak dianggap sebagai otorisasi.
 - Pengguna dengan peran kewenangan lebih luas tetap mengikuti pemeriksaan scope/permission yang sudah ada.
 - Pengujian GitHub Actions: workflow validasi berhasil pada commit `6997b8c14fb4dc282881c3b9d9d046e3ac53a6fb`.
+
+
+## Validasi benturan jadwal perkuliahan
+- Backend memeriksa benturan jadwal aktif berdasarkan hari, jam lokal WIT, ruang, penawaran mata kuliah, dan rentang tanggal efektif.
+- Benturan ruang maupun penawaran yang sama ditolak, termasuk ketika jadwal diperbarui.
+- Rentang tanggal efektif diperlakukan inklusif; jadwal nonaktif tidak menghalangi jadwal baru.
+- Validasi dilakukan di server sehingga tidak bergantung pada pemeriksaan formulir browser.
+- Error validasi jadwal yang aman ditampilkan telah dimasukkan ke daftar respons API.
