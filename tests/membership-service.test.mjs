@@ -30,7 +30,7 @@ test("class admin dashboard renders approval and rejection actions", () => {
 });
 
 test("approved student registration queues an in-app membership notification", () => {
-  assert.match(source, /createUserNotification_/);
-  assert.match(source, /membership_approved/);
-  assert.match(source, /Pendaftaran mahasiswa disetujui/);
+  assert.match(membership, /createUserNotification_/);
+  assert.match(membership, /membership_approved/);
+  assert.match(membership, /Pendaftaran mahasiswa disetujui/);
 });
