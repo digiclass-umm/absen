@@ -185,7 +185,7 @@ const DigiClassApi = {
     if (state.activePage==="quizzes" && role==="LECTURER") renderLecturerQuizzes(host);
     if (state.activePage==="reports") {
       if(role==="SUPER_ADMIN"||role==="RECTORATE"||role==="DEAN") renderScopedAttendanceOverview(host);
-      else renderAttendanceReports(host);
+      else { renderAcademicSummary(host); renderAttendanceReports(host); }
     }
     if (state.activePage==="security") host.appendChild(makeCard("Keamanan akun",makeEmpty("Pengelolaan sesi dan audit keamanan tersedia melalui layanan pusat. Fitur administrasi keamanan lanjutan menunggu konfigurasi autentikasi.")));
   function renderAcademicWorkspace(host,role) {
@@ -677,6 +677,71 @@ const DigiClassApi = {
         renderPage();
       }).catch(function(err){approve.disabled=false;reject.disabled=false;window.alert("Keputusan tidak dapat diproses: "+err.message);});
     }
+  }
+
+  function renderTenantDirectory(host) {
+    if(!state.tenantId){host.appendChild(makeCard("Direktori",makeEmpty("Ruang kelas belum terhubung dengan akun ini.")));return;}
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Direktori ruang kelas";
+    const selector=document.createElement("select");
+    [["students","Mahasiswa"],["lecturers","Dosen"]].forEach(function(x){const o=document.createElement("option");o.value=x[0];o.textContent=x[1];selector.appendChild(o);});
+    const search=document.createElement("input");search.type="search";search.placeholder="Cari nama atau nomor identitas";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat direktori…"));
+    const refresh=actionButton("Muat ulang",load,"secondary-button");
+    card.append(heading,selector,search,refresh,list);host.appendChild(card);
+    let currentRows=[];
+    function paint(){
+      const q=search.value.trim().toLowerCase();list.replaceChildren();
+      const rows=currentRows.filter(function(row){return [row.fullName,row.studentNumber,row.lecturerCode,row.classGroupName].join(" ").toLowerCase().indexOf(q)>=0;});
+      if(!rows.length){list.appendChild(makeEmpty(q?"Tidak ada hasil yang cocok.":"Belum ada anggota pada direktori ini."));return;}
+      rows.forEach(function(row){
+        const detail=selector.value==="students"?
+          [row.studentNumber,row.classGroupName,row.enrollmentStatus].filter(Boolean).join(" • "):
+          [row.lecturerCode,"Dosen aktif"].filter(Boolean).join(" • ");
+        list.appendChild(makeItem(row.fullName,detail||"—"));
+      });
+    }
+    function load(){
+      list.replaceChildren(makeEmpty("Memuat direktori…"));refresh.disabled=true;
+      api("directory.list",{tenantId:state.tenantId,kind:selector.value}).then(function(result){
+        if(!result||!result.success)throw new Error(result&&result.error||"DIRECTORY_LOAD_FAILED");
+        currentRows=Array.isArray(result.data)?result.data:[];paint();
+      }).catch(function(err){list.replaceChildren(makeEmpty("Direktori tidak dapat dimuat: "+err.message));})
+        .finally(function(){refresh.disabled=false;});
+    }
+    selector.addEventListener("change",load);search.addEventListener("input",paint);load();
+  }
+
+  function renderAcademicSummary(host) {
+    if(!state.tenantId)return;
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Ringkasan akademik & presensi";
+    const filters=document.createElement("div");filters.className="filter-row";
+    const period=document.createElement("select"),group=document.createElement("select");
+    const periodAll=document.createElement("option");periodAll.value="";periodAll.textContent="Semua periode";period.appendChild(periodAll);
+    const groupAll=document.createElement("option");groupAll.value="";groupAll.textContent="Semua kelas";group.appendChild(groupAll);
+    const summary=document.createElement("div");summary.className="stat-grid";
+    const detail=document.createElement("div");detail.className="item-list";
+    const refresh=actionButton("Terapkan filter",load,"secondary-button");
+    filters.append(period,group,refresh);card.append(heading,filters,summary,detail);host.appendChild(card);
+    function load(){
+      refresh.disabled=true;summary.replaceChildren(makeEmpty("Memuat laporan akademik…"));detail.replaceChildren();
+      api("report.academicSummary",{tenantId:state.tenantId,filters:{periodId:period.value,classGroupId:group.value}}).then(function(result){
+        if(!result||!result.success)throw new Error(result&&result.error||"ACADEMIC_REPORT_FAILED");
+        const data=result.data||{};
+        if(period.options.length===1)(data.options&&data.options.periods||[]).forEach(function(x){const o=document.createElement("option");o.value=x.id;o.textContent=x.label;period.appendChild(o);});
+        if(group.options.length===1)(data.options&&data.options.groups||[]).forEach(function(x){const o=document.createElement("option");o.value=x.id;o.textContent=x.label;group.appendChild(o);});
+        summary.replaceChildren();
+        [["Mahasiswa",data.totals.students],["Dosen",data.totals.lecturers],["Mata kuliah",data.totals.courses],["Penawaran",data.totals.offerings],["Sesi",data.totals.sessions],["Presensi tercatat",data.totals.attendanceRecords]].forEach(function(x){
+          const tile=document.createElement("div");tile.className="stat-card";const label=document.createElement("small"),value=document.createElement("strong");label.textContent=x[0];value.textContent=String(x[1]||0);tile.append(label,value);summary.appendChild(tile);
+        });
+        const a=data.attendance||{};detail.appendChild(makeItem("Rekap kehadiran","Hadir: "+(a.present||0)+" • Terlambat: "+(a.late||0)+" • Izin: "+(a.excused||0)+" • Status lain: "+(a.other||0)));
+        (data.byOffering||[]).forEach(function(x){detail.appendChild(makeItem(x.offeringName,[x.courseName,x.classGroupName,"Sesi: "+x.sessionCount,"Presensi: "+x.attendanceRecords].filter(Boolean).join(" • ")));});
+        if(!(data.byOffering||[]).length)detail.appendChild(makeEmpty("Belum ada penawaran mata kuliah pada filter ini."));
+      }).catch(function(err){summary.replaceChildren(makeEmpty("Laporan akademik gagal dimuat: "+err.message));})
+        .finally(function(){refresh.disabled=false;});
+    }
+    load();
   }
 
   function renderScopedAttendanceOverview(host) {
