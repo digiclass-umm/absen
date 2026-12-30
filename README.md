@@ -42,3 +42,13 @@ Jangan menyimpan PIN, password, token, secret, ID Spreadsheet produksi, atau dat
 6. Persiapan deployment setelah gerbang kesiapan terpenuhi.
 
 Repository lama `digiclass-umm/absensi` dipertahankan sebagai referensi read-only. Spreadsheet lama tidak diubah atau dihapus pada tahap fondasi.
+
+
+## Paket GAS dan pengujian terpadu
+
+- Paket sumber Google Apps Script: `gas/` (root proyek clasp).
+- Runbook persiapan GAS non-produksi: [docs/GAS_SETUP_RUNBOOK.md](docs/GAS_SETUP_RUNBOOK.md).
+- Skenario pengujian terpadu: [docs/INTEGRATION_TEST_PLAN.md](docs/INTEGRATION_TEST_PLAN.md).
+- Status implementasi dan batas kesiapan: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+
+Paket GAS menggunakan manifest privat (`MYSELF`) untuk tahap awal. Jangan mengubah akses deployment atau menjalankan initializer sebelum project dan database uji diverifikasi serta gerbang keamanan disetujui.
