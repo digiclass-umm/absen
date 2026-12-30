@@ -181,16 +181,16 @@ const DigiClassApi = {
       })).then(function(reports){
         list.replaceChildren();
         reports.forEach(function(report){
-          const rows=report.rows,counts={present:0,late:0,excused:0,absent:0};
+          const rows=report.rows,counts={present:0,late:0,excused:0};
           rows.forEach(function(row){const key=String(row.status||"").toLowerCase();if(Object.prototype.hasOwnProperty.call(counts,key))counts[key]++;});
           const total=rows.length,summary=document.createElement("div");summary.className="data-item";
           const left=document.createElement("div"),title=document.createElement("strong"),detail=document.createElement("small");
           title.textContent=report.session.session_title||report.session.session_id;
-          detail.textContent="Tercatat: "+total+" • Hadir: "+counts.present+" • Terlambat: "+counts.late+" • Izin: "+counts.excused+" • Tidak hadir: "+counts.absent;
+          detail.textContent="Tercatat: "+total+" • Hadir: "+counts.present+" • Terlambat: "+counts.late+" • Izin: "+counts.excused;
           left.append(title,detail);summary.appendChild(left);list.appendChild(summary);
           const detailList=document.createElement("div");detailList.className="empty-state";detailList.hidden=true;
           if(!rows.length) detailList.textContent="Belum ada catatan presensi.";
-          else detailList.textContent=rows.map(function(row){return String(row.studentUserId||"Mahasiswa")+" — "+String(row.status||"—")+" — "+String(row.submittedAt||"");}).join("\n");
+          else detailList.textContent=rows.map(function(row){const name=row.studentName||row.studentUserId||"Mahasiswa";const number=row.studentNumber?" ("+row.studentNumber+")":"";return name+number+" — "+String(row.status||"—")+" — "+String(row.submittedAt||"");}).join("\n");
           const toggle=actionButton("Lihat rincian",function(){detailList.hidden=!detailList.hidden;toggle.textContent=detailList.hidden?"Lihat rincian":"Tutup rincian";},"secondary-button");
           list.append(toggle,detailList);
         });
