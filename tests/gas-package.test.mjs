@@ -9,7 +9,7 @@ const gasDir = path.join(root, "gas");
 test("Apps Script package includes a valid private V8 manifest", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(gasDir, "appsscript.json"), "utf8"));
   assert.equal(manifest.runtimeVersion, "V8");
-  assert.equal(manifest.timeZone, "Asia/Jakarta");
+  assert.equal(manifest.timeZone, "Asia/Jayapura");
   assert.equal(manifest.webapp.executeAs, "USER_DEPLOYING");
   assert.equal(manifest.webapp.access, "MYSELF");
 });
