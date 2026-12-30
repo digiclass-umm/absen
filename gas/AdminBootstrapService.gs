@@ -21,7 +21,7 @@ function validateSuperAdminBootstrapConfig_(input) {
   const fullName = String(input.fullName || '').trim();
   const institutionId = String(input.institutionId || '').trim();
   if (!/^[a-z0-9][a-z0-9._-]{0,79}$/.test(username)) throw new Error('SUPER_ADMIN_BOOTSTRAP_USERNAME_INVALID');
-  if (!/^\\d{6,12}$/.test(pin)) throw new Error('SUPER_ADMIN_BOOTSTRAP_PIN_INVALID');
+  if (!/^\d{6,12}$/.test(pin)) throw new Error('SUPER_ADMIN_BOOTSTRAP_PIN_INVALID');
   if (fullName.length < 2 || fullName.length > 120) throw new Error('SUPER_ADMIN_BOOTSTRAP_NAME_INVALID');
   if (!institutionId || institutionId.length > 120) throw new Error('SUPER_ADMIN_BOOTSTRAP_INSTITUTION_INVALID');
   return { username: username, pin: pin, fullName: fullName, institutionId: institutionId };
