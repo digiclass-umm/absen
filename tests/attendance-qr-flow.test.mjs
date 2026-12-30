@@ -12,7 +12,7 @@ test("QR dosen diterbitkan hanya untuk sesi terbuka dan dosen yang ditugaskan", 
   assert.match(body, /attendance\.session\.open/);
   assert.match(body, /isAttendanceSessionOpen_\(session\)/);
   assert.match(body, /assertLecturerAssignedToSession_\(db, session, actor\.userId\)/);
-  assert.match(body, /Date\.now\(\) \+ 45000/);
+  assert.match(body, /now\.getTime\(\) \+ 45000/);
   assert.match(body, /student_user_id: "\*"/);
 });
 
