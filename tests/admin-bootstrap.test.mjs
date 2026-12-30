@@ -29,8 +29,8 @@ test('Admin Utama bootstrap validates username, display name, and institution sc
 
 test('bootstrap is private, absent from public API routing, and removes the one-time PIN after success', () => {
   const router = fs.readFileSync(new URL('../gas/Router.gs', import.meta.url), 'utf8');
-  assert.match(source, /function bootstrapSuperAdmin_\\(\\)/);
+  assert.match(source, /function bootstrapSuperAdmin_\(\)/);
   assert.doesNotMatch(router, /bootstrapSuperAdmin_/);
-  assert.match(source, /props\\.deleteProperty\\(keys\\.pin\\)/);
+  assert.match(source, /props\.deleteProperty\(keys\.pin\)/);
   assert.match(source, /must_change_at_next_login: true/);
 });
