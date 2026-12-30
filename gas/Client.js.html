@@ -902,7 +902,7 @@ const DigiClassApi = {
   }
   function startLecturerQr(session) {
     if(state.qrRefreshTimer){clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;}
-    const host=$("dashboardContent"),card=makeCard("Menyiapkan QR presensi",makeEmpty("Memeriksa penugasan dosen dan status sesi…"));host.appendChild(card);
+    const host=$("dashboardContent");const previous=host.querySelector(".qr-session-card");if(previous)previous.remove();const card=makeCard("Menyiapkan QR presensi",makeEmpty("Memeriksa penugasan dosen dan status sesi…"));card.classList.add("qr-session-card");host.appendChild(card);
     const opened=String(session.session_status).toLowerCase()==="open"?Promise.resolve({success:true}):api("attendance.open",{tenantId:state.tenantId,sessionId:session.session_id,openMinutes:120});
     opened.then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"SESSION_OPEN_FAILED");return api("attendance.qrChallenge",{tenantId:state.tenantId,sessionId:session.session_id});})
     .then(function(r){if(!r||!r.success||!r.data)throw new Error(r&&r.error||"QR_ISSUE_FAILED");
@@ -910,7 +910,7 @@ const DigiClassApi = {
       const h=document.createElement("h2");h.textContent="QR presensi aktif";const qr=document.createElement("div");qr.className="qr-display";qr.innerHTML=renderQrSvg(payload);
       const expiry=document.createElement("p");expiry.className="quick-action-hint";expiry.textContent="Berlaku sampai "+formatWitTime(r.data.expiresAt)+". Perbarui QR sebelum kedaluwarsa.";
       card.append(h,qr,expiry,actionButton("Perbarui QR",function(){startLecturerQr(Object.assign({},session,{session_status:"open"}));},"secondary-button"));
-      state.qrRefreshTimer=setTimeout(function(){if(state.activePage==="attendance")startLecturerQr(Object.assign({},session,{session_status:"open"}));},35000);
+      state.qrRefreshTimer=setTimeout(function(){if(state.activePage==="attendance"&&activeRole()==="LECTURER")startLecturerQr(Object.assign({},session,{session_status:"open"}));},35000);
     }).catch(function(err){card.replaceChildren(makeEmpty("QR belum dapat diterbitkan: "+err.message));});
   }
   function renderStudentAttendance(host) {
