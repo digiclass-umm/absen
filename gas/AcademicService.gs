@@ -380,14 +380,30 @@ function createAcademicCalendarRecord_(tenantId,recordType,record,actor) {
   const sheet=recordType==="event"?"AcademicEvents":recordType==="holiday"?"AcademicHolidays":"";
   if(!sheet)throw new Error("ENTITY_NOT_SUPPORTED");
   if(!getClassDatabaseForTenant_(tenantId).getSheetByName(sheet))throw new Error("CALENDAR_SCHEMA_NOT_READY");
-  return tenantCreateRecord_(tenantId,sheet,record,actor,"calendar.manage");
+  const created=tenantCreateRecord_(tenantId,sheet,record,actor,"calendar.manage");
+  if(String(record.publication_status||"draft")==="published"){
+    const db=getClassDatabaseForTenant_(tenantId);
+    const key=recordType==="event"?"event_id":"holiday_id";
+    const row=repositoryFindOne_(getRequiredSheet_(db,sheet),key,created.id);
+    if(row)notifyAcademicPublication_(tenantId,row,recordType);
+  }
+  return created;
 }
 function updateAcademicCalendarRecord_(tenantId,recordType,keyValue,patch,actor) {
   requireTenantActorPermission_(actor,"calendar.manage",tenantId);
   const sheet=recordType==="event"?"AcademicEvents":recordType==="holiday"?"AcademicHolidays":"";
   if(!sheet)throw new Error("ENTITY_NOT_SUPPORTED");
   if(!getClassDatabaseForTenant_(tenantId).getSheetByName(sheet))throw new Error("CALENDAR_SCHEMA_NOT_READY");
-  return tenantUpdateRecord_(tenantId,sheet,keyValue,patch,actor,"calendar.manage");
+  const db=getClassDatabaseForTenant_(tenantId);
+  const key=recordType==="event"?"event_id":"holiday_id";
+  const before=repositoryFindOne_(getRequiredSheet_(db,sheet),key,keyValue);
+  const updated=tenantUpdateRecord_(tenantId,sheet,keyValue,patch,actor,"calendar.manage");
+  const nextStatus=String(patch.publication_status||before&&before.publication_status||"draft");
+  if(before&&before.publication_status!=="published"&&nextStatus==="published"){
+    const row=repositoryFindOne_(getRequiredSheet_(db,sheet),key,keyValue);
+    if(row)notifyAcademicPublication_(tenantId,row,recordType);
+  }
+  return updated;
 }
 
 
