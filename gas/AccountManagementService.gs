@@ -316,3 +316,61 @@ function provisionManagedCredential_(userId, initialSecret, credentialType, acto
   });
   return { success: true, userId: userId, mustChangeAtNextLogin: true };
 }
+
+
+/**
+ * Privileged account recovery. The Admin Utama supplies a one-time temporary
+ * PIN/password through the authenticated server RPC; it is never returned.
+ * The operator must deliver it to the account holder through a separate trusted
+ * channel. Recovery forces a credential change and invalidates all DigiClass sessions.
+ */
+function recoverManagedAccountCredential_(userId, temporarySecret, actor, institutionId) {
+  requireActorPermission_(actor, "account.recover", "institution", institutionId);
+  if (typeof temporarySecret !== "string" || temporarySecret.length < 6 || temporarySecret.length > 128) {
+    throw new Error("VALIDATION_CREDENTIAL_SECRET");
+  }
+  const user = mainRepositoryFind_("Users", "user_id", userId);
+  if (!user || ["active", "pending_activation"].indexOf(user.account_status) < 0) {
+    throw new Error("USER_NOT_FOUND");
+  }
+  const identifiers = mainRepositoryList_("UserIdentifiers", {
+    user_id: userId, institution_id: institutionId, status: "active"
+  }, 2);
+  if (identifiers.length !== 1) throw new Error("USER_NOT_IN_INSTITUTION");
+  const credentials = mainRepositoryList_("Credentials", { user_id: userId }, 2);
+  if (credentials.length !== 1 || credentials[0].credential_status !== "active" ||
+      credentials[0].verifier !== "FIREBASE_AUTH") {
+    throw new Error("CREDENTIAL_CONFIGURATION_INVALID");
+  }
+  const type = String(credentials[0].credential_type || "").toLowerCase();
+  if (type === "pin" && !/^\\d{6,12}$/.test(temporarySecret)) {
+    throw new Error("VALIDATION_CREDENTIAL_SECRET");
+  }
+  if (type !== "pin" && temporarySecret.length < 12) {
+    throw new Error("VALIDATION_CREDENTIAL_SECRET");
+  }
+  if (!isCredentialBrokerConfigured_()) throw new Error("AUTH_BROKER_NOT_CONFIGURED");
+
+  // Broker provisioning is idempotent by stable UID and updates the existing
+  // Firebase credential. No raw secret is written to Sheets or returned.
+  const provider = callCredentialBroker_("provision", { uid: userId, secret: temporarySecret });
+  if (provider.provisioned !== true || provider.uid !== userId) throw new Error("AUTH_PROVIDER_UNAVAILABLE");
+
+  const now = new Date().toISOString();
+  mainRepositoryUpdate_("Credentials", "credential_id", credentials[0].credential_id, {
+    verifier: "FIREBASE_AUTH",
+    credential_status: "active",
+    must_change_at_next_login: true,
+    updated_at: now
+  });
+  revokeAllUserSessions_(userId, "credential_recovery");
+  writeAuditEvent_({
+    actorUserId: actor.userId || actor.user_id,
+    actionCode: "ACCOUNT_CREDENTIAL_RECOVERED",
+    targetType: "user",
+    targetId: userId,
+    outcome: "success",
+    detail: { credentialType: type, provider: "firebase_auth", mustChangeAtNextLogin: true }
+  });
+  return { success: true, userId: userId, mustChangeAtNextLogin: true, sessionsRevoked: true };
+}
