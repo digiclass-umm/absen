@@ -60,7 +60,7 @@ const mainSource = sources.get("MainDatabase.gs") || "";
 const classSource = sources.get("ClassDatabase.gs") || "";
 for (const [source, constant, expected, label] of [
   [mainSource, "MAIN_DATABASE_SCHEMA", 19, "Database Utama"],
-  [classSource, "CLASS_DATABASE_SCHEMA", 28, "Database Kelas"]
+  [classSource, "CLASS_DATABASE_SCHEMA", 29, "Database Kelas"]
 ]) {
   try {
     const schema = schemaFrom(source, constant);
