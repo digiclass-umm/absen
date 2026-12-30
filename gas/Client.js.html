@@ -125,7 +125,7 @@ const DigiClassApi = {
   }
   function renderStats() {
     const grid=document.createElement("div");grid.className="stat-grid";
-    const values=[["Peran aktif",ROLE_LABELS[activeRole()]],["Ruang lingkup",state.tenantId ? "Tenant kelas" : "Institusi"],["Sesi","Terverifikasi"]];
+    const values=[["Peran aktif",ROLE_LABELS[activeRole()]],["Ruang lingkup",state.tenantId ? "Tenant kelas terpilih" : (activeRole()==="RECTORATE"||activeRole()==="SUPER_ADMIN"?"Institusi":"Belum dipilih")],["Zona waktu","WIT · UTC+9"]];
     values.forEach(function (v) {const card=document.createElement("div");card.className="stat-card";const small=document.createElement("small");small.textContent=v[0];const strong=document.createElement("strong");strong.textContent=v[1];card.append(small,strong);grid.appendChild(card);});
     return grid;
   }
@@ -154,22 +154,57 @@ const DigiClassApi = {
     section.append(button,hint);
     return section;
   }
+  function navigateToPage(page) {
+    state.activePage=page;
+    renderNavigation();
+    renderPage();
+  }
   function renderRoleOverview(role, host) {
-    const descriptions = {
+    const overviews = {
       SUPER_ADMIN: [
-        ["Kendali institusi","Kelola identitas institusi, struktur organisasi, penugasan role, dan konfigurasi pusat."],
-        ["Manajemen akun","Buat akun Admin Kelas dan Dosen, atur status akun, serta proses aktivasi dan pemulihan kredensial."],
-        ["Direktori tenant","Pantau permohonan, provisioning, status, dan integritas Database Kelas."],
-        ["Keamanan & audit","Pantau sesi, peristiwa keamanan, dan jejak aktivitas administratif."]
+        ["Manajemen akun","Buat dan kelola akun, status, serta pemulihan kredensial.","accounts","Buka manajemen akun"],
+        ["Direktori tenant","Tinjau permohonan dan status ruang kelas digital.","tenants","Kelola data kelas"],
+        ["Laporan institusi","Pantau ringkasan presensi dalam ruang lingkup institusi.","reports","Lihat laporan"],
+        ["Keamanan","Informasi kontrol keamanan dan sesi akun.","security","Buka keamanan"]
       ],
       CLASS_ADMIN: [
-        ["Administrasi kelas/jurusan","Kelola keanggotaan mahasiswa, data akademik tenant, kelas, mata kuliah, dan jadwal."],
-        ["Persetujuan mahasiswa","Tinjau pendaftaran mahasiswa dan pastikan data keanggotaan sesuai."],
-        ["Pemantauan presensi","Pantau sesi perkuliahan dan rekap kehadiran dalam ruang lingkup tenant."],
-        ["Informasi penting","Pastikan periode akademik, kelas, jadwal, ruang, dan penugasan dosen sudah aktif."]
+        ["Persetujuan mahasiswa","Tinjau permohonan keanggotaan mahasiswa.","members","Tinjau persetujuan"],
+        ["Direktori","Cari data mahasiswa dan dosen tenant.","directory","Buka direktori"],
+        ["Kelas dan jadwal","Kelola periode, kelas, mata kuliah, ruang, dan jadwal.","classes","Kelola akademik"],
+        ["Pemantauan presensi","Lihat rekap kehadiran sesuai ruang lingkup tenant.","reports","Lihat laporan"]
+      ],
+      LECTURER: [
+        ["Kelas mengajar","Tinjau penawaran mata kuliah dan jadwal yang tersedia.","classes","Lihat kelas"],
+        ["Presensi QR","Buka sesi yang ditugaskan dan terbitkan QR dinamis.","attendance","Buat QR absen"],
+        ["Materi dan tugas","Kelola materi pembelajaran dan penugasan kelas.","content","Kelola pembelajaran"],
+        ["Kuis","Susun kuis, kelola soal, dan periksa hasil mahasiswa.","quizzes","Kelola kuis"],
+        ["Laporan","Tinjau rekap presensi sesi yang menjadi kewenangan.","reports","Lihat laporan"]
+      ],
+      STUDENT: [
+        ["Jadwal kuliah","Lihat kelas, penawaran mata kuliah, dan jadwal.","classes","Lihat jadwal"],
+        ["Presensi","Pindai QR dosen dan lihat riwayat kehadiran.","attendance","Buka presensi"],
+        ["Materi dan tugas","Akses materi dan kumpulkan tugas perkuliahan.","content","Buka materi & tugas"],
+        ["Kuis","Kerjakan kuis dan lihat hasil yang sudah dirilis.","quizzes","Buka kuis"]
+      ],
+      RECTORATE: [
+        ["Laporan institusi","Tinjau ringkasan kehadiran lintas tenant dalam institusi.","reports","Lihat laporan institusi"]
+      ],
+      DEAN: [
+        ["Kelas fakultas","Pilih ruang kelas dalam cakupan fakultas untuk melihat data akademik.","classes","Lihat kelas fakultas"],
+        ["Laporan fakultas","Tinjau ringkasan presensi sesuai cakupan fakultas.","reports","Lihat laporan fakultas"]
       ]
     };
-    (descriptions[role]||[]).forEach(function(item){const body=makeEmpty(item[1]);host.appendChild(makeCard(item[0],body));});
+    const items=overviews[role]||[];
+    if(!items.length){host.appendChild(makeCard("Ruang kerja",makeEmpty("Belum ada menu yang tersedia untuk peran ini.")));return;}
+    const grid=document.createElement("div");grid.className="role-shortcut-grid";
+    items.forEach(function(item){
+      const card=document.createElement("section");card.className="content-card role-shortcut-card";
+      const heading=document.createElement("h2");heading.textContent=item[0];
+      const description=document.createElement("p");description.className="quick-action-hint role-shortcut-description";description.textContent=item[1];
+      const button=actionButton(item[3],function(){navigateToPage(item[2]);},"secondary-button");
+      card.append(heading,description,button);grid.appendChild(card);
+    });
+    host.appendChild(grid);
   }
   function renderPage() {
     stopQrCamera();
@@ -190,9 +225,7 @@ const DigiClassApi = {
     if (state.activePage==="home") {
       const action=renderPrimaryAction(role);
       if(action) host.appendChild(action);
-      if(role==="SUPER_ADMIN" || role==="CLASS_ADMIN") renderRoleOverview(role,host);
-      if(role==="STUDENT") host.appendChild(makeCard("Aktivitas mahasiswa",makeEmpty("Periksa jadwal kuliah, materi, tugas, dan riwayat kehadiran melalui menu di bawah.")));
-      if(role==="LECTURER") host.appendChild(makeCard("Aktivitas dosen",makeEmpty("Buka sesi perkuliahan dari menu Presensi untuk menerbitkan QR dinamis. Pantau rekap kehadiran melalui menu Laporan.")));
+      renderRoleOverview(role,host);
     }
     if (state.activePage==="accounts" && role==="SUPER_ADMIN") renderAdminAccounts(host);
     if (state.activePage==="tenants" && role==="SUPER_ADMIN") renderAdminTenants(host);
