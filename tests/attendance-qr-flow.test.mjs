@@ -31,7 +31,7 @@ test("QR bersama hanya dapat ditukar oleh mahasiswa aktif yang memenuhi kelas se
 test("token QR bukan bukti presensi dan route penukaran terdaftar", () => {
   assert.match(router, /case "attendance\.qrChallenge"/);
   assert.match(router, /case "attendance\.exchangeQr"/);
-  assert.match(attendance, /validation_method: "GPS_GEOFENCE_CHALLENGE"/);
+  assert.match(attendance, /validation_method: "QR_CHALLENGE"/);\n  assert.match(attendance, /function submitQrAttendance_\\(/);\n  assert.doesNotMatch(attendance, /function submitQrAttendance_\\([\\s\\S]*?GPS_GEOFENCE_CHALLENGE/);
   assert.match(attendance, /function consumeAttendanceChallenge_/);
 });
 
@@ -58,7 +58,7 @@ test("Siklus kamera QR dihentikan saat navigasi, logout, pemindaian sukses, dan 
   assert.match(client, /!video\.isConnected/);
 });
 
-test("QR kamera tetap memakai pertukaran token mahasiswa dan validasi GPS server", () => {
+test("QR kamera memakai pertukaran token mahasiswa tanpa meminta geolocation", () => {
   const start = client.indexOf("function processStudentQr");
   const end = client.indexOf("function stopQrCamera", start);
   const body = client.slice(start, end);
