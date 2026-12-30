@@ -1,18 +1,26 @@
 /** Tenant-scoped in-app notification inbox. */
 function createUserNotification_(tenantId,userId,type,title,message,entityType,entityId) {
   if(!tenantId||!userId||!type||!title)throw new Error("NOTIFICATION_INVALID");
-  const sheet=getRequiredSheet_(getClassDatabaseForTenant_(tenantId),"Notifications");
+  const db=getClassDatabaseForTenant_(tenantId);
+  const sheet=db.getSheetByName("Notifications");
+  // Existing tenants may not have run the explicit 1.4.0 migration yet.
+  // Notifications are best-effort and must never block attendance or publication.
+  if(!sheet)return false;
   const typeKey=String(type).slice(0,60),entityTypeKey=String(entityType||"").slice(0,40),entityIdKey=String(entityId||"").slice(0,100);
-  return repositoryWithLock_(function(){
-    const existing=repositoryList_(sheet,{user_id:String(userId),notification_type:typeKey,entity_type:entityTypeKey,entity_id:entityIdKey},1);
-    if(existing.length)return false;
-    repositoryAppend_(sheet,{
-      notification_id:Utilities.getUuid(),user_id:String(userId),notification_type:typeKey,
-      title:String(title).trim().slice(0,120),message:String(message||"").trim().slice(0,500),
-      entity_type:entityTypeKey,entity_id:entityIdKey,created_at:new Date().toISOString(),read_at:"",expires_at:""
+  try {
+    return repositoryWithLock_(function(){
+      const existing=repositoryList_(sheet,{user_id:String(userId),notification_type:typeKey,entity_type:entityTypeKey,entity_id:entityIdKey},1);
+      if(existing.length)return false;
+      repositoryAppend_(sheet,{
+        notification_id:Utilities.getUuid(),user_id:String(userId),notification_type:typeKey,
+        title:String(title).trim().slice(0,120),message:String(message||"").trim().slice(0,500),
+        entity_type:entityTypeKey,entity_id:entityIdKey,created_at:new Date().toISOString(),read_at:"",expires_at:""
+      });
+      return true;
     });
-    return true;
-  });
+  } catch(notificationError) {
+    return false;
+  }
 }
 function createOfferingNotifications_(tenantId,offeringId,type,title,message,entityType,entityId) {
   const db=getClassDatabaseForTenant_(tenantId);
