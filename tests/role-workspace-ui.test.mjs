@@ -55,3 +55,8 @@ test('role-specific dashboard primary actions and Admin Utama overview are prese
   assert.match(styles, /\.round-action-lecturer/);
   assert.match(styles, /\.round-action-admin/);
 });
+
+test("class and schedule cards use Database Kelas field names", () => {
+  assert.match(client, /ClassGroups","group_name","group_code/);
+  assert.match(client, /ClassSchedules","day_of_week","start_time_local/);
+});
