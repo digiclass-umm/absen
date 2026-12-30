@@ -39,14 +39,14 @@ Status dokumen: checklist untuk digunakan setelah tersedia lingkungan GAS non-pr
 - [ ] Penolakan memperbarui status dan mencatat audit.
 - [ ] Akun/tenant lain tidak dapat membaca atau memutus permohonan di luar scope.
 
-## 5. Presensi QR dan lokasi
+## 5. Presensi QR tanpa geofence
 - [ ] Dosen membuka sesi yang menjadi penugasannya.
 - [ ] QR dinamis diterbitkan, memiliki masa berlaku, dan dapat diperbarui.
 - [ ] Mahasiswa memindai QR pada tenant dan sesi yang sesuai.
 - [ ] Challenge individual hanya dapat digunakan sekali dan kedaluwarsa sesuai kebijakan.
-- [ ] Lokasi valid di dalam geofence diterima; lokasi di luar radius atau akurasi buruk ditolak.
+- [ ] Alur presensi tidak meminta izin lokasi dan tidak bergantung pada GPS, radius, atau akurasi lokasi.
 - [ ] Challenge milik mahasiswa lain, QR kedaluwarsa, sesi tertutup, membership tidak aktif, dan submission ganda ditolak.
-- [ ] Koordinat GPS mentah tidak disimpan pada AttendanceRecords.
+- [ ] Kolom lokasi pada AttendanceRecords tetap kosong/tidak digunakan oleh metode QR.
 - [ ] Dosen hanya melihat laporan sesi pada offering yang ditugaskan.
 
 ## 6. Materi, tugas, dan kuis
