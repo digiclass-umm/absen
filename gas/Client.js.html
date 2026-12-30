@@ -346,7 +346,7 @@ const DigiClassApi = {
       if(!r||!r.success)throw new Error(r&&r.error||"TENANT_REQUEST_LIST_FAILED");
       const rows=Array.isArray(r.data)?r.data:[].filter(function(x){return x.status==="pending";});
       requestList.replaceChildren();
-      const actionable=rows.filter(function(x){return x.status==="pending"||x.status==="approved";});
+      const actionable=rows.filter(function(x){return x.status==="pending"||(x.status==="approved"&&x.tenantStatus!=="active");});
       if(!actionable.length)requestList.appendChild(makeEmpty("Tidak ada permohonan tenant yang menunggu peninjauan atau provisioning."));
       actionable.forEach(function(row){
         const item=document.createElement("section");item.className="data-item";
@@ -358,7 +358,7 @@ const DigiClassApi = {
           const approve=actionButton("Setujui",function(){reviewTenant(row,"approved",approve,reject);},"primary-button");
           const reject=actionButton("Tolak",function(){reviewTenant(row,"rejected",approve,reject);},"secondary-button");
           actions.append(approve,reject);
-        } else {
+        } else if(row.status==="approved"&&row.tenantStatus!=="active") {
           const provision=actionButton("Buat ruang kelas",function(){
             provision.disabled=true;provision.textContent="Sedang diproses…";
             api("tenant.provision",{requestId:row.requestId}).then(function(result){
