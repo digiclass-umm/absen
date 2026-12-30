@@ -25,3 +25,12 @@ test("attendance report does not fabricate absent counts from missing attendance
   assert.doesNotMatch(client, /Tidak hadir:.*counts\.absent/);
   assert.match(client, /row\.studentName\|\|row\.studentUserId/);
 });
+
+test("student attendance history includes readable session titles and newest-first ordering", () => {
+  const start = report.indexOf("function getMyAttendanceHistory_");
+  const end = report.indexOf("function exportAttendanceSummary_", start);
+  const body = report.slice(start, end);
+  assert.match(body, /getRequiredSheet_\(db,"ClassSessions"\)/);
+  assert.match(body, /sessionTitle:session\.session_title\|\|session\.session_name/);
+  assert.match(body, /Date\.parse\(b\.submittedAt/);
+});
