@@ -224,6 +224,7 @@ function listManagedTenants_(institutionId, actor) {
   return mainRepositoryList_("TenantDirectory", {institution_id:institutionId}, 1000).map(function(row) {
     return {
       tenantId:row.tenant_id,
+      requestId:row.request_id,
       tenantCode:row.tenant_code,
       tenantName:row.tenant_name,
       status:row.tenant_status,
