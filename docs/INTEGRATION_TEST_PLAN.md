@@ -86,11 +86,11 @@ Status dokumen: checklist untuk digunakan setelah tersedia lingkungan GAS non-pr
 - Kegagalan tidak meninggalkan data ganda atau status setengah jadi yang tidak dapat direkonsiliasi.
 
 ## 10. Batas saat ini
-Login masih fail-closed sampai transport broker dan konfigurasi lingkungan disiapkan. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions menjalankan 145 tes otomatis, termasuk simulasi runtime AttendanceService dengan penyimpanan dan lock tiruan, selain validasi sintaks dan kontrak statis. Simulasi ini bukan pengganti pengujian pada runtime Google Apps Script dan integrasi broker.
+Login masih fail-closed sampai transport broker dan konfigurasi lingkungan disiapkan. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions menjalankan 148 tes otomatis, termasuk simulasi runtime AttendanceService dengan penyimpanan dan lock tiruan, selain validasi sintaks dan kontrak statis. Simulasi ini bukan pengganti pengujian pada runtime Google Apps Script dan integrasi broker.
 
 
 ## Matriks integrasi presensi — penguatan berikutnya
-Pengujian kontrak repository kini juga memeriksa batas kewenangan koreksi presensi: hanya SUPER_ADMIN memiliki permission `attendance.correct`; CLASS_ADMIN dan LECTURER tidak memilikinya, dan belum ada route koreksi publik. Kebijakan ini dipertahankan sampai ada keputusan kebijakan eksplisit.
+Pengujian kontrak repository kini juga memeriksa batas kewenangan koreksi presensi: hanya SUPER_ADMIN memiliki permission `attendance.correct`; CLASS_ADMIN dan LECTURER tidak memilikinya, dan belum ada route koreksi publik. Kebijakan ini dipertahankan sampai ada keputusan kebijakan eksplisit. Pengujian scope juga memastikan STUDENT hanya dapat mengirim dan membaca presensi sendiri; LECTURER dapat membuka sesi serta membaca rekap hanya dalam tenant penugasannya; CLASS_ADMIN dapat membaca laporan tenant tanpa hak membuka sesi atau mengirim presensi; dan SUPER_ADMIN memiliki kewenangan koreksi sesuai kebijakan.
 
 Sebelum uji runtime non-produksi, jalankan skenario tambahan berikut:
 - [ ] Dosen yang ditugaskan dapat membaca rekap sesi; dosen tanpa penugasan ditolak.
