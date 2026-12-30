@@ -93,6 +93,22 @@ function markMyNotificationRead_(tenantId,notificationId,actor) {
   return {success:true};
 }
 
+/** Mark every unread notification belonging to the authenticated user in this tenant. */
+function markAllMyNotificationsRead_(tenantId,actor) {
+  requireTenantActorPermission_(actor,"notification.read",tenantId);
+  const sheet=getRequiredSheet_(getClassDatabaseForTenant_(tenantId),"Notifications");
+  const now=new Date().toISOString();
+  let updated=0;
+  repositoryWithLock_(function(){
+    repositoryList_(sheet,{user_id:String(actor.userId)},1000).forEach(function(row){
+      if(row.read_at)return;
+      repositoryUpdateByKey_(sheet,"notification_id",row.notification_id,{read_at:now});
+      updated++;
+    });
+  });
+  return {success:true,updated:updated};
+}
+
 
 /** Notify active tenant users when an academic event or holiday is first published. */
 function notifyAcademicPublication_(tenantId,record,recordType) {
