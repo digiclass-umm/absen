@@ -1,4 +1,4 @@
-/** Server-authoritative attendance session and geofence validation. */
+/** Server-authoritative QR attendance session and challenge validation. */
 function openAttendanceSession_(tenantId, sessionId, actor, openMinutes) {
   requireTenantActorPermission_(actor, "attendance.session.open", tenantId);
   const db = getClassDatabaseForTenant_(tenantId);
@@ -29,19 +29,12 @@ function openAttendanceSession_(tenantId, sessionId, actor, openMinutes) {
   return { success: true, closesAt: close.toISOString() };
 }
 
-function submitGeofenceAttendance_(tenantId, sessionId, actor, position, challengeToken) {
+function submitQrAttendance_(tenantId, sessionId, actor, challengeToken) {
   requireTenantActorPermission_(actor, "attendance.submit", tenantId);
   const db = getClassDatabaseForTenant_(tenantId);
   const sessions = getRequiredSheet_(db, "ClassSessions");
   const initialSession = repositoryFindOne_(sessions, "session_id", sessionId);
   if (!isAttendanceSessionOpen_(initialSession)) throw new Error("ATTENDANCE_CLOSED");
-
-  const lat = Number(position && position.latitude);
-  const lon = Number(position && position.longitude);
-  const accuracy = Number(position && position.accuracy);
-  if (!isValidCoordinate_(lat, lon) || !isFinite(accuracy) || accuracy < 0) {
-    throw new Error("LOCATION_UNRELIABLE");
-  }
 
   const now = new Date().toISOString();
   const record = {
@@ -53,14 +46,14 @@ function submitGeofenceAttendance_(tenantId, sessionId, actor, position, challen
     attendance_status: "present",
     submitted_at: now,
     validated_at: now,
-    validation_method: "GPS_GEOFENCE_CHALLENGE",
+    validation_method: "QR_CHALLENGE",
     challenge_id: "",
     latitude: "",
     longitude: "",
-    location_accuracy_m: accuracy,
+    location_accuracy_m: "",
     distance_from_room_m: "",
-    location_validation: "passed",
-    device_time_at_submission: String(position.deviceTime || "").slice(0, 80),
+    location_validation: "not_required",
+    device_time_at_submission: "",
     server_decision_code: "ACCEPTED",
     correction_reason: "",
     corrected_by: "",
@@ -70,37 +63,26 @@ function submitGeofenceAttendance_(tenantId, sessionId, actor, position, challen
   };
 
   repositoryWithLock_(function() {
-    // Re-read every eligibility and geofence dependency inside the same lock as
-    // duplicate detection, challenge consumption, and attendance insertion.
+    // Recheck session, tenant membership, class enrollment, challenge, and
+    // duplicate attendance inside one lock before consuming the challenge.
     const session = repositoryFindOne_(sessions, "session_id", sessionId);
     if (!isAttendanceSessionOpen_(session)) throw new Error("ATTENDANCE_CLOSED");
 
-    const memberships = getRequiredSheet_(db, "Memberships");
-    const membership = repositoryList_(memberships, {
+    const memberships = repositoryList_(getRequiredSheet_(db, "Memberships"), {
       tenant_id: tenantId,
       user_id: actor.userId,
       membership_status: "active"
     }, 2);
-    if (membership.length !== 1) throw new Error("ACTIVE_MEMBERSHIP_REQUIRED");
+    if (memberships.length !== 1) throw new Error("ACTIVE_MEMBERSHIP_REQUIRED");
 
     const student = repositoryFindOne_(getRequiredSheet_(db, "Students"), "user_id", actor.userId);
-    if (!student || student.membership_id !== membership[0].membership_id ||
+    if (!student || student.membership_id !== memberships[0].membership_id ||
         student.enrollment_status !== "active") throw new Error("STUDENT_RECORD_REQUIRED");
 
     const offering = repositoryFindOne_(getRequiredSheet_(db, "CourseOfferings"), "offering_id", session.offering_id);
     if (!offering || (offering.class_group_id && student.class_group_id !== offering.class_group_id)) {
       throw new Error("STUDENT_NOT_ELIGIBLE_FOR_SESSION");
     }
-
-    const room = repositoryFindOne_(getRequiredSheet_(db, "Rooms"), "room_id", session.room_id);
-    if (!room || room.room_status !== "active") throw new Error("ROOM_UNAVAILABLE");
-    const maxAccuracy = Number(room.location_accuracy_limit_m || 100);
-    if (accuracy > maxAccuracy) throw new Error("LOCATION_UNRELIABLE");
-    const roomLat = Number(room.latitude), roomLon = Number(room.longitude);
-    if (!isValidCoordinate_(roomLat, roomLon)) throw new Error("ROOM_UNAVAILABLE");
-    const distance = haversineMeters_(lat, lon, roomLat, roomLon);
-    const radius = Number(room.geofence_radius_m || 50);
-    if (!isFinite(radius) || radius <= 0 || distance > radius) throw new Error("OUTSIDE_GEOFENCE");
 
     const challenge = verifyAttendanceChallenge_(db, sessionId, challengeToken, actor.userId);
     const duplicates = repositoryList_(getRequiredSheet_(db, "AttendanceRecords"), {
@@ -110,17 +92,15 @@ function submitGeofenceAttendance_(tenantId, sessionId, actor, position, challen
     if (duplicates.length) throw new Error("ATTENDANCE_ALREADY_SUBMITTED");
 
     record.student_record_id = student.student_record_id;
-    record.membership_id = membership[0].membership_id;
+    record.membership_id = memberships[0].membership_id;
     record.challenge_id = challenge.challenge_id;
-    record.distance_from_room_m = Math.round(distance * 10) / 10;
     repositoryAppend_(getRequiredSheet_(db, "AttendanceRecords"), record);
     consumeAttendanceChallenge_(db, challenge);
   });
 
   writeTenantAudit_(db, actor.userId, "ATTENDANCE_SUBMITTED", "attendance", record.attendance_id, "success");
-  return { success: true, status: "present", submittedAt: now };
+  return { success: true, status: "present", submittedAt: now, serverTime: now };
 }
-
 
 /** Lecturer-only attendance roster and session recap for an assigned offering. */
 function getLecturerSessionAttendance_(tenantId,sessionId,actor) {
@@ -274,7 +254,7 @@ function assertLecturerAssignedToSession_(db, session, userId) {
 /**
  * Lecturer publishes a short-lived shared QR payload. The shared token is
  * never accepted as attendance itself; each student exchanges it for a
- * student-bound, single-use challenge before GPS validation.
+ * student-bound, single-use challenge before attendance submission.
  */
 function issueAttendanceQrChallenge_(tenantId, sessionId, actor) {
   requireTenantActorPermission_(actor, "attendance.session.open", tenantId);
