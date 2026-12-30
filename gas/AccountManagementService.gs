@@ -378,3 +378,32 @@ function recoverManagedAccountCredential_(userId, temporarySecret, actor, instit
   });
   return { success: true, userId: userId, mustChangeAtNextLogin: true, sessionsRevoked: true };
 }
+
+
+/** Institution-scoped account directory projection; credential material is never returned. */
+function listManagedAccounts_(institutionId, actor) {
+  requireActorPermission_(actor, "account.read", "institution", institutionId);
+  const identifiers = mainRepositoryList_("UserIdentifiers", {institution_id:institutionId, status:"active"}, 5000);
+  const users = mainRepositoryList_("Users", {}, 5000);
+  const assignments = mainRepositoryList_("RoleAssignments", {}, 5000);
+  const userById = {};
+  const rolesByUser = {};
+  users.forEach(function(user) { userById[String(user.user_id)] = user; });
+  assignments.forEach(function(item) {
+    if (item.assignment_status !== "active") return;
+    const key = String(item.user_id);
+    if (!rolesByUser[key]) rolesByUser[key] = [];
+    rolesByUser[key].push({roleCode:item.role_code,scopeType:item.scope_type,scopeId:item.scope_id});
+  });
+  return identifiers.map(function(identifier) {
+    const user = userById[String(identifier.user_id)] || {};
+    return {
+      userId:identifier.user_id,
+      fullName:user.full_name || "",
+      accountStatus:user.account_status || "unknown",
+      identifierType:identifier.identifier_type,
+      identifier:identifier.identifier_value,
+      roles:rolesByUser[String(identifier.user_id)] || []
+    };
+  });
+}
