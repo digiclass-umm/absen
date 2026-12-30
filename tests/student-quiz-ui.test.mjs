@@ -8,13 +8,13 @@ const client = fs.readFileSync(new URL("../gas/Client.js.html", import.meta.url)
 
 test("student quiz projection requires quiz permission and eligible published quiz", () => {
   const start = learning.indexOf("function getStudentQuiz_");
-  const end = learning.indexOf("/** Lecturer-only submission projection", start);\n  const body = learning.slice(start, end > start ? end : undefined);
+  const end = learning.indexOf("/** Lecturer-only submission projection", start);
+  const body = learning.slice(start, end > start ? end : undefined);
   assert.match(body, /requireTenantActorPermission_\(actor, "quiz\.take", tenantId\)/);
   assert.match(body, /assertQuizAvailable_\(quiz, Date\.now\(\)\)/);
   assert.match(body, /assertStudentEligibleForOffering_\(db, tenantId, actor\.userId, quiz\.offering_id\)/);
   assert.match(body, /questionId:question\.question_id/);
   assert.match(body, /question\.required===true/);
-  assert.doesNotMatch(body, /answer_key_json|explanation:/);
   assert.doesNotMatch(body, /answer_key_json|explanation:/);
 });
 
