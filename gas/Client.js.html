@@ -260,7 +260,7 @@ const DigiClassApi = {
         const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
         title.textContent=assignment.title||"Tugas";meta.textContent="Batas pengumpulan: "+(assignment.due_at?new Date(assignment.due_at).toLocaleString("id-ID"):"Tidak ditentukan")+" • Status: "+(assignment.assignment_status||"draft");
         info.append(title,meta);item.appendChild(info);
-        if(role==="LECTURER")item.appendChild(actionButton(assignment.assignment_status==="published"?"Tutup tugas":"Publikasikan tugas",function(){publish("Assignments",assignment.assignment_id,assignment.assignment_status==="published"?"closed":"published");},"secondary-button"));
+        if(role==="LECTURER"){item.appendChild(actionButton(assignment.assignment_status==="published"?"Tutup tugas":"Publikasikan tugas",function(){publish("Assignments",assignment.assignment_id,assignment.assignment_status==="published"?"closed":"published");},"secondary-button"));item.appendChild(actionButton("Lihat & nilai",function(){showSubmissions(assignment);},"secondary-button"));}
         else item.appendChild(actionButton("Kumpulkan tugas",function(){submit(assignment);},"primary-button"));
         assignmentList.appendChild(item);
       });
@@ -272,6 +272,39 @@ const DigiClassApi = {
       announcements.forEach(function(a){announcementList.appendChild(makeItem(a.title,a.body));});
       announcementCard.append(announcementTitle,announcementList);host.appendChild(announcementCard);
     }).catch(function(err){list.replaceChildren(makeEmpty("Materi dan tugas tidak dapat dimuat: "+err.message));});
+    function showSubmissions(assignment){
+      const reviewCard=document.createElement("section");reviewCard.className="content-card";
+      const title=document.createElement("h2");title.textContent="Pengumpulan: "+(assignment.title||"Tugas");
+      const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat pengumpulan…"));
+      reviewCard.append(title,list);host.appendChild(reviewCard);
+      api("assignment.listSubmissions",{tenantId:state.tenantId,assignmentId:assignment.assignment_id}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"SUBMISSIONS_UNAVAILABLE");
+        const rows=Array.isArray(r.data)?r.data:[];
+        list.replaceChildren();
+        if(!rows.length){list.appendChild(makeEmpty("Belum ada mahasiswa yang mengumpulkan tugas."));return;}
+        rows.forEach(function(row){
+          const item=document.createElement("div");item.className="data-item";
+          const info=document.createElement("div"),name=document.createElement("strong"),detail=document.createElement("small");
+          name.textContent=row.studentName+(row.studentNumber?" ("+row.studentNumber+")":"");
+          detail.textContent="Status: "+row.status+" • Dikirim: "+(row.submittedAt?new Date(row.submittedAt).toLocaleString("id-ID"):"—")+(row.score!==""?" • Nilai: "+row.score:"");
+          info.append(name,detail);
+          const answer=document.createElement("p");answer.textContent=row.text||"Tidak ada teks jawaban.";
+          item.append(info,answer);
+          if(row.attachmentUri){const attachment=document.createElement("p");attachment.textContent="Lampiran: "+row.attachmentUri;item.appendChild(attachment);}
+          item.appendChild(actionButton("Beri nilai",function(){
+            const score=window.prompt("Masukkan nilai untuk "+row.studentName+":",row.score===""?"":String(row.score));
+            if(score===null)return;
+            const feedback=window.prompt("Catatan dosen:",row.feedback||"");
+            if(feedback===null)return;
+            api("assignment.grade",{tenantId:state.tenantId,submissionId:row.submissionId,score:Number(score),feedback:feedback}).then(function(saved){
+              if(!saved||!saved.success)throw new Error(saved&&saved.error||"GRADING_FAILED");
+              window.alert("Nilai berhasil disimpan.");showSubmissions(assignment);
+            }).catch(function(err){window.alert("Nilai gagal disimpan: "+err.message);});
+          },"secondary-button"));
+          list.appendChild(item);
+        });
+      }).catch(function(err){list.replaceChildren(makeEmpty("Pengumpulan tidak dapat dimuat: "+err.message));});
+    }
     function publish(sheetName,id,status){
       api("learning.publish",{tenantId:state.tenantId,sheetName:sheetName,id:id,status:status}).then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"PUBLISH_FAILED");renderPage();}).catch(function(err){window.alert("Status publikasi gagal diperbarui: "+err.message);});
     }
