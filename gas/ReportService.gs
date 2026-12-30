@@ -8,13 +8,17 @@ function getAttendanceReport_(tenantId,sessionId,actor) {
   const students=repositoryList_(getRequiredSheet_(db,"Students"),{},5000);
   const studentByUser={};
   students.forEach(function(student){studentByUser[String(student.user_id)]=student;});
+  const users=mainRepositoryList_("Users",{});
+  const userById={};
+  users.forEach(function(user){userById[String(user.user_id)]=user;});
   return rows.map(function(r){
     const student=studentByUser[String(r.student_user_id)]||{};
+    const user=userById[String(r.student_user_id)]||{};
     return {
       attendanceId:r.attendance_id,
       studentUserId:r.student_user_id,
-      studentName:student.full_name||student.student_name||"",
-      studentNumber:student.student_number||student.nim||"",
+      studentName:user.preferred_name||user.full_name||"",
+      studentNumber:student.student_number||"",
       status:r.attendance_status,
       submittedAt:r.submitted_at,
       validationMethod:r.validation_method,
