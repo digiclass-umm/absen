@@ -25,6 +25,11 @@ test("QR bersama hanya dapat ditukar oleh mahasiswa aktif yang memenuhi kelas se
   assert.match(body, /enrollment_status !== "active"/);
   assert.match(body, /STUDENT_NOT_ELIGIBLE_FOR_SESSION/);
   assert.match(body, /Date\.parse\(row\.expires_at\) > Date\.now\(\)/);
+  assert.match(body, /max_uses/);
+  assert.match(body, /repositoryWithLock_\(function\(\)/);
+  assert.match(body, /repositoryUpdateByKey_\(challenges, "challenge_id", current\.challenge_id/);
+  assert.match(body, /current\.challenge_status !== "active"/);
+  assert.match(body, /Number\(current\.use_count\) >= Number\(current\.max_uses\)/);
   assert.match(body, /issueAttendanceChallenge_\(tenantId, sessionId, actor\)/);
 });
 
