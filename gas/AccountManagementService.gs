@@ -351,6 +351,11 @@ function recoverManagedAccountCredential_(userId, temporarySecret, actor, instit
   }
   if (!isCredentialBrokerConfigured_()) throw new Error("AUTH_BROKER_NOT_CONFIGURED");
 
+  // Revoke DigiClass sessions before changing the provider secret. If the
+  // provider call or the following database write fails, the old sessions stay
+  // revoked (fail-closed); the account holder can retry through the recovery path.
+  revokeAllUserSessions_(userId, "credential_recovery_started");
+
   // Broker provisioning is idempotent by stable UID and updates the existing
   // Firebase credential. No raw secret is written to Sheets or returned.
   const provider = callCredentialBroker_("provision", { uid: userId, secret: temporarySecret });
@@ -363,7 +368,6 @@ function recoverManagedAccountCredential_(userId, temporarySecret, actor, instit
     must_change_at_next_login: true,
     updated_at: now
   });
-  revokeAllUserSessions_(userId, "credential_recovery");
   writeAuditEvent_({
     actorUserId: actor.userId || actor.user_id,
     actionCode: "ACCOUNT_CREDENTIAL_RECOVERED",
