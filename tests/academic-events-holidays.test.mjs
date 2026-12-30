@@ -15,7 +15,7 @@ test("tenant schema includes event, holiday and reminder log sheets", () => {
   assert.match(schema, /"name":"AcademicHolidays"/);
   assert.match(schema, /"name":"AcademicEventReminders"/);
   assert.match(academic, /function initializeAcademicCalendarSchema_\(/);
-  assert.match(academic, /ensureSchemaSheets_\(db,defs\)/);
+  assert.match(academic, /ensureSchemaSheets_\(db,CLASS_DATABASE_SCHEMA\)/);
   assert.match(academic, /to_version:"1\.3\.0"/);
 });
 
@@ -34,6 +34,7 @@ test("events and holidays validate date ranges, types and publication status", (
   assert.match(academic, /AcademicHolidays:\["name","start_date","end_date","holiday_type","publication_status"\]/);
   assert.match(academic, /end<start\)throw new Error\("SCHEDULE_DATE_INVALID"\)/);
   assert.match(academic, /VALIDATION_PUBLICATION_STATUS/);
+  assert.match(academic, /String\(record\.all_day\)==="false"&&!record\.start_time_local/);
   assert.match(academic, /calendarGroupScope\[String\(x\.target_id\)\]/);
 });
 
