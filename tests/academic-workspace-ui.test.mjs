@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const client = readFileSync(new URL("../gas/Client.js.html", import.meta.url), "utf8");
+const academic = readFileSync(new URL("../gas/AcademicService.gs", import.meta.url), "utf8");
 
 test("role navigation dispatches all implemented workspaces", () => {
   for (const page of ["accounts", "tenants", "members", "classes", "attendance", "content", "quizzes", "reports", "security"]) {
