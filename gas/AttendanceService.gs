@@ -301,7 +301,12 @@ function issueAttendanceQrChallenge_(tenantId, sessionId, actor) {
       student_user_id: "*",
       challenge_status: "active"
     });
-    previous.forEach(function(challenge) { consumeAttendanceChallenge_(db, challenge); });
+    previous.forEach(function(challenge) {
+      repositoryUpdateByKey_(challenges, "challenge_id", challenge.challenge_id, {
+        use_count: Number(challenge.max_uses),
+        challenge_status: "consumed"
+      });
+    });
     repositoryAppend_(challenges, row);
   });
   return { qrToken: token, expiresAt: row.expires_at, sessionId: sessionId };
