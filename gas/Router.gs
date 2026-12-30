@@ -32,6 +32,7 @@ function apiDispatch(request) {
       case "lecturer.list": return apiResponse_(true,listTenantLecturers_(payload.tenantId,actor));
       case "directory.list": return apiResponse_(true,listTenantDirectory_(payload.tenantId,payload.kind,actor));
       case "report.academicSummary": return apiResponse_(true,getAcademicSummaryReport_(payload.tenantId,payload.filters,actor));
+      case "report.exportAcademicSummary": return apiResponse_(true,exportAcademicSummary_(payload.tenantId,payload.filters,actor));
       case "learning.publish": return apiResponse_(true,publishLearningResource_(payload.tenantId,payload.sheetName,payload.id,payload.status,actor));
       case "assignment.listSubmissions": return apiResponse_(true,listAssignmentSubmissions_(payload.tenantId,payload.assignmentId,actor));
       case "assignment.submit": return apiResponse_(true,submitAssignment_(payload.tenantId,payload.assignmentId,actor,payload.submission));
