@@ -320,7 +320,7 @@ function getAcademicCalendar_(tenantId,filters,actor) {
     if(from&&String(x.end_date)<from)return false;if(until&&String(x.start_date)>until)return false;
     if(x.target_type==="class_group"&&studentScope&&String(x.target_id)!==String(studentRow.class_group_id))return false;
     if(x.target_type==="class_group"&&lecturerScope&&!calendarGroupScope[String(x.target_id)])return false;
-    if(x.target_type==="role"&&String(x.target_id)!=="ALL"&&roles.every(function(r){return r.role_code!==String(x.target_id);}))return false;
+    if(x.target_type==="role"&&String(x.target_id)!=="ALL"&&!hasTenantRole(String(x.target_id)))return false;
     return true;
   }).map(function(x){return {eventId:x.event_id,title:x.title,description:x.description||"",eventType:x.event_type,
     startDate:String(x.start_date).slice(0,10),endDate:String(x.end_date).slice(0,10),allDay:String(x.all_day)==="true"||x.all_day===true,
@@ -337,6 +337,13 @@ function getAcademicCalendar_(tenantId,filters,actor) {
 }
 
 
+
+function isValidAcademicCalendarDate_(value) {
+  const date=String(value||"");
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return false;
+  const parsed=new Date(date+"T00:00:00+09:00");
+  return isFinite(parsed.getTime())&&Utilities.formatDate(parsed,"Asia/Jayapura","yyyy-MM-dd")===date;
+}
 /** Explicit non-destructive tenant migration for academic calendar entities. */
 function initializeAcademicCalendarSchema_(tenantId,actor) {
   requireTenantActorPermission_(actor,"calendar.manage",tenantId);
