@@ -188,6 +188,23 @@ const DigiClassApi = {
     if (state.activePage==="security") host.appendChild(makeCard("Keamanan akun",makeEmpty("Pengelolaan sesi dan audit keamanan tersedia melalui layanan pusat. Fitur administrasi keamanan lanjutan menunggu konfigurasi autentikasi.")));
   function renderAcademicWorkspace(host,role) {
     if(!state.tenantId){host.appendChild(makeCard("Data akademik",makeEmpty("Ruang kelas digital belum terhubung dengan penugasan akun.")));return;}
+    if(role!=="CLASS_ADMIN"){
+      const card=document.createElement("section");card.className="content-card";
+      const heading=document.createElement("h2");heading.textContent="Kelas dan jadwal perkuliahan";
+      const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat jadwal…"));
+      card.append(heading,list);host.appendChild(card);
+      Promise.all([loadTenantList("CourseOfferings"),loadTenantList("ClassSchedules"),loadTenantList("ClassSessions")]).then(function(data){
+        list.replaceChildren();let count=0;
+        data[0].forEach(function(offering){
+          const schedule=data[1].filter(function(x){return x.offering_id===offering.offering_id;});
+          const sessions=data[2].filter(function(x){return x.offering_id===offering.offering_id;});
+          const meta=[offering.offering_code,schedule.map(function(x){return x.day_of_week+" • "+x.start_time_local+"–"+x.end_time_local;}).join(", "),sessions.length+" sesi"].filter(Boolean).join(" • ");
+          list.appendChild(makeItem(offering.offering_name||offering.offering_code||offering.offering_id,meta));count++;
+        });
+        if(!count)list.appendChild(makeEmpty("Belum ada kelas atau jadwal yang tersedia."));
+      }).catch(function(err){list.replaceChildren(makeEmpty("Data kelas tidak dapat dimuat: "+err.message));});
+      return;
+    }
     const definitions={
       AcademicPeriods:{label:"Periode akademik",fields:[["period_code","Kode periode"],["period_name","Nama periode"],["academic_year","Tahun akademik"],["semester_type","Jenis semester"],["start_date","Tanggal mulai","date"],["end_date","Tanggal selesai","date"],["registration_start","Awal registrasi","date"],["registration_end","Akhir registrasi","date"],["period_status","Status periode"]]},
       ClassGroups:{label:"Rombongan belajar",fields:[["period_id","ID periode"],["group_code","Kode kelas"],["group_name","Nama kelas"],["study_level","Tingkat"],["capacity","Kapasitas","number"],["group_status","Status kelas"]]},
