@@ -139,3 +139,13 @@ Tanggal pencatatan: 30 Desember 2026
 - Added UI tests for page dispatch, academic entities, API wiring, and JavaScript syntax.
 - GitHub Actions passed for the academic workspace integration and its UI test commit. A subsequent role-based read-only refinement was committed after those runs and is awaiting its own workflow result.
 - No live Apps Script deployment, spreadsheet creation, or production data changes were performed.
+## 2026-12-30 — Tenant governance, lecturer assignment, and quiz lifecycle
+- Admin Utama now has an institution-scoped tenant request review flow: list pending requests, approve/reject with review note, and launch idempotent tenant provisioning for approved requests. Provisioning remains a separate operation after approval.
+- Tenant directory projections now include the originating request ID so approved requests can be linked to provisioning without accepting a browser-supplied Spreadsheet ID.
+- Assigning a Dosen role to an active tenant now idempotently creates the tenant-side Lecturers record and central LecturerAffiliations row. Retry handling also repairs a missing central affiliation when the tenant lecturer row already exists.
+- Academic management now provides a lecturer selector for TeachingAssignments. Server-side validation checks that the lecturer record belongs to the tenant, matches the lecturer user ID, and prevents duplicate active assignment to the same offering.
+- Dosen can create quiz drafts, add essay/short-answer/single-choice/multiple-choice questions, publish a draft, inspect submitted answers, and enter a final score with feedback.
+- Student quiz UI now renders selectable single-choice and multiple-choice controls as well as text-answer fields. Required questions are enforced on the server. Objective answers are auto-scored where a stored answer key is available; lecturer grading sets the final score and feedback.
+- Quiz results are released to the student only after lecturer grading, using the after_grading release policy and a student-own-results endpoint.
+- Automated tests were added for tenant request review, quiz authoring/grading/result release, and lecturer tenant provisioning/teaching assignment. Earlier CI failures during this sequence were traced to test-file assertion syntax/scope and are being corrected; only the latest workflow result will be treated as authoritative.
+- No live Apps Script deployment, Spreadsheet creation, cloud resource creation, or production data mutation was performed.
