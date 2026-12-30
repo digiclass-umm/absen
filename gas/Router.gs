@@ -22,6 +22,7 @@ function apiDispatch(request) {
       case "membership.review": return apiResponse_(true,reviewStudentMembership_(payload.requestId,payload.decision,payload.tenantId,actor,payload.note));
       case "membership.list": return apiResponse_(true,listMembershipRequests_(payload.tenantId,actor));
       case "tenant.list": return apiResponse_(true,listManagedTenants_(payload.institutionId,actor));
+      case "tenant.accessible": return apiResponse_(true,listAccessibleTenants_(actor));
       case "tenant.listRequests": return apiResponse_(true,listTenantRequests_(payload.institutionId,actor));
       case "tenant.review": return apiResponse_(true,reviewTenantRequest_(payload.requestId,payload.decision,payload.note,actor,payload.institutionId));
       case "tenant.provision": return apiResponse_(true,provisionTenantForUser_(payload.requestId,session.userId));
