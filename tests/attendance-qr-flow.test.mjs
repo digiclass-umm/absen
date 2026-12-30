@@ -32,6 +32,7 @@ test("token QR bukan bukti presensi dan route penukaran terdaftar", () => {
   assert.match(router, /case "attendance\.qrChallenge"/);
   assert.match(router, /case "attendance\.exchangeQr"/);
   assert.match(router, /case "attendance\.submit".*submitQrAttendance_/);
+  assert.doesNotMatch(router, /case "attendance\.challenge"/);
   assert.match(attendance, /validation_method: "QR_CHALLENGE"/);
   assert.match(attendance, /function submitQrAttendance_\(/);
   const submit = attendance.slice(attendance.indexOf("function submitQrAttendance_"), attendance.indexOf("/** Lecturer-only attendance roster"));
