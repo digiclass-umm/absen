@@ -14,6 +14,7 @@ let audits;
 let denyPermission = false;
 const sandbox = {
   String, Date, Error,
+  authorizeAction_(_userId, permission, scope, scopeId) { return !denyPermission && permission === 'account.recover' && scope === 'institution' && scopeId === 'inst-one'; },
   requireActorPermission_(_actor, permission, scope, scopeId) {
     if (denyPermission || permission !== 'account.recover' || scope !== 'institution' || scopeId !== 'inst-one') {
       throw new Error('ACCESS_DENIED');
