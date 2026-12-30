@@ -47,17 +47,20 @@ function publishLearningResource_(tenantId, sheetName, id, status, actor) {
   });
   writeTenantAudit_(db, actor.userId, "PUBLISH_" + sheetName.toUpperCase(), sheetName, id, "success");
   if(status==="published"&&!wasPublished){
-    if(sheetName==="Announcements"){
-      notifyAnnouncementPublication_(tenantId,current);
-    }else if(sheetName==="Assignments"||sheetName==="Quizzes"||sheetName==="LearningMaterials"){
-      const type=sheetName==="Assignments"?"assignment_published":sheetName==="Quizzes"?"quiz_published":"learning_material_published";
-      const title=sheetName==="Assignments"?"Tugas baru":sheetName==="Quizzes"?"Kuis baru":"Materi pembelajaran baru";
-      createOfferingNotifications_(tenantId,current.offering_id,type,title,
-        String(current.title||"Aktivitas pembelajaran")+" telah diterbitkan.",
-        sheetName==="Assignments"?"assignment":sheetName==="Quizzes"?"quiz":"learning_material",id);
-    }
-  }
-  return { success: true };
+    try {
+  
+      if(sheetName==="Announcements"){
+        notifyAnnouncementPublication_(tenantId,current);
+      }else if(sheetName==="Assignments"||sheetName==="Quizzes"||sheetName==="LearningMaterials"){
+        const type=sheetName==="Assignments"?"assignment_published":sheetName==="Quizzes"?"quiz_published":"learning_material_published";
+        const title=sheetName==="Assignments"?"Tugas baru":sheetName==="Quizzes"?"Kuis baru":"Materi pembelajaran baru";
+        createOfferingNotifications_(tenantId,current.offering_id,type,title,
+          String(current.title||"Aktivitas pembelajaran")+" telah diterbitkan.",
+          sheetName==="Assignments"?"assignment":sheetName==="Quizzes"?"quiz":"learning_material",id);
+      }
+  
+    } catch(notificationError) {}
+  }  return { success: true };
 }
 
 function submitAssignment_(tenantId, assignmentId, actor, submission) {
@@ -144,9 +147,9 @@ function gradeAssignmentSubmission_(tenantId, submissionId, score, feedback, act
     });
   });
   writeTenantAudit_(db, actor.userId, "ASSIGNMENT_GRADED", "submission", submissionId, "success");
-  createUserNotification_(tenantId,initial.student_user_id,"assignment_graded","Tugas telah dinilai",
+  try { createUserNotification_(tenantId,initial.student_user_id,"assignment_graded","Tugas telah dinilai",
     String(initialAssignment.title||"Tugas")+" telah dinilai. Silakan periksa hasil dan umpan balik.",
-    "assignment",initialAssignment.assignment_id);
+    "assignment",initialAssignment.assignment_id); } catch(notificationError) {}
   return { success: true };
 }
 
@@ -505,9 +508,9 @@ function gradeQuizAttempt_(tenantId,attemptId,score,feedback,actor) {
   });
   writeTenantAudit_(db,actor.userId,"QUIZ_ATTEMPT_GRADED","quiz_attempt",attemptId,"success");
   if(quiz.result_release_policy==="after_grading"){
-    createUserNotification_(tenantId,attempt.student_user_id,"quiz_result_released","Hasil kuis tersedia",
+    try { createUserNotification_(tenantId,attempt.student_user_id,"quiz_result_released","Hasil kuis tersedia",
       "Hasil kuis "+String(quiz.title||"")+" telah diterbitkan. Silakan periksa nilai Anda.",
-      "quiz",quiz.quiz_id);
+      "quiz",quiz.quiz_id); } catch(notificationError) {}
   }
   return {attemptId:attemptId,score:numeric,gradedAt:now};
 }
