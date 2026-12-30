@@ -25,6 +25,7 @@ test("quiz grading verifies lecturer assignment and score range", () => {
   assert.match(grade, /feedback:safeFeedback/);
   assert.ok(service.includes('result_release_policy:"after_grading"'));
   assert.ok(service.includes("function getMyQuizResults_(tenantId,actor)"));
+  const submit = service.slice(service.indexOf("function submitQuizAttempt_"), service.indexOf("function assertStudentEligibleForOffering_"));
   assert.match(submit, /questions\.forEach\(function\(question\)/);
   assert.match(submit, /autoScore/);
   assert.match(submit, /answer_key_json/);
@@ -32,7 +33,7 @@ test("quiz grading verifies lecturer assignment and score range", () => {
 });
 
 test("quiz management routes and lecturer workspace are wired", () => {
-  for (const action of ["quiz.create", "quiz.addQuestion", "quiz.listSubmissions", "quiz.grade"]) {
+  for (const action of ["quiz.create", "quiz.addQuestion", "quiz.listSubmissions", "quiz.grade", "quiz.myResults"]) {
     assert.ok(router.includes('case "' + action + '"'), "missing route " + action);
   }
   assert.match(client, /function renderLecturerQuizzes\(host\)/);
