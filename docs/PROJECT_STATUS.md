@@ -110,3 +110,11 @@ Tanggal pencatatan: 30 Desember 2026
 - Layout dashboard dioptimalkan untuk mobile browser terlebih dahulu; pada layar kecil sidebar berubah menjadi bottom navigation yang ringkas dan mudah dijangkau.
 - Kartu statistik dan konten memakai grid ringkas; tampilan desktop tetap responsif sebagai adaptasi, bukan target desain utama.
 - Login tetap dalam keadaan terkunci sampai transport autentikasi dinyatakan siap.
+
+
+## Dashboard role-specific actions
+- Mahasiswa: tombol aksi utama "PRESENSI" berbentuk lingkaran besar dengan warna kuning/emas kontras pada tema dark glassmorphism.
+- Dosen: tombol aksi utama "BUAT QR ABSEN" berbentuk lingkaran besar berwarna hijau/toska kontras. Saat ini tombol mengarahkan ke area Presensi; penerbitan QR aktual masih memerlukan kontrak QR bertanda tangan di backend karena API yang tersedia baru membuka sesi dan menerbitkan challenge individual terikat mahasiswa.
+- Ketua Kelas/Jurusan (role internal CLASS_ADMIN): tombol "PRESENSI" lingkaran besar berwarna jingga, disertai ringkasan administrasi kelas/jurusan, persetujuan mahasiswa, pemantauan presensi, dan pengingat kesiapan data akademik.
+- Admin Utama: dashboard memuat ringkasan tanggung jawab kendali institusi, manajemen akun, direktori tenant/provisioning, serta keamanan dan audit. Angka statistik operasional belum ditampilkan sebagai angka rekaan; perlu endpoint ringkasan terotorisasi untuk data aktual.
+- Semua tombol aksi memakai tampilan mobile-first, tetap menggunakan tema dark glassmorphism, dan tidak mengklaim operasi presensi/QR selesai sebelum backend menjalankan alur yang sesuai.
