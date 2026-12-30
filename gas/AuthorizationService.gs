@@ -8,12 +8,12 @@ const ROLE_PERMISSION_MAP_ = {
     "membership.read","membership.approve","membership.reject","membership.revoke",
     "course.read","course.manage","schedule.read","schedule.manage",
     "attendance.session.open","attendance.session.close","attendance.read_class","attendance.correct","attendance.export",
-    "content.read","content.manage","report.read","report.export","audit.read","security.manage"
+    "content.read","content.manage","announcement.manage","report.read","report.export","audit.read","security.manage"
   ],
   CLASS_ADMIN: [
     "class.read","membership.read","membership.approve","membership.reject","membership.revoke",
     "course.read","course.manage","schedule.read","schedule.manage","attendance.read_class",
-    "content.read","report.read","report.export"
+    "content.read","announcement.manage","report.read","report.export"
   ],
   LECTURER: [
     "course.read","schedule.read","attendance.session.open","attendance.session.close",
