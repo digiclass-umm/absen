@@ -115,14 +115,21 @@ test("academic publication notifies active tenant users on first publication", (
   assert.match(notifications, /academic_holiday_published/);
 });
 
-test("attendance and all published academic learning resources generate scoped notifications", () => {
+test("attendance uses live lecturer feedback and lecturer roster recap instead of notifications", () => {
   const attendance = readFileSync(new URL("../gas/AttendanceService.gs", import.meta.url), "utf8");
-  assert.match(attendance, /notifyAttendanceSessionOpened_/);
-  assert.match(attendance, /notifyAttendanceSubmitted_/);
-  assert.match(notifications, /function notifyAttendanceSessionOpened_/);
-  assert.match(notifications, /function notifyAttendanceSubmitted_/);
-  assert.match(notifications, /attendance_opened/);
-  assert.match(notifications, /attendance_submitted/);
+  assert.doesNotMatch(attendance, /notifyAttendanceSessionOpened_|notifyAttendanceSubmitted_/);
+  assert.doesNotMatch(notifications, /function notifyAttendanceSessionOpened_|function notifyAttendanceSubmitted_/);
+  assert.match(attendance, /function getLecturerSessionAttendance_/);
+  assert.match(attendance, /attendance\.read_class/);
+  assert.match(attendance, /assertLecturerAssignedToSession_/);
+  assert.match(attendance, /summary\.present/);
+  assert.match(attendance, /summary\.excused/);
+  assert.match(attendance, /summary\.unexcused/);
+  assert.match(router, /attendance\.lecturerReport/);
+  assert.match(client, /Lihat rekap presensi/);
+  assert.match(client, /Jumlah kehadiran/);
+  assert.match(client, /Izin\/Sakit/);
+  assert.match(client, /Tanpa keterangan/);
   assert.match(learning, /notifyAnnouncementPublication_/);
   assert.match(learning, /learning_material_published/);
   assert.match(notifications, /function notifyAnnouncementPublication_/);
