@@ -32,7 +32,7 @@ function publishLearningResource_(tenantId, sheetName, id, status, actor) {
     const questions=repositoryList_(getRequiredSheet_(db,"QuizQuestions"),{quiz_id:id},500);
     if(!questions.length)throw new Error("VALIDATION_FAILED");
   }
-  const wasPublished = (sheetName==="Assignments"&&current.assignment_status==="published")||(sheetName==="Quizzes"&&current.quiz_status==="published");
+  const wasPublished = (sheetName==="Assignments"&&current.assignment_status==="published")||(sheetName==="Quizzes"&&current.quiz_status==="published")||((sheetName==="LearningMaterials"||sheetName==="Announcements")&&current.publication_status==="published");
   const now = new Date().toISOString();
   const patch = { published_at: status === "published" ? now : "", updated_at: now };
   if (sheetName === "LearningMaterials") patch.publication_status = status;
@@ -46,12 +46,16 @@ function publishLearningResource_(tenantId, sheetName, id, status, actor) {
     repositoryUpdateByKey_(getRequiredSheet_(db, sheetName), key, id, patch);
   });
   writeTenantAudit_(db, actor.userId, "PUBLISH_" + sheetName.toUpperCase(), sheetName, id, "success");
-  if(status==="published"&&!wasPublished&&(sheetName==="Assignments"||sheetName==="Quizzes")){
-    createOfferingNotifications_(tenantId,current.offering_id,
-      sheetName==="Assignments"?"assignment_published":"quiz_published",
-      sheetName==="Assignments"?"Tugas baru":"Kuis baru",
-      String(current.title||"Aktivitas pembelajaran")+" telah diterbitkan.",
-      sheetName==="Assignments"?"assignment":"quiz",id);
+  if(status==="published"&&!wasPublished){
+    if(sheetName==="Announcements"){
+      notifyAnnouncementPublication_(tenantId,current);
+    }else if(sheetName==="Assignments"||sheetName==="Quizzes"||sheetName==="LearningMaterials"){
+      const type=sheetName==="Assignments"?"assignment_published":sheetName==="Quizzes"?"quiz_published":"learning_material_published";
+      const title=sheetName==="Assignments"?"Tugas baru":sheetName==="Quizzes"?"Kuis baru":"Materi pembelajaran baru";
+      createOfferingNotifications_(tenantId,current.offering_id,type,title,
+        String(current.title||"Aktivitas pembelajaran")+" telah diterbitkan.",
+        sheetName==="Assignments"?"assignment":sheetName==="Quizzes"?"quiz":"learning_material",id);
+    }
   }
   return { success: true };
 }
