@@ -131,3 +131,11 @@ Tanggal pencatatan: 30 Desember 2026
 - Dosen: daftar pengumpulan tugas dan pemberian nilai/umpan balik terhubung melalui endpoint yang hanya mengizinkan dosen yang ditugaskan pada offering terkait.
 - Dekan, Rektorat, dan Admin Utama: ringkasan presensi lintas tenant ditambahkan dengan filter server-side berdasarkan scope fakultas/institusi; tidak menghitung ketidakhadiran dari record yang tidak ada.
 - Pemeriksaan pemetaan UI diperbaiki agar memakai field skema aktual `resource_uri`, `group_name`, `group_code`, `day_of_week`, dan `start_time_local`.
+
+## 2026-12-30 — Academic workspace integration
+- Added role-based page dispatch so the dashboard can open the implemented account, tenant, membership, academic, attendance, learning, quiz, and reporting workspaces.
+- Added tenant academic management UI for AcademicPeriods, ClassGroups, Courses, Rooms, CourseOfferings, TeachingAssignments, ClassSchedules, and ClassSessions using the existing authenticated academic API.
+- Restricted academic record creation controls to CLASS_ADMIN. Student and lecturer class views are read-only and summarize offerings, schedules, and sessions.
+- Added UI tests for page dispatch, academic entities, API wiring, and JavaScript syntax.
+- GitHub Actions passed for the academic workspace integration and its UI test commit. A subsequent role-based read-only refinement was committed after those runs and is awaiting its own workflow result.
+- No live Apps Script deployment, spreadsheet creation, or production data changes were performed.
