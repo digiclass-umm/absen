@@ -422,7 +422,7 @@ const DigiClassApi = {
       api("academic.calendar",{tenantId:state.tenantId,filters:{startDate:from,endDate:until,periodId:periodSelect.value}}).then(function(r){
         if(!r||!r.success)throw new Error(r&&r.error||"ACADEMIC_CALENDAR_FAILED");
         cached=r.data||{sessions:[],schedules:[],periods:[]};
-        if((role==="CLASS_ADMIN"||role==="SUPER_ADMIN")&&migrationStatus) migrationStatus.textContent=cached.calendarSchemaReady?"Modul agenda dan hari libur siap digunakan.":"Modul agenda dan hari libur belum disiapkan. Gunakan tombol migrasi di bawah.";
+        if((role==="CLASS_ADMIN"||role==="SUPER_ADMIN")&&migrationStatus) migrationStatus.textContent=!cached.calendarSchemaReady?"Modul agenda dan hari libur belum disiapkan. Gunakan tombol migrasi di bawah.":(cached.reminderSchemaReady?"Modul agenda, hari libur, dan pengingat siap digunakan.":"Agenda siap digunakan; perbarui skema untuk mengaktifkan pengingat otomatis.");
         if(periodSelect.options.length===1)(cached.periods||[]).forEach(function(x){const o=document.createElement("option");o.value=x.periodId;o.textContent=x.name;periodSelect.appendChild(o);});
         draw();if(cached.calendarSchemaReady)loadManagementList();else if(managerList)managerList.replaceChildren(makeEmpty("Siapkan modul agenda dan hari libur terlebih dahulu."));
       }).catch(function(err){grid.replaceChildren(makeEmpty("Kalender gagal dimuat: "+err.message));});
