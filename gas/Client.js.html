@@ -163,9 +163,42 @@ const DigiClassApi = {
       if(action) host.appendChild(action);
       if(role==="SUPER_ADMIN" || role==="CLASS_ADMIN") renderRoleOverview(role,host);
       if(role==="STUDENT") host.appendChild(makeCard("Aktivitas mahasiswa",makeEmpty("Periksa jadwal kuliah, materi, tugas, dan riwayat kehadiran melalui menu di bawah.")));
-      if(role==="LECTURER") host.appendChild(makeCard("Aktivitas dosen",makeEmpty("Buka sesi perkuliahan dari menu Presensi. Fitur penerbitan QR akan dihubungkan setelah mekanisme QR bertanda tangan disiapkan di backend.")));
+      if(role==="LECTURER") host.appendChild(makeCard("Aktivitas dosen",makeEmpty("Buka sesi perkuliahan dari menu Presensi untuk menerbitkan QR dinamis. Pantau rekap kehadiran melalui menu Laporan.")));
     }
-    if (state.activePage==="attendance" && role==="LECTURER") {
+  function renderAttendanceReports(host) {
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Rekap presensi per sesi";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat rekap presensi…"));
+    card.append(heading,list);host.appendChild(card);
+    loadTenantList("ClassSessions").then(function(sessions){
+      const relevant=sessions.filter(function(s){return s.session_id && ["open","closed","completed","finished"].indexOf(String(s.session_status||"").toLowerCase())>=0;}).slice(0,30);
+      if(!relevant.length){list.replaceChildren(makeEmpty("Belum ada sesi yang dapat direkap."));return;}
+      return Promise.all(relevant.map(function(session){
+        return api("report.attendance",{tenantId:state.tenantId,sessionId:session.session_id}).then(function(result){
+          if(!result||!result.success) throw new Error(result&&result.error||"REPORT_LOAD_FAILED");
+          return {session:session,rows:Array.isArray(result.data)?result.data:[]};
+        });
+      })).then(function(reports){
+        list.replaceChildren();
+        reports.forEach(function(report){
+          const rows=report.rows,counts={present:0,late:0,excused:0,absent:0};
+          rows.forEach(function(row){const key=String(row.status||"").toLowerCase();if(Object.prototype.hasOwnProperty.call(counts,key))counts[key]++;});
+          const total=rows.length,summary=document.createElement("div");summary.className="data-item";
+          const left=document.createElement("div"),title=document.createElement("strong"),detail=document.createElement("small");
+          title.textContent=report.session.session_title||report.session.session_id;
+          detail.textContent="Tercatat: "+total+" • Hadir: "+counts.present+" • Terlambat: "+counts.late+" • Izin: "+counts.excused+" • Tidak hadir: "+counts.absent;
+          left.append(title,detail);summary.appendChild(left);list.appendChild(summary);
+          const detailList=document.createElement("div");detailList.className="empty-state";detailList.hidden=true;
+          if(!rows.length) detailList.textContent="Belum ada catatan presensi.";
+          else detailList.textContent=rows.map(function(row){return String(row.studentUserId||"Mahasiswa")+" — "+String(row.status||"—")+" — "+String(row.submittedAt||"");}).join("\\n");
+          const toggle=actionButton("Lihat rincian",function(){detailList.hidden=!detailList.hidden;toggle.textContent=detailList.hidden?"Lihat rincian":"Tutup rincian";},"secondary-button");
+          list.append(toggle,detailList);
+        });
+      });
+    }).catch(function(err){list.replaceChildren(makeEmpty("Rekap belum dapat dimuat: "+err.message));});
+  }
+
+    if (state.activePage==="reports" && ["LECTURER","CLASS_ADMIN","SUPER_ADMIN","RECTORATE","DEAN"].indexOf(role)>=0 && state.tenantId) {\n      renderAttendanceReports(host);\n    } else if (state.activePage==="attendance" && role==="LECTURER") {
       renderLecturerAttendance(host);
     } else if (state.activePage==="attendance" && role==="STUDENT") {
       renderStudentAttendance(host);
