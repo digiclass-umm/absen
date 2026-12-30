@@ -49,7 +49,7 @@ test('role-specific dashboard primary actions and Admin Utama overview are prese
   assert.match(client, /BUAT QR ABSEN/);
   assert.match(client, /CLASS_ADMIN: \{ label:"PRESENSI"/);
   assert.match(client, /SUPER_ADMIN: \[/);
-  assert.match(client, /Kendali institusi/);
+  assert.match(client, /Manajemen akun/);
   assert.match(client, /Direktori tenant/);
   assert.match(styles, /\.round-action-student/);
   assert.match(styles, /\.round-action-lecturer/);
