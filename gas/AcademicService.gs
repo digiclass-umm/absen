@@ -29,7 +29,46 @@ function tenantUpdateRecord_(tenantId,sheetName,keyValue,patch,actor,permission)
 function tenantListRecords_(tenantId,sheetName,filters,actor,permission,limit) {
   requireTenantActorPermission_(actor,permission||"course.read",tenantId);
   if(!CLASS_RECORD_KEYS_[sheetName]) throw new Error("ENTITY_NOT_SUPPORTED");
+  const lecturerRows=listLecturerScopedAcademicRecords_(tenantId,sheetName,filters,actor,limit);
+  if(lecturerRows!==null)return lecturerRows;
   return repositoryList_(getRequiredSheet_(getClassDatabaseForTenant_(tenantId),sheetName),filters||{},limit||500);
+}
+/**
+ * Restrict generic academic reads for lecturer-only accounts to currently
+ * assigned offerings. Browser filters are never used as an authorization rule.
+ */
+function listLecturerScopedAcademicRecords_(tenantId,sheetName,filters,actor,limit) {
+  const userId=String(actor.userId||actor.user_id||"");
+  const roles=mainRepositoryList_("RoleAssignments",{user_id:userId,assignment_status:"active"},1000)
+    .filter(function(x){return isRoleAssignmentCurrentlyActive_(x,Date.now())&&String(x.scope_type)==="tenant"&&String(x.scope_id)===String(tenantId);});
+  const lecturerOnly=roles.some(function(x){return x.role_code==="LECTURER";})&&
+    !roles.some(function(x){return ["CLASS_ADMIN","SUPER_ADMIN","RECTORATE","DEAN"].indexOf(x.role_code)>=0;});
+  if(!lecturerOnly)return null;
+  const db=getClassDatabaseForTenant_(tenantId);
+  const assignments=repositoryList_(getRequiredSheet_(db,"TeachingAssignments"),{lecturer_user_id:userId,assignment_status:"active"},5000)
+    .filter(function(x){return (!x.valid_from||Date.parse(x.valid_from)<=Date.now())&&(!x.valid_until||Date.parse(x.valid_until)>=Date.now());});
+  const offeringIds={};assignments.forEach(function(x){if(x.offering_id)offeringIds[String(x.offering_id)]=true;});
+  const offerings=repositoryList_(getRequiredSheet_(db,"CourseOfferings"),{},5000)
+    .filter(function(x){return !!offeringIds[String(x.offering_id)];});
+  const courseIds={},groupIds={},periodIds={};
+  offerings.forEach(function(x){if(x.course_id)courseIds[String(x.course_id)]=true;if(x.class_group_id)groupIds[String(x.class_group_id)]=true;if(x.period_id)periodIds[String(x.period_id)]=true;});
+  const allowedBySheet={
+    TeachingAssignments:function(x){return String(x.lecturer_user_id)===userId&&!!offeringIds[String(x.offering_id)];},
+    CourseOfferings:function(x){return !!offeringIds[String(x.offering_id)];},
+    ClassSchedules:function(x){return !!offeringIds[String(x.offering_id)];},
+    ClassSessions:function(x){return !!offeringIds[String(x.offering_id)];},
+    LearningMaterials:function(x){return !!offeringIds[String(x.offering_id)];},
+    Assignments:function(x){return !!offeringIds[String(x.offering_id)];},
+    Quizzes:function(x){return !!offeringIds[String(x.offering_id)];},
+    Courses:function(x){return !!courseIds[String(x.course_id)];},
+    ClassGroups:function(x){return !!groupIds[String(x.class_group_id)];},
+    AcademicPeriods:function(x){return !!periodIds[String(x.period_id)];},
+    Rooms:function(x){return repositoryList_(getRequiredSheet_(db,"ClassSchedules"),{room_id:x.room_id},5000).some(function(s){return !!offeringIds[String(s.offering_id)];});}
+  };
+  if(!allowedBySheet[sheetName])throw new Error("ACCESS_DENIED");
+  const requested=filters&&typeof filters==="object"?filters:{};
+  const rows=repositoryList_(getRequiredSheet_(db,sheetName),requested,10000).filter(allowedBySheet[sheetName]);
+  return rows.slice(0,Math.max(1,Math.min(Number(limit)||500,1000)));
 }
 const CLASS_RECORD_KEYS_={AcademicPeriods:"period_id",ClassGroups:"class_group_id",Students:"student_record_id",Lecturers:"lecturer_record_id",Courses:"course_id",CourseOfferings:"offering_id",TeachingAssignments:"teaching_assignment_id",Rooms:"room_id",ClassSchedules:"schedule_id",ClassSessions:"session_id",LearningMaterials:"material_id",Assignments:"assignment_id",Quizzes:"quiz_id",Announcements:"announcement_id",ClassNotes:"note_id"};
 function writeTenantAudit_(db,actorId,action,entityType,entityId,outcome) {
