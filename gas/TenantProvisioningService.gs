@@ -283,3 +283,16 @@ function reviewTenantRequest_(requestId, decision, note, actor, institutionId) {
   });
   return reviewed;
 }
+
+/** List only active tenants the authenticated user can read academically. */
+function listAccessibleTenants_(actor) {
+  const userId=actor&&actor.userId;
+  if(!userId)throw new Error("AUTH_REQUIRED");
+  const tenants=mainRepositoryList_("TenantDirectory",{tenant_status:"active"},5000);
+  return tenants.filter(function(tenant){
+    return authorizeTenantAction_(userId,"course.read",tenant.tenant_id);
+  }).map(function(tenant){
+    return {tenantId:tenant.tenant_id,tenantCode:tenant.tenant_code,tenantName:tenant.tenant_name,
+      organizationalUnitId:tenant.organizational_unit_id};
+  });
+}
