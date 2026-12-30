@@ -219,3 +219,14 @@ Tanggal pencatatan: 30 Desember 2026
 - Rentang tanggal efektif diperlakukan inklusif; jadwal nonaktif tidak menghalangi jadwal baru.
 - Validasi dilakukan di server sehingga tidak bergantung pada pemeriksaan formulir browser.
 - Error validasi jadwal yang aman ditampilkan telah dimasukkan ke daftar respons API.
+
+
+## 2026-12-30 — Integritas relasi akademik tenant
+- Provisioning dosen kini membuat atau merekonsiliasi Memberships bertipe lecturer secara idempotent sebelum menyimpan Lecturers.membership_id. Baris dosen lama yang belum memiliki membership diperbaiki; konflik tautan dihentikan.
+- Penulisan Students dan Lecturers memvalidasi membership aktif, tipe membership, tenant, dan kecocokan user_id.
+- Rombongan belajar memvalidasi periode akademik serta dosen wali yang memiliki membership dosen aktif.
+- CourseOfferings memvalidasi mata kuliah, periode, dan kesesuaian periode rombongan belajar.
+- TeachingAssignments memvalidasi dosen lokal, membership, akun pusat aktif, LecturerAffiliations, RoleAssignments, dan masa berlaku penugasan.
+- ClassSchedules, ClassSessions, materi, tugas, kuis, dan catatan kelas memvalidasi relasi offering/sesi/ruang; nomor sesi unik per offering dan ruang sesi harus konsisten dengan jadwal.
+- Validasi relasi dijalankan pada create dan update di backend. Kegagalan relasi dikembalikan sebagai kode aman yang terdaftar di Router.
+- Tes kontrak ditambahkan untuk provisioning membership dosen dan validasi foreign-key akademik. Belum ada perubahan Spreadsheet aktif atau deployment GAS.
