@@ -367,7 +367,7 @@ function initializeAcademicCalendarSchema_(tenantId,actor) {
     const existing=repositoryList_(migrations,{tenant_id:tenantId,schema_name:"AcademicCalendar"},10);
     if(!existing.some(function(x){return x.migration_status==="completed"&&x.to_version==="1.3.0";})){
       repositoryAppend_(migrations,{migration_id:Utilities.getUuid(),schema_name:"AcademicCalendar",tenant_id:tenantId,
-        from_version:String(meta&&meta.schema_version||"1.2.0"),to_version:"1.3.0",migration_status:"completed",checksum:"academic-calendar-v2",
+        from_version:String(meta&&meta.schema_version||"1.2.0"),to_version:"1.4.0",migration_status:"completed",checksum:"academic-calendar-v2",
         started_at:new Date().toISOString(),completed_at:new Date().toISOString(),executed_by:actor.userId,
         result_summary:"Added AcademicEventReminders without modifying existing records.",created_at:new Date().toISOString()});
     }
