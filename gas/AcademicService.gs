@@ -223,6 +223,83 @@ function validateAcademicRecord_(sheetName,record,headers,isPatch) {
   if(record.meeting_url&&!/^https?:\/\//i.test(String(record.meeting_url)))throw new Error("VALIDATION_FAILED");
 }
 
+
+/**
+ * Build a tenant-scoped academic calendar from existing periods, recurring
+ * schedules and planned class sessions. Dates are interpreted in Asia/Jayapura.
+ */
+function getAcademicCalendar_(tenantId,filters,actor) {
+  const f=filters||{}, userId=String(actor.userId||actor.user_id||"");
+  const roles=mainRepositoryList_("RoleAssignments",{user_id:userId,assignment_status:"active"},1000)
+    .filter(function(x){return isRoleAssignmentCurrentlyActive_(x,Date.now());});
+  const hasTenantRole=function(code){return roles.some(function(x){return x.role_code===code&&x.scope_type==="tenant"&&String(x.scope_id)===String(tenantId);});};
+  const lecturer=hasTenantRole("LECTURER"),student=hasTenantRole("STUDENT"),classAdmin=hasTenantRole("CLASS_ADMIN");
+  const dean=roles.some(function(x){return x.role_code==="DEAN"&&x.scope_type==="faculty";});
+  if(dean&&!classAdmin&&!lecturer&&!student)requireTenantActorPermission_(actor,"class.read",tenantId);
+  else requireTenantActorPermission_(actor,"course.read",tenantId);
+  const from=String(f.startDate||"").slice(0,10),until=String(f.endDate||"").slice(0,10);
+  if((from&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(from))||(until&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(until))||(from&&until&&from>until))throw new Error("VALIDATION_DATE");
+  const db=getClassDatabaseForTenant_(tenantId);
+  const periods=repositoryList_(getRequiredSheet_(db,"AcademicPeriods"),{},2000);
+  const groups=repositoryList_(getRequiredSheet_(db,"ClassGroups"),{},3000);
+  const courses=repositoryList_(getRequiredSheet_(db,"Courses"),{},3000);
+  const rooms=repositoryList_(getRequiredSheet_(db,"Rooms"),{},2000);
+  const offerings=repositoryList_(getRequiredSheet_(db,"CourseOfferings"),{},5000);
+  const assignments=repositoryList_(getRequiredSheet_(db,"TeachingAssignments"),{assignment_status:"active"},5000);
+  const studentRow=student?repositoryFindOne_(getRequiredSheet_(db,"Students"),"user_id",userId):null;
+  if(student){
+    const membership=repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:tenantId,user_id:userId,membership_status:"active"},2);
+    if(!studentRow||!studentRow.class_group_id||!membership.length)throw new Error("ACTIVE_MEMBERSHIP_REQUIRED");
+  }
+  const assigned={};
+  if(lecturer)assignments.forEach(function(x){
+    if(String(x.lecturer_user_id)===userId&&(!x.valid_from||Date.parse(x.valid_from)<=Date.now())&&(!x.valid_until||Date.parse(x.valid_until)>=Date.now()))assigned[String(x.offering_id)]=true;
+  });
+  const selected=offerings.filter(function(x){
+    if(f.periodId&&String(x.period_id)!==String(f.periodId))return false;
+    if(lecturer&&!assigned[String(x.offering_id)])return false;
+    if(student&&String(x.class_group_id)!==String(studentRow.class_group_id))return false;
+    return true;
+  });
+  const allowed={};selected.forEach(function(x){allowed[String(x.offering_id)]=true;});
+  const courseById={},groupById={},roomById={},periodById={},offeringById={};
+  courses.forEach(function(x){courseById[String(x.course_id)]=x;});
+  groups.forEach(function(x){groupById[String(x.class_group_id)]=x;});
+  rooms.forEach(function(x){roomById[String(x.room_id)]=x;});
+  periods.forEach(function(x){periodById[String(x.period_id)]=x;});
+  selected.forEach(function(x){offeringById[String(x.offering_id)]=x;});
+  const schedules=repositoryList_(getRequiredSheet_(db,"ClassSchedules"),{schedule_status:"active"},10000)
+    .filter(function(x){
+      if(!allowed[String(x.offering_id)])return false;
+      const a=x.effective_from?String(x.effective_from).slice(0,10):"0000-01-01";
+      const b=x.effective_until?String(x.effective_until).slice(0,10):"9999-12-31";
+      return !(from&&b<from)&&!(until&&a>until);
+    }).map(function(x){
+      const o=offeringById[String(x.offering_id)]||{},c=courseById[String(o.course_id)]||{},g=groupById[String(o.class_group_id)]||{},r=roomById[String(x.room_id)]||{};
+      return {scheduleId:x.schedule_id,offeringId:x.offering_id,offeringName:o.offering_name||o.offering_code||"",
+        courseName:c.course_name||c.course_code||"",classGroupName:g.group_name||g.group_code||"",
+        roomName:r.room_name||r.room_code||"",dayOfWeek:Number(x.day_of_week),startTime:x.start_time_local||"",
+        endTime:x.end_time_local||"",effectiveFrom:x.effective_from||"",effectiveUntil:x.effective_until||""};
+    });
+  const sessions=repositoryList_(getRequiredSheet_(db,"ClassSessions"),{},10000).filter(function(x){
+    if(!allowed[String(x.offering_id)]||!x.planned_start_at)return false;
+    const stamp=Date.parse(x.planned_start_at);if(!isFinite(stamp))return false;
+    const localDate=Utilities.formatDate(new Date(stamp),"Asia/Jayapura","yyyy-MM-dd");
+    return (!from||localDate>=from)&&(!until||localDate<=until);
+  }).map(function(x){
+    const o=offeringById[String(x.offering_id)]||{},c=courseById[String(o.course_id)]||{},g=groupById[String(o.class_group_id)]||{},r=roomById[String(x.room_id)]||{};
+    return {sessionId:x.session_id,offeringId:x.offering_id,sessionNumber:x.session_number,
+      sessionTitle:x.session_title||"",plannedStartAt:x.planned_start_at,sessionStatus:x.session_status||"",
+      offeringName:o.offering_name||o.offering_code||"",courseName:c.course_name||c.course_code||"",
+      classGroupName:g.group_name||g.group_code||"",roomName:r.room_name||r.room_code||""};
+  }).sort(function(a,b){return Date.parse(a.plannedStartAt)-Date.parse(b.plannedStartAt);});
+  return {timezone:"Asia/Jayapura",range:{startDate:from,endDate:until},
+    periods:periods.filter(function(x){return !f.periodId||String(x.period_id)===String(f.periodId);}).map(function(x){
+      return {periodId:x.period_id,name:x.period_name||x.period_code||"",startDate:x.start_date||"",endDate:x.end_date||"",status:x.period_status||""};
+    }),
+    schedules:schedules,sessions:sessions};
+}
+
 /** Tenant-scoped lecturer choices for academic assignment forms. */
 function listTenantLecturers_(tenantId,actor) {
   requireTenantActorPermission_(actor,"course.manage",tenantId);
