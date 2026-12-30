@@ -78,7 +78,7 @@ function listTenantLecturers_(tenantId,actor) {
   const lecturers=repositoryList_(getRequiredSheet_(db,"Lecturers"),{lecturer_status:"active"},1000);
   const users=mainRepositoryList_("Users",{});
   const byId={};users.forEach(function(user){byId[String(user.user_id)]=user;});
-  return lecturers.map(function(row){
+  return lecturers.filter(function(row){return byId[String(row.user_id)]&&byId[String(row.user_id)].account_status==="active";}).map(function(row){
     const user=byId[String(row.user_id)]||{};
     return {lecturerRecordId:row.lecturer_record_id,userId:row.user_id,
       name:user.preferred_name||user.full_name||row.lecturer_code||"Dosen",lecturerCode:row.lecturer_code||""};
