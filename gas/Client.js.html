@@ -482,7 +482,7 @@ const DigiClassApi = {
     } else if (["LECTURER","STUDENT","CLASS_ADMIN","DEAN","SUPER_ADMIN"].indexOf(role)>=0 && state.tenantId) {
       const resources = state.activePage==="attendance" ? [["Sesi perkuliahan","ClassSessions","session_title","session_status"]] :
         state.activePage==="content" ? [["Materi pembelajaran","LearningMaterials","title","publication_status"],["Tugas","Assignments","title","publication_status"]] :
-        [["Kelas","ClassGroups","class_name","class_code"],["Jadwal perkuliahan","ClassSchedules","schedule_name","day_of_week"]];
+        [["Kelas","ClassGroups","group_name","group_code"],["Jadwal perkuliahan","ClassSchedules","day_of_week","start_time_local"]];
       Promise.all(resources.map(function (r) {return loadTenantList(r[1]).then(function(rows){return listCard(r[0],rows,r[2],r[3]);});}))
         .then(function(cards){if(state.activePage!=="home"){host.replaceChildren(renderStats());cards.forEach(function(c){host.appendChild(c);});}})
         .catch(function(){host.appendChild(makeCard("Informasi",makeEmpty("Data belum dapat dimuat. Periksa hak akses dan koneksi layanan.")));});
