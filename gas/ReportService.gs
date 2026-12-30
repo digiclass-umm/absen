@@ -72,3 +72,47 @@ function assertAttendanceReportAccess_(db,session,tenantId,userId) {
   });
   if (!broadReadScope) assertLecturerAssignedToSession_(db, session, userId);
 }
+
+
+/** Aggregate attendance overview across only the caller's authorized tenant scopes. */
+function getScopedAttendanceOverview_(actor) {
+  const snapshot = getUserAuthorizationSnapshot_(actor.userId);
+  const tenants = mainRepositoryList_("TenantDirectory", {});
+  const allowed = tenants.filter(function(tenant) {
+    if (tenant.tenant_status !== "active") return false;
+    return snapshot.assignments.some(function(assignment) {
+      if (assignment.role_code === "CLASS_ADMIN" && assignment.scope_type === "tenant") {
+        return String(assignment.scope_id) === String(tenant.tenant_id);
+      }
+      if ((assignment.role_code === "SUPER_ADMIN" || assignment.role_code === "RECTORATE") &&
+          assignment.scope_type === "institution") {
+        return String(assignment.scope_id) === String(tenant.institution_id);
+      }
+      if (assignment.role_code === "DEAN" && assignment.scope_type === "faculty") {
+        const facultyId = resolveTenantFacultyScopeId_(tenant);
+        return facultyId && String(assignment.scope_id) === String(facultyId);
+      }
+      return false;
+    }) && authorizeTenantAction_(actor.userId, "report.read", tenant.tenant_id);
+  }).slice(0, 100);
+  return allowed.map(function(tenant) {
+    const db = getClassDatabaseForTenant_(tenant.tenant_id);
+    const sessions = repositoryList_(getRequiredSheet_(db, "ClassSessions"), {}, 5000);
+    const records = repositoryList_(getRequiredSheet_(db, "AttendanceRecords"), {}, 5000);
+    const counts = {present:0,late:0,excused:0};
+    records.forEach(function(record) {
+      const key = String(record.attendance_status || "").toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(counts, key)) counts[key]++;
+    });
+    return {
+      tenantId:tenant.tenant_id,
+      tenantName:tenant.tenant_name,
+      tenantCode:tenant.tenant_code,
+      sessionCount:sessions.length,
+      recordedAttendance:records.length,
+      presentCount:counts.present,
+      lateCount:counts.late,
+      excusedCount:counts.excused
+    };
+  });
+}
