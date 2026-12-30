@@ -164,5 +164,5 @@ Tanggal pencatatan: 30 Desember 2026
 - Laporan akademik tenant menampilkan ringkasan mahasiswa aktif, dosen dengan penugasan berlaku, mata kuliah, penawaran, sesi, serta catatan presensi. Filter periode dan kelas tersedia; ringkasan Dosen dibatasi pada offering yang ditugaskan.
 - UI laporan menambahkan ringkasan agregat di atas rincian presensi per sesi. Tampilan filter dan pencarian direktori diselaraskan dengan tema dark glassmorphism responsif.
 - Ditambahkan tes kontrak untuk scope direktori, laporan, kontrol akun, dan sintaks JavaScript client.
-- GitHub Actions berhasil pada commit 0a79c2e2506c79cd9286ffeacd3ce9af39f4e40d: unit tests dan validasi statis lulus. Perubahan UI paling akhir untuk reaktivasi akun disabled masih menunggu run terpisah.
+- GitHub Actions berhasil sampai commit 45c4f6fa07b821b256e7607dc33ef04a9dcd7493: unit tests lulus dan 54 pemeriksaan statis berhasil tanpa kegagalan, termasuk validasi reaktivasi akun disabled serta filter direktori dosen aktif.
 - Runbook pengujian terpadu tersedia pada docs/INTEGRATION_TEST_PLAN.md. Pengujian runtime GAS dan deployment belum dilakukan; autentikasi tetap fail-closed sampai broker dikonfigurasi.
