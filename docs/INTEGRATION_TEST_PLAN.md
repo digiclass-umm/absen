@@ -43,6 +43,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia lingkungan GAS non-pr
 - [ ] Dosen membuka sesi yang menjadi penugasannya.
 - [ ] QR dinamis diterbitkan hanya untuk sesi aktif dan dosen yang ditugaskan; masa berlaku 45 detik, batas penggunaan 9.999 pertukaran, penghitung penggunaan diperbarui atomik, dan QR dapat diperbarui.
 - [ ] Mahasiswa memindai QR pada tenant dan sesi yang sesuai.
+- [x] Simulasi runtime terisolasi menjalankan fungsi AttendanceService dengan Spreadsheet/LockService tiruan: penerbitan QR, pertukaran token, submission, penugasan dosen, kedaluwarsa QR/challenge, ikatan akun dan sesi, batas penggunaan, membership/enrollment, sesi tertutup, dan isolasi tenant. Ini bukan pengujian runtime Google Apps Script.
 - [ ] Challenge individual hanya dapat digunakan sekali dan kedaluwarsa sesuai kebijakan.
 - [ ] Alur presensi tidak meminta izin lokasi dan tidak bergantung pada GPS, radius, atau akurasi lokasi.
 - [ ] Challenge milik mahasiswa lain, QR kedaluwarsa, sesi tertutup, membership tidak aktif, dan submission ganda ditolak.
@@ -84,7 +85,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia lingkungan GAS non-pr
 - Kegagalan tidak meninggalkan data ganda atau status setengah jadi yang tidak dapat direkonsiliasi.
 
 ## 10. Batas saat ini
-Login masih fail-closed sampai transport broker dan konfigurasi lingkungan disiapkan. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions hanya memvalidasi unit test, sintaks, dan kontrak statis; bukan pengganti pengujian terpadu runtime.
+Login masih fail-closed sampai transport broker dan konfigurasi lingkungan disiapkan. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions menjalankan 144 tes otomatis, termasuk simulasi runtime AttendanceService dengan penyimpanan dan lock tiruan, selain validasi sintaks dan kontrak statis. Simulasi ini bukan pengganti pengujian pada runtime Google Apps Script dan integrasi broker.
 
 
 ## Matriks integrasi presensi — penguatan berikutnya
