@@ -488,10 +488,16 @@ function getAcademicEventReminderRecipients_(tenantId,event) {
       if(offeringIds[String(x.offering_id)]&&(!x.valid_from||Date.parse(x.valid_from)<=Date.now())&&(!x.valid_until||Date.parse(x.valid_until)>=Date.now()))userIds[String(x.lecturer_user_id)]=true;
     });
   }else{
-    mainRepositoryList_("RoleAssignments",{scope_type:"tenant",scope_id:tenantId,assignment_status:"active"},5000)
-      .filter(function(x){return isRoleAssignmentCurrentlyActive_(x,Date.now())&&
-        (event.target_type!=="role"||String(event.target_id||"ALL")==="ALL"||x.role_code===String(event.target_id));})
-      .forEach(function(x){userIds[String(x.user_id)]=true;});
+    const directory=mainRepositoryFind_("TenantDirectory","tenant_id",tenantId)||{};
+    const targetRole=String(event.target_id||"ALL");
+    mainRepositoryList_("RoleAssignments",{assignment_status:"active"},10000)
+      .filter(function(x){
+        if(!isRoleAssignmentCurrentlyActive_(x,Date.now()))return false;
+        if(event.target_type!=="role"||targetRole==="ALL")return x.scope_type==="tenant"&&String(x.scope_id)===String(tenantId);
+        if(x.role_code!==targetRole)return false;
+        return (x.scope_type==="tenant"&&String(x.scope_id)===String(tenantId))||
+          (String(x.institution_id||"")===String(directory.institution_id||"")&&["faculty","institution"].indexOf(String(x.scope_type))>=0);
+      }).forEach(function(x){userIds[String(x.user_id)]=true;});
   }
   const users=mainRepositoryList_("Users",{},10000),result=[];
   users.forEach(function(user){if(userIds[String(user.user_id)])result.push(user);});
