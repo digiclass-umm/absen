@@ -232,3 +232,53 @@ function listManagedTenants_(institutionId, actor) {
     };
   });
 }
+
+/** List institution-scoped tenant requests for Admin Utama review. */
+function listTenantRequests_(institutionId, actor) {
+  requireActorPermission_(actor, "class.provision", "institution", institutionId);
+  return mainRepositoryList_("TenantRequests", {institution_id:institutionId}, 1000)
+    .map(function(row) {
+      return {
+        requestId:row.request_id,
+        tenantCode:row.requested_tenant_code,
+        tenantName:row.requested_tenant_name,
+        organizationalUnitId:row.organizational_unit_id,
+        requestedBy:row.requested_by,
+        reason:row.request_reason || "",
+        status:row.request_status,
+        createdAt:row.created_at,
+        reviewedAt:row.reviewed_at || "",
+        reviewNote:row.review_note || ""
+      };
+    });
+}
+
+/** Approve/reject a pending tenant request; provisioning is a separate explicit step. */
+function reviewTenantRequest_(requestId, decision, note, actor, institutionId) {
+  requireActorPermission_(actor, "class.provision", "institution", institutionId);
+  const action=String(decision || "").toLowerCase();
+  if(["approved","rejected"].indexOf(action)<0) throw new Error("INVALID_TENANT_REVIEW_DECISION");
+  const reviewNote=String(note || "").trim().slice(0,500);
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(15000)) throw new Error("PROVISIONING_BUSY");
+  let reviewed;
+  try {
+    const sheet=getRequiredSheet_(getMainDatabase_(),"TenantRequests");
+    const request=findUniqueRowByValue_(sheet,"request_id",requestId);
+    if(!request) throw new Error("TENANT_REQUEST_NOT_FOUND");
+    if(String(request.data.institution_id)!==String(institutionId)) throw new Error("FORBIDDEN_SCOPE");
+    if(String(request.data.request_status)!=="pending") throw new Error("TENANT_REQUEST_NOT_REVIEWABLE");
+    const now=new Date().toISOString();
+    updateObjectRow_(sheet,request.rowNumber,{
+      request_status:action,reviewed_by:actor.userId||actor.user_id,reviewed_at:now,
+      review_note:reviewNote,approved_at:action==="approved"?now:"",updated_at:now
+    });
+    reviewed={requestId:requestId,decision:action,reviewedAt:now};
+  } finally { lock.releaseLock(); }
+  writeAuditEvent_({
+    actorUserId:actor.userId||actor.user_id,actionCode:"TENANT_REQUEST_"+action.toUpperCase(),
+    targetType:"tenant_request",targetId:requestId,outcome:"success",
+    detail:{institutionId:institutionId,note:reviewNote}
+  });
+  return reviewed;
+}
