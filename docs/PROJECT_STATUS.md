@@ -93,3 +93,12 @@ Tanggal pencatatan: 30 Desember 2026
 2. Menyelesaikan kontrol scope lintas institusi/tenant dan ketahanan operasi multi-sheet.
 3. Melengkapi UI berbasis role setelah autentikasi aktif.
 4. Menjalankan pengujian terkontrol pada lingkungan GAS sebelum penerapan produksi.
+
+
+## Antarmuka aplikasi berbasis peran
+- Mengganti halaman login minimal dengan shell aplikasi responsif: halaman masuk, sidebar/navigasi, ringkasan ruang kerja, tampilan mobile, dan footer identitas UMM.
+- Menambahkan navigasi dan label ruang kerja untuk enam role: SUPER_ADMIN, CLASS_ADMIN, LECTURER, STUDENT, RECTORATE, dan DEAN.
+- Client memakai token sesi hanya di memori JavaScript; tidak menyimpan bearer ke localStorage, sessionStorage, atau cookie.
+- Menambahkan alur pemanggilan auth.me, auth.logout, auth.changeSecret, daftar data tenant, dan riwayat presensi mahasiswa melalui API yang sudah tersedia.
+- Login tetap disabled dan tidak mengirim secret ke backend karena Router masih sengaja mengembalikan AUTH_TRANSPORT_NOT_ENABLED. Shell ini merupakan fondasi UI, bukan klaim bahwa autentikasi atau dashboard produksi sudah aktif.
+- Pengujian UI ditambahkan pada `tests/role-workspace-ui.test.mjs`, meliputi sintaks client, cakupan enam role, penyimpanan token di memori, kondisi fail-closed login, dan struktur responsif.
