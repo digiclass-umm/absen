@@ -1,10 +1,10 @@
 /**
  * DigiClass UMM - Absen | Class Database schema
- * Schema 1.2.0 (28 sheets).
+ * Schema 1.3.0 (29 sheets).
  * Tenant Spreadsheet IDs must be resolved by trusted server-side provisioning,
  * never accepted from browser input.
  */
-const CLASS_DATABASE_SCHEMA_VERSION = "1.2.0";
+const CLASS_DATABASE_SCHEMA_VERSION = "1.3.0";
 const CLASS_DATABASE_SCHEMA = [
   {
     "name": "TenantMetadata",
@@ -467,7 +467,8 @@ const CLASS_DATABASE_SCHEMA = [
     ]
   },
   {"name":"AcademicEvents","headers":["event_id","title","description","event_type","start_date","end_date","all_day","start_time_local","end_time_local","target_type","target_id","publication_status","created_by","created_at","updated_at"]},
-  {"name":"AcademicHolidays","headers":["holiday_id","name","description","start_date","end_date","holiday_type","applies_to","publication_status","created_by","created_at","updated_at"]}
+  {"name":"AcademicHolidays","headers":["holiday_id","name","description","start_date","end_date","holiday_type","applies_to","publication_status","created_by","created_at","updated_at"]},
+  {"name":"AcademicEventReminders","headers":["reminder_id","event_id","user_id","reminder_date","sent_at","delivery_status","recipient_email"]}
 ];
 
 /**
