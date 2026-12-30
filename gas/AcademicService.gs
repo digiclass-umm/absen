@@ -40,8 +40,8 @@ function tenantListRecords_(tenantId,sheetName,filters,actor,permission,limit) {
 function listLecturerScopedAcademicRecords_(tenantId,sheetName,filters,actor,limit) {
   const userId=String(actor.userId||actor.user_id||"");
   const roles=mainRepositoryList_("RoleAssignments",{user_id:userId,assignment_status:"active"},1000)
-    .filter(function(x){return isRoleAssignmentCurrentlyActive_(x,Date.now())&&String(x.scope_type)==="tenant"&&String(x.scope_id)===String(tenantId);});
-  const lecturerOnly=roles.some(function(x){return x.role_code==="LECTURER";})&&
+    .filter(function(x){return isRoleAssignmentCurrentlyActive_(x,Date.now());});
+  const lecturerOnly=roles.some(function(x){return x.role_code==="LECTURER"&&String(x.scope_type)==="tenant"&&String(x.scope_id)===String(tenantId);})&&
     !roles.some(function(x){return ["CLASS_ADMIN","SUPER_ADMIN","RECTORATE","DEAN"].indexOf(x.role_code)>=0;});
   if(!lecturerOnly)return null;
   const db=getClassDatabaseForTenant_(tenantId);
