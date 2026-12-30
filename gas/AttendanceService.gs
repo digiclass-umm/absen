@@ -132,12 +132,25 @@ function getLecturerSessionAttendance_(tenantId,sessionId,actor) {
   const offering=repositoryFindOne_(getRequiredSheet_(db,"CourseOfferings"),"offering_id",session.offering_id);
   if(!offering)throw new Error("OFFERING_NOT_FOUND");
   const memberships=repositoryList_(getRequiredSheet_(db,"Memberships"),{tenant_id:tenantId,membership_status:"active"},5000);
-  const membershipByUser={};memberships.forEach(function(m){membershipByUser[String(m.user_id)]=m;});
+  const membershipByUser={};memberships.forEach(function(m){
+    const key=String(m.user_id);
+    if(Object.prototype.hasOwnProperty.call(membershipByUser,key))throw new Error("ATTENDANCE_ROSTER_INCONSISTENT");
+    membershipByUser[key]=m;
+  });
   const students=repositoryList_(getRequiredSheet_(db,"Students"),{class_group_id:offering.class_group_id,enrollment_status:"active"},5000);
+  const studentIds={};students.forEach(function(student){
+    const key=String(student.user_id);
+    if(Object.prototype.hasOwnProperty.call(studentIds,key))throw new Error("ATTENDANCE_ROSTER_INCONSISTENT");
+    studentIds[key]=true;
+  });
   const users=mainRepositoryList_("Users",{}),userById={};
   users.forEach(function(user){userById[String(user.user_id)]=user;});
   const records=repositoryList_(getRequiredSheet_(db,"AttendanceRecords"),{session_id:sessionId},5000);
-  const recordByUser={};records.forEach(function(record){recordByUser[String(record.student_user_id)]=record;});
+  const recordByUser={};records.forEach(function(record){
+    const key=String(record.student_user_id);
+    if(Object.prototype.hasOwnProperty.call(recordByUser,key))throw new Error("ATTENDANCE_ROSTER_INCONSISTENT");
+    recordByUser[key]=record;
+  });
   const summary={present:0,excused:0,unexcused:0,total:0};
   const roster=[];
   students.forEach(function(student){
