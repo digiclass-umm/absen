@@ -166,3 +166,13 @@ Tanggal pencatatan: 30 Desember 2026
 - Ditambahkan tes kontrak untuk scope direktori, laporan, kontrol akun, dan sintaks JavaScript client.
 - GitHub Actions berhasil sampai commit 45c4f6fa07b821b256e7607dc33ef04a9dcd7493: unit tests lulus dan 54 pemeriksaan statis berhasil tanpa kegagalan, termasuk validasi reaktivasi akun disabled serta filter direktori dosen aktif.
 - Runbook pengujian terpadu tersedia pada docs/INTEGRATION_TEST_PLAN.md. Pengujian runtime GAS dan deployment belum dilakukan; autentikasi tetap fail-closed sampai broker dikonfigurasi.
+
+
+## Paket GAS non-produksi dan persiapan pengujian terpadu
+- Ditambahkan manifest `gas/appsscript.json` dengan runtime V8, timezone Asia/Jakarta, eksekusi sebagai pemilik deployment, dan akses web app `MYSELF` agar pengujian awal tetap privat.
+- Ditambahkan `gas/.claspignore` untuk membatasi paket ke file runtime GAS/HTML; Script ID dan file `.clasp.json` tidak disimpan di repository.
+- Ditambahkan `docs/GAS_SETUP_RUNBOOK.md` berisi langkah Windows PowerShell untuk menghubungkan paket ke project GAS yang sudah ada, memeriksa target, push source tanpa force, dan gerbang pengujian runtime.
+- Ditambahkan `tests/gas-package.test.mjs` yang memvalidasi manifest, seluruh referensi include HTML, file entry point, dan batas isi paket.
+- GitHub Actions berhasil pada commit `173bf6ccbfbd19d394ab87cf62b4122056eb0362`: 96 unit test lulus, 0 gagal, dan 54 pemeriksaan statis lulus, 0 gagal. Pembaruan README pada commit `6ef01b71b65b9f3907411f70b3252813ac03674a` juga lulus.
+- Status operasional: paket siap untuk disalin ke folder kerja clasp lokal. Belum ada source yang dipush ke GAS, initializer belum dijalankan, database baru belum dibuat, broker belum dideploy/dikonfigurasi, dan deployment web app belum dibuat.
+- Gerbang yang masih membutuhkan tindakan operator: memverifikasi Script ID project GAS yang sudah ada sebelum push; kemudian menyetujui secara terpisah pembuatan database uji baru dan konfigurasi layanan autentikasi non-produksi. Akses deployment tetap privat sampai review keamanan selesai.
