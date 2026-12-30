@@ -27,6 +27,7 @@ function apiDispatch(request) {
       case "academic.update": return apiResponse_(true,tenantUpdateRecord_(payload.tenantId,payload.sheetName,payload.keyValue,payload.patch,actor));
       case "academic.list": return apiResponse_(true,tenantListRecords_(payload.tenantId,payload.sheetName,payload.filters,actor,undefined,payload.limit));
       case "learning.publish": return apiResponse_(true,publishLearningResource_(payload.tenantId,payload.sheetName,payload.id,payload.status,actor));
+      case "assignment.listSubmissions": return apiResponse_(true,listAssignmentSubmissions_(payload.tenantId,payload.assignmentId,actor));
       case "assignment.submit": return apiResponse_(true,submitAssignment_(payload.tenantId,payload.assignmentId,actor,payload.submission));
       case "assignment.grade": return apiResponse_(true,gradeAssignmentSubmission_(payload.tenantId,payload.submissionId,payload.score,payload.feedback,actor));
       case "quiz.get": return apiResponse_(true,getStudentQuiz_(payload.tenantId,payload.quizId,actor));
