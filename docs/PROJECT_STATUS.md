@@ -230,3 +230,11 @@ Tanggal pencatatan: 30 Desember 2026
 - ClassSchedules, ClassSessions, materi, tugas, kuis, dan catatan kelas memvalidasi relasi offering/sesi/ruang; nomor sesi unik per offering dan ruang sesi harus konsisten dengan jadwal.
 - Validasi relasi dijalankan pada create dan update di backend. Kegagalan relasi dikembalikan sebagai kode aman yang terdaftar di Router.
 - Tes kontrak ditambahkan untuk provisioning membership dosen dan validasi foreign-key akademik. Belum ada perubahan Spreadsheet aktif atau deployment GAS.
+
+
+## 2026-12-30 — Academic calendar
+- Added a tenant-scoped calendar API derived from existing AcademicPeriods, ClassSchedules, CourseOfferings, ClassSessions, Courses, ClassGroups, and Rooms; no new spreadsheet tab or duplicate event store is introduced.
+- Calendar filters use WIT date boundaries and optional academic period selection. Planned sessions are rendered on a month grid, with selected-day agenda and active recurring weekly schedules.
+- Server-side scope: CLASS_ADMIN sees its tenant; lecturers see assigned offerings only; students see offerings for their active class-group membership; DEAN access is checked through faculty-scoped class.read permission.
+- The calendar UI is mounted in the academic workspace for the selected tenant. It is read-only and does not mutate schedules or sessions.
+- Automated source-contract tests cover role scoping, WIT date conversion, calendar route, and UI rendering. No Apps Script deployment or production data changes were performed.
