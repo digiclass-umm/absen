@@ -280,3 +280,13 @@ Tanggal pencatatan: 31 Desember 2026
 
 - Rekap presensi dosen kini menolak data ambigu apabila ditemukan lebih dari satu membership aktif per pengguna dalam tenant, lebih dari satu record mahasiswa aktif untuk pengguna yang sama pada kelas, atau lebih dari satu catatan presensi per mahasiswa pada sesi yang sama. API mengembalikan kode aman `ATTENDANCE_ROSTER_INCONSISTENT` alih-alih memilih salah satu baris secara diam-diam.
 - Tes kontrak memverifikasi perlindungan data ganda pada membership, roster, dan catatan presensi. GitHub Actions berhasil pada commit validasi integritas dan pengujian terkait; belum ada perubahan data produksi atau deployment GAS.
+
+
+## 2026-12-31 — Presensi QR tanpa geofence
+- Kebijakan presensi dikonfirmasi: QR dibagikan dosen di kelas/pertemuan; GPS/geofence bukan syarat kehadiran.
+- Backend submission diubah ke `submitQrAttendance_`: validasi server memeriksa sesi terbuka, membership tenant aktif, enrollment kelas aktif, kesesuaian offering, challenge individual yang terikat akun/sesi, kedaluwarsa, pemakaian tunggal, dan duplikasi presensi dalam lock.
+- Metode validasi dicatat sebagai `QR_CHALLENGE`; kolom lokasi lama tetap kosong dan `location_validation=not_required` untuk kompatibilitas skema.
+- Client mahasiswa tidak lagi meminta izin lokasi atau mengirim koordinat. Setelah QR dosen ditukar menjadi challenge personal, client langsung mengirim challenge ke endpoint presensi.
+- Pengujian kontrak diperbarui agar memastikan tidak ada ketergantungan geolocation pada alur QR. Pengujian runtime perangkat fisik dan GAS non-produksi masih diperlukan.
+- Fungsi/helper geofence lama tidak dihapus menyeluruh sebelum audit referensi dan kompatibilitas selesai; alur presensi aktif tidak memanggilnya.
+- Tidak ada deployment GAS atau perubahan data produksi.
