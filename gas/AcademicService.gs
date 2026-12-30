@@ -294,7 +294,7 @@ function getAcademicCalendar_(tenantId,filters,actor) {
       classGroupName:g.group_name||g.group_code||"",roomName:r.room_name||r.room_code||""};
   }).sort(function(a,b){return Date.parse(a.plannedStartAt)-Date.parse(b.plannedStartAt);});
   return {timezone:"Asia/Jayapura",range:{startDate:from,endDate:until},
-    periods:periods.filter(function(x){return !f.periodId||String(x.period_id)===String(f.periodId);}).map(function(x){
+    periods:periods.map(function(x){
       return {periodId:x.period_id,name:x.period_name||x.period_code||"",startDate:x.start_date||"",endDate:x.end_date||"",status:x.period_status||""};
     }),
     schedules:schedules,sessions:sessions};
