@@ -252,7 +252,8 @@ function listTenantRequests_(institutionId, actor) {
         status:row.request_status,
         createdAt:row.created_at,
         reviewedAt:row.reviewed_at || "",
-        reviewNote:row.review_note || "",\n        tenantStatus:tenant?tenant.tenant_status:""
+        reviewNote:row.review_note || "",
+        tenantStatus:tenant?tenant.tenant_status:""
       };
     });
 }
