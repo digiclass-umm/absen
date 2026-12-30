@@ -101,7 +101,9 @@ test("akun nonaktif tidak memperoleh akses walau role masih aktif", () => {
 
 
 test("kewenangan presensi mengikuti peran dan prinsip least privilege", () => {
-  const permissions = vm.runInNewContext("ROLE_PERMISSION_MAP_", sandbox);
+  const permissionMap = source.match(/const ROLE_PERMISSION_MAP_ = (\{[\s\S]*?\n\};)/);
+  assert.ok(permissionMap, "role permission map must exist");
+  const permissions = vm.runInNewContext("(" + permissionMap[1].slice(0, -1) + ")");
   assert.ok(permissions.STUDENT.includes("attendance.submit"));
   assert.ok(permissions.STUDENT.includes("attendance.read_own"));
   assert.ok(!permissions.STUDENT.includes("attendance.session.open"));
