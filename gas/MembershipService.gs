@@ -88,6 +88,11 @@ function reviewStudentMembership_(requestId,decision,tenantId,actor,note) {
     else if(student.user_id!==ids.user_id||student.membership_id!==ids.membership_id) throw new Error("STUDENT_LINK_CONFLICT");
     mainRepositoryUpdate_("MembershipRequests","request_id",requestId,{request_status:"approved",updated_at:new Date().toISOString()});
     writeAuditEvent_({actorUserId:actor.userId,actionCode:"STUDENT_REGISTRATION_APPROVED",targetType:"membership_request",targetId:requestId,outcome:"success"});
+    try {
+      createUserNotification_(tenantId,ids.user_id,"membership_approved","Pendaftaran mahasiswa disetujui",
+        "Pendaftaran Anda telah disetujui. Silakan masuk ke DIGICLASS setelah akun diaktifkan.",
+        "membership_request",requestId);
+    } catch(notificationError) {}
     return {success:true,status:"approved",userId:ids.user_id};
   } catch(error) {
     try { mainRepositoryUpdate_("MembershipRequests","request_id",requestId,{request_status:"needs_reconciliation",review_note:String(error&&error.message||"provisioning failure").slice(0,500),updated_at:new Date().toISOString()}); } catch(ignored) {}
