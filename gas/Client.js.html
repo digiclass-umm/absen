@@ -50,6 +50,11 @@ const DigiClassApi = {
     for (let i=0;i<priority.length;i++) if (assignments.some(function (a) { return a.role_code === priority[i]; })) return priority[i];
     return "";
   }
+  function selectedInstitution() {
+    const assignments=state.profile && state.profile.authorization && state.profile.authorization.assignments || [];
+    const assignment=assignments.find(function(a){return a.role_code==="SUPER_ADMIN"&&a.scope_type==="institution";});
+    return assignment ? assignment.scope_id : "";
+  }
   function selectedTenant() {
     const assignments = state.profile.authorization.assignments || [];
     const tenant = assignments.find(function (a) { return a.scope_type === "tenant"; });
@@ -165,6 +170,66 @@ const DigiClassApi = {
       if(role==="STUDENT") host.appendChild(makeCard("Aktivitas mahasiswa",makeEmpty("Periksa jadwal kuliah, materi, tugas, dan riwayat kehadiran melalui menu di bawah.")));
       if(role==="LECTURER") host.appendChild(makeCard("Aktivitas dosen",makeEmpty("Buka sesi perkuliahan dari menu Presensi untuk menerbitkan QR dinamis. Pantau rekap kehadiran melalui menu Laporan.")));
     }
+  function renderAdminAccounts(host) {
+    const institutionId=selectedInstitution();
+    if(!institutionId){host.appendChild(makeCard("Manajemen akun",makeEmpty("Scope institusi Admin Utama tidak ditemukan.")));return;}
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Buat akun Admin Kelas atau Dosen";
+    const form=document.createElement("form");form.className="credential-form";
+    const name=document.createElement("input");name.placeholder="Nama lengkap";name.required=true;
+    const identifier=document.createElement("input");identifier.placeholder="NIDN / NIM / username / email";identifier.required=true;
+    const type=document.createElement("select");[["NIDN","NIDN"],["NIM","NIM"],["USERNAME","Username"],["EMAIL","Email"]].forEach(function(x){const o=document.createElement("option");o.value=x[0];o.textContent=x[1];type.appendChild(o);});
+    const role=document.createElement("select");[["LECTURER","Dosen"],["CLASS_ADMIN","Ketua Kelas/Jurusan"]].forEach(function(x){const o=document.createElement("option");o.value=x[0];o.textContent=x[1];role.appendChild(o);});
+    const tenant=document.createElement("select");tenant.required=true;
+    const tenantLoading=document.createElement("option");tenantLoading.value="";tenantLoading.textContent="Memuat ruang kelas…";tenant.appendChild(tenantLoading);
+    const submit=document.createElement("button");submit.type="submit";submit.className="primary-button";submit.textContent="Buat akun dan tetapkan peran";
+    form.append(name,identifier,type,role,tenant,submit);card.append(heading,form);host.appendChild(card);
+    api("tenant.list",{institutionId:institutionId}).then(function(r){
+      if(!r||!r.success)throw new Error(r&&r.error||"TENANT_LIST_FAILED");
+      tenant.replaceChildren();const active=(r.data||[]).filter(function(x){return x.status==="active";});
+      active.forEach(function(x){const o=document.createElement("option");o.value=x.tenantId;o.textContent=x.tenantName+" ("+x.tenantCode+")";tenant.appendChild(o);});
+      if(!active.length){const o=document.createElement("option");o.value="";o.textContent="Belum ada tenant aktif";tenant.appendChild(o);submit.disabled=true;}
+    }).catch(function(err){tenant.replaceChildren();const o=document.createElement("option");o.value="";o.textContent="Tenant gagal dimuat";tenant.appendChild(o);submit.disabled=true;window.alert("Daftar tenant gagal dimuat: "+err.message);});
+    form.addEventListener("submit",function(event){
+      event.preventDefault();if(!tenant.value)return;
+      submit.disabled=true;
+      api("account.create",{institutionId:institutionId,fullName:name.value,identifier:identifier.value,identifierType:type.value}).then(function(created){
+        if(!created||!created.success||!created.data)throw new Error(created&&created.error||"ACCOUNT_CREATE_FAILED");
+        return api("account.assignRole",{institutionId:institutionId,userId:created.data.userId,roleCode:role.value,scopeType:"tenant",scopeId:tenant.value,reason:"Dibuat melalui dashboard Admin Utama"}).then(function(assigned){
+          if(!assigned||!assigned.success)throw new Error(assigned&&assigned.error||"ROLE_ASSIGNMENT_FAILED");
+          window.alert("Akun dan peran berhasil dibuat. Status akun masih menunggu provisioning kredensial melalui broker autentikasi.");
+          renderPage();
+        });
+      }).catch(function(err){submit.disabled=false;window.alert("Akun belum berhasil dibuat: "+err.message);});
+    });
+    const directory=document.createElement("section");directory.className="content-card";
+    const title=document.createElement("h2");title.textContent="Direktori akun institusi";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat akun…"));
+    directory.append(title,list);host.appendChild(directory);
+    api("account.list",{institutionId:institutionId}).then(function(r){
+      if(!r||!r.success)throw new Error(r&&r.error||"ACCOUNT_LIST_FAILED");
+      list.replaceChildren();const rows=Array.isArray(r.data)?r.data:[];
+      if(!rows.length)list.appendChild(makeEmpty("Belum ada akun terdaftar."));
+      rows.forEach(function(row){
+        const roles=(row.roles||[]).map(function(x){return x.roleCode+" ("+x.scopeType+")";}).join(", ")||"Belum ada peran";
+        list.appendChild(makeItem(row.fullName||row.identifier,row.identifierType+": "+row.identifier+" • "+row.accountStatus+" • "+roles));
+      });
+    }).catch(function(err){list.replaceChildren(makeEmpty("Direktori akun tidak dapat dimuat: "+err.message));});
+  }
+
+  function renderAdminTenants(host) {
+    const institutionId=selectedInstitution();
+    if(!institutionId){host.appendChild(makeCard("Data kelas",makeEmpty("Scope institusi Admin Utama tidak ditemukan.")));return;}
+    api("tenant.list",{institutionId:institutionId}).then(function(r){
+      if(!r||!r.success)throw new Error(r&&r.error||"TENANT_LIST_FAILED");
+      const rows=Array.isArray(r.data)?r.data:[];
+      const list=document.createElement("div");list.className="item-list";
+      if(!rows.length)list.appendChild(makeEmpty("Belum ada ruang kelas digital."));
+      rows.forEach(function(row){list.appendChild(makeItem(row.tenantName||row.tenantCode,"Kode: "+row.tenantCode+" • Status: "+row.status+" • Kesehatan: "+(row.lastHealthStatus||"belum diperiksa")));});
+      host.appendChild(makeCard("Direktori ruang kelas digital",list));
+    }).catch(function(err){host.appendChild(makeCard("Data kelas",makeEmpty("Direktori tenant tidak dapat dimuat: "+err.message)));});
+  }
+
   function renderLearningContent(host) {
     const role=activeRole();
     const card=document.createElement("section");card.className="content-card";
@@ -346,7 +411,11 @@ const DigiClassApi = {
     }).catch(function(err){list.replaceChildren(makeEmpty("Rekap belum dapat dimuat: "+err.message));});
   }
 
-    if (state.activePage==="content" && ["LECTURER","STUDENT"].indexOf(role)>=0 && state.tenantId) {
+    if (state.activePage==="accounts" && role==="SUPER_ADMIN") {
+      renderAdminAccounts(host);
+    } else if (state.activePage==="tenants" && role==="SUPER_ADMIN") {
+      renderAdminTenants(host);
+    } else if (state.activePage==="content" && ["LECTURER","STUDENT"].indexOf(role)>=0 && state.tenantId) {
       renderLearningContent(host);
     } else if (state.activePage==="quizzes" && role==="STUDENT" && state.tenantId) {
       renderStudentQuizzes(host);
