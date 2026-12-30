@@ -1,0 +1,87 @@
+# Rencana Pengujian Terpadu DIGICLASS Mobile
+
+Status dokumen: checklist untuk digunakan setelah tersedia lingkungan GAS non-produksi dan autentikasi broker aktif. Dokumen ini tidak menyatakan bahwa pengujian runtime telah dijalankan.
+
+## 1. Prasyarat lingkungan
+- [ ] Siapkan proyek GAS non-produksi dan salin modul dari repository.
+- [ ] Siapkan Database Utama dan satu Database Kelas uji melalui runbook provisioning.
+- [ ] Konfigurasikan Firebase Authentication, Cloud Run broker, Firestore nonce/TTL, dan Secret Manager sesuai ADR.
+- [ ] Isi Script Properties melalui operator berwenang; jangan menaruh secret di source, issue, atau log.
+- [ ] Jalankan bootstrap Admin Utama pada institusi uji.
+- [ ] Pastikan login dan sesi berhasil melalui broker; jangan membuka login dengan fallback lokal.
+- [ ] Siapkan akun uji Admin Utama, Admin Kelas, Dosen, Mahasiswa, Rektorat, dan Dekan dengan scope terpisah.
+
+## 2. Administrasi akun dan direktori
+- [ ] Admin Utama membuat akun Dosen dan Admin Kelas pada tenant aktif.
+- [ ] Identifier duplikat ditolak tanpa membuat profil kedua.
+- [ ] Penetapan role dapat diulang tanpa menghasilkan role ganda.
+- [ ] Provision PIN awal melalui broker, lalu aktifkan akun.
+- [ ] Akun tanpa credential aktif atau tanpa role aktif tidak dapat diaktifkan.
+- [ ] Nonaktifkan akun; pastikan semua sesi DigiClass dicabut.
+- [ ] Aktifkan kembali akun yang memenuhi prasyarat.
+- [ ] Pulihkan credential; pastikan sesi lama dicabut dan pemilik akun wajib mengganti credential saat login berikutnya.
+- [ ] Pastikan PIN/password, token, hash, dan parameter verifier tidak muncul pada direktori atau respons API.
+- [ ] Admin Kelas mencari mahasiswa dan dosen berdasarkan nama/NIM/NIDN; data hanya berasal dari tenant terkait.
+
+## 3. Data akademik dan penugasan
+- [ ] Buat periode akademik, rombongan belajar, mata kuliah, ruang, penawaran, jadwal, dan sesi.
+- [ ] Field relasi memakai pilihan data tenant, bukan ID Spreadsheet dari browser.
+- [ ] Penetapan Dosen membuat record Lecturers dan LecturerAffiliations secara idempotent.
+- [ ] TeachingAssignment hanya menerima dosen dari tenant yang sama.
+- [ ] Penugasan aktif ganda pada offering yang sama ditolak.
+- [ ] Mahasiswa/Dosen hanya melihat workspace sesuai haknya.
+
+## 4. Keanggotaan mahasiswa
+- [ ] Mahasiswa mengajukan keanggotaan.
+- [ ] Admin Kelas melihat permohonan dalam tenant yang benar.
+- [ ] Approval membuat Membership dan Students satu kali.
+- [ ] Retry approval tidak menggandakan data.
+- [ ] Penolakan memperbarui status dan mencatat audit.
+- [ ] Akun/tenant lain tidak dapat membaca atau memutus permohonan di luar scope.
+
+## 5. Presensi QR dan lokasi
+- [ ] Dosen membuka sesi yang menjadi penugasannya.
+- [ ] QR dinamis diterbitkan, memiliki masa berlaku, dan dapat diperbarui.
+- [ ] Mahasiswa memindai QR pada tenant dan sesi yang sesuai.
+- [ ] Challenge individual hanya dapat digunakan sekali dan kedaluwarsa sesuai kebijakan.
+- [ ] Lokasi valid di dalam geofence diterima; lokasi di luar radius atau akurasi buruk ditolak.
+- [ ] Challenge milik mahasiswa lain, QR kedaluwarsa, sesi tertutup, membership tidak aktif, dan submission ganda ditolak.
+- [ ] Koordinat GPS mentah tidak disimpan pada AttendanceRecords.
+- [ ] Dosen hanya melihat laporan sesi pada offering yang ditugaskan.
+
+## 6. Materi, tugas, dan kuis
+- [ ] Dosen yang ditugaskan membuat dan memublikasikan materi/tugas/kuis.
+- [ ] Dosen yang tidak ditugaskan ditolak saat mengelola konten offering tersebut.
+- [ ] Mahasiswa hanya melihat konten yang dipublikasikan untuk offering yang diikutinya.
+- [ ] Pengumpulan tugas mengikuti jendela waktu, versi submission, dan aturan keterlambatan.
+- [ ] Dosen memberi nilai dan umpan balik; mahasiswa hanya melihat hasil miliknya.
+- [ ] Kuis menguji pilihan tunggal, pilihan ganda, jawaban singkat, dan esai.
+- [ ] Soal wajib divalidasi server; answer key tidak dikirim ke browser.
+- [ ] Skor objektif dihitung otomatis, esai menunggu pemeriksaan dosen, hasil dirilis setelah grading.
+- [ ] Attempt ganda, jawaban ganda, deadline terlewati, dan jumlah attempt maksimum diuji.
+
+## 7. Laporan akademik
+- [ ] Admin Kelas memfilter ringkasan menurut periode dan kelas.
+- [ ] Periksa jumlah mahasiswa aktif, dosen pada offering, mata kuliah, penawaran, sesi, dan catatan presensi.
+- [ ] Periksa rekap hadir/terlambat/izin dan rincian per sesi.
+- [ ] Dosen hanya menerima ringkasan untuk offering yang ditugaskan.
+- [ ] Dekan hanya melihat tenant fakultasnya; Rektorat/Admin Utama hanya pada institusinya.
+- [ ] Data kosong tidak dihitung sebagai ketidakhadiran; angka berasal dari record yang tersedia.
+
+## 8. Antarmuka dan aksesibilitas
+- [ ] Uji layout mobile 360–430 px dan desktop.
+- [ ] Uji navigasi per role, bottom navigation, tombol aksi utama, form, pesan error, dan keadaan data kosong.
+- [ ] Uji pencarian direktori dan filter laporan.
+- [ ] Uji refresh halaman, logout, sesi kedaluwarsa, dan credential-change-required.
+- [ ] Tombol tidak menampilkan status berhasil sebelum server mengonfirmasi.
+
+## 9. Kriteria lulus
+- Semua tes otomatis repository lulus.
+- Tidak ada akses lintas tenant/institusi/fakultas di luar scope.
+- Operasi sensitif memiliki audit dan aman terhadap retry.
+- Tidak ada secret, token, hash credential, atau koordinat GPS mentah bocor ke browser/log.
+- Alur akun, akademik, presensi, pembelajaran, kuis, dan laporan berhasil dari ujung ke ujung di lingkungan GAS non-produksi.
+- Kegagalan tidak meninggalkan data ganda atau status setengah jadi yang tidak dapat direkonsiliasi.
+
+## 10. Batas saat ini
+Login masih fail-closed sampai transport broker dan konfigurasi lingkungan disiapkan. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions hanya memvalidasi unit test, sintaks, dan kontrak statis; bukan pengganti pengujian terpadu runtime.
