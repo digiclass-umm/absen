@@ -19,6 +19,7 @@ function apiDispatch(request) {
       case "account.assignRole": return apiResponse_(true,assignUserRole_(payload,actor));
       case "account.setStatus": return apiResponse_(true,setManagedAccountStatus_(payload.userId,payload.status,actor,payload.institutionId,payload.reason));
       case "membership.review": return apiResponse_(true,reviewStudentMembership_(payload.requestId,payload.decision,payload.tenantId,actor,payload.note));
+      case "membership.list": return apiResponse_(true,listMembershipRequests_(payload.tenantId,actor));
       case "tenant.provision": return apiResponse_(true,provisionTenantForUser_(payload.requestId,session.userId));
       case "academic.create": return apiResponse_(true,tenantCreateRecord_(payload.tenantId,payload.sheetName,payload.record,actor));
       case "academic.update": return apiResponse_(true,tenantUpdateRecord_(payload.tenantId,payload.sheetName,payload.keyValue,payload.patch,actor));
