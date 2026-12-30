@@ -35,7 +35,7 @@ test("token QR bukan bukti presensi dan route penukaran terdaftar", () => {
   assert.match(attendance, /validation_method: "QR_CHALLENGE"/);
   assert.match(attendance, /function submitQrAttendance_\(/);
   const submit = attendance.slice(attendance.indexOf("function submitQrAttendance_"), attendance.indexOf("/** Lecturer-only attendance roster"));
-  assert.doesNotMatch(submit, /geofence|GPS|latitude|longitude|position/i);
+  assert.doesNotMatch(submit, /geofence|GPS|haversine|isValidCoordinate|position/i);
   assert.match(submit, /verifyAttendanceChallenge_\(db, sessionId, challengeToken, actor\.userId\)/);
   assert.match(submit, /ATTENDANCE_ALREADY_SUBMITTED/);
   assert.match(attendance, /function consumeAttendanceChallenge_/);
