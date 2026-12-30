@@ -170,6 +170,79 @@ const DigiClassApi = {
       if(role==="STUDENT") host.appendChild(makeCard("Aktivitas mahasiswa",makeEmpty("Periksa jadwal kuliah, materi, tugas, dan riwayat kehadiran melalui menu di bawah.")));
       if(role==="LECTURER") host.appendChild(makeCard("Aktivitas dosen",makeEmpty("Buka sesi perkuliahan dari menu Presensi untuk menerbitkan QR dinamis. Pantau rekap kehadiran melalui menu Laporan.")));
     }
+    if (state.activePage==="accounts" && role==="SUPER_ADMIN") renderAdminAccounts(host);
+    if (state.activePage==="tenants" && role==="SUPER_ADMIN") renderAdminTenants(host);
+    if (state.activePage==="members" && role==="CLASS_ADMIN") renderMembershipRequests(host);
+    if (state.activePage==="classes") renderAcademicWorkspace(host,role);
+    if (state.activePage==="attendance") {
+      if(role==="LECTURER") renderLecturerAttendance(host);
+      else if(role==="STUDENT") renderStudentAttendance(host);
+      else if(role==="CLASS_ADMIN") renderAttendanceReports(host);
+    }
+    if (state.activePage==="content" && (role==="LECTURER"||role==="STUDENT")) renderLearningContent(host);
+    if (state.activePage==="quizzes" && role==="STUDENT") renderStudentQuizzes(host);
+    if (state.activePage==="reports") {
+      if(role==="SUPER_ADMIN"||role==="RECTORATE"||role==="DEAN") renderScopedAttendanceOverview(host);
+      else renderAttendanceReports(host);
+    }
+    if (state.activePage==="security") host.appendChild(makeCard("Keamanan akun",makeEmpty("Pengelolaan sesi dan audit keamanan tersedia melalui layanan pusat. Fitur administrasi keamanan lanjutan menunggu konfigurasi autentikasi.")));
+  function renderAcademicWorkspace(host,role) {
+    if(!state.tenantId){host.appendChild(makeCard("Data akademik",makeEmpty("Ruang kelas digital belum terhubung dengan penugasan akun.")));return;}
+    const definitions={
+      AcademicPeriods:{label:"Periode akademik",fields:[["period_code","Kode periode"],["period_name","Nama periode"],["academic_year","Tahun akademik"],["semester_type","Jenis semester"],["start_date","Tanggal mulai","date"],["end_date","Tanggal selesai","date"],["registration_start","Awal registrasi","date"],["registration_end","Akhir registrasi","date"],["period_status","Status periode"]]},
+      ClassGroups:{label:"Rombongan belajar",fields:[["period_id","ID periode"],["group_code","Kode kelas"],["group_name","Nama kelas"],["study_level","Tingkat"],["capacity","Kapasitas","number"],["group_status","Status kelas"]]},
+      Courses:{label:"Mata kuliah",fields:[["course_code","Kode mata kuliah"],["course_name","Nama mata kuliah"],["credits","SKS","number"],["course_description","Deskripsi"],["course_status","Status mata kuliah"]]},
+      Rooms:{label:"Ruang kuliah",fields:[["room_code","Kode ruang"],["room_name","Nama ruang"],["room_type","Jenis ruang"],["building_name","Gedung"],["address_text","Alamat"],["latitude","Latitude","number"],["longitude","Longitude","number"],["geofence_radius_m","Radius geofence (meter)","number"],["location_accuracy_limit_m","Batas akurasi lokasi (meter)","number"],["meeting_url","Tautan pertemuan"],["room_status","Status ruang"]]},
+      CourseOfferings:{label:"Penawaran mata kuliah",fields:[["course_id","ID mata kuliah"],["period_id","ID periode"],["class_group_id","ID kelas"],["offering_code","Kode penawaran"],["offering_name","Nama penawaran"],["planned_meetings","Rencana pertemuan","number"],["offering_status","Status penawaran"]]},
+      TeachingAssignments:{label:"Penugasan dosen",fields:[["offering_id","ID penawaran"],["lecturer_user_id","ID pengguna dosen"],["assignment_role","Peran penugasan"],["assignment_status","Status penugasan"]]},
+      ClassSchedules:{label:"Jadwal kuliah",fields:[["offering_id","ID penawaran"],["room_id","ID ruang"],["day_of_week","Hari (1–7)","number"],["start_time_local","Jam mulai (HH:MM)"],["end_time_local","Jam selesai (HH:MM)"],["effective_from","Berlaku mulai","date"],["effective_until","Berlaku sampai","date"],["timezone","Zona waktu"],["schedule_status","Status jadwal"]]},
+      ClassSessions:{label:"Sesi perkuliahan",fields:[["offering_id","ID penawaran"],["schedule_id","ID jadwal"],["room_id","ID ruang"],["session_number","Pertemuan ke-","number"],["session_title","Judul pertemuan"],["planned_start_at","Waktu mulai (ISO)"],["session_status","Status sesi"]]}
+    };
+    const allowed=role==="CLASS_ADMIN"?["AcademicPeriods","ClassGroups","Courses","Rooms","CourseOfferings","TeachingAssignments","ClassSchedules","ClassSessions"]:["AcademicPeriods","ClassGroups","Courses","Rooms","CourseOfferings","ClassSchedules","ClassSessions"];
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Pengelolaan data akademik";
+    const selector=document.createElement("select");
+    allowed.forEach(function(key){const option=document.createElement("option");option.value=key;option.textContent=definitions[key].label;selector.appendChild(option);});
+    const form=document.createElement("form");form.className="credential-form";
+    const fields=document.createElement("div");fields.className="item-list";
+    const submit=document.createElement("button");submit.type="submit";submit.className="primary-button";submit.textContent="Simpan data akademik";
+    const refresh=document.createElement("button");refresh.type="button";refresh.className="secondary-button";refresh.textContent="Muat ulang daftar";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat data…"));
+    function renderFields(){
+      fields.replaceChildren();
+      definitions[selector.value].fields.forEach(function(spec){
+        const input=document.createElement("input");input.name=spec[0];input.type=spec[2]||"text";input.placeholder=spec[1];input.required=true;
+        if(spec[2]==="number")input.step="any";
+        fields.appendChild(input);
+      });
+    }
+    function loadRows(){
+      list.replaceChildren(makeEmpty("Memuat "+definitions[selector.value].label.toLowerCase()+"…"));
+      loadTenantList(selector.value).then(function(rows){
+        list.replaceChildren();
+        if(!rows.length)list.appendChild(makeEmpty("Belum ada data."));
+        rows.slice(0,60).forEach(function(row){
+          const key=Object.keys(row).find(function(k){return /_id$/.test(k);});
+          const title=row.course_name||row.group_name||row.period_name||row.room_name||row.offering_name||row.session_title||row.schedule_id||row[key]||"Data akademik";
+          const meta=[row.course_code||row.group_code||row.period_code||row.room_code||row.offering_code,row.course_status||row.group_status||row.period_status||row.room_status||row.offering_status||row.schedule_status||row.session_status].filter(Boolean).join(" • ");
+          list.appendChild(makeItem(title,meta||row[key]||"—"));
+        });
+      }).catch(function(err){list.replaceChildren(makeEmpty("Data tidak dapat dimuat: "+err.message));});
+    }
+    selector.addEventListener("change",function(){renderFields();loadRows();});
+    form.append(fields,submit);card.append(heading,selector,form,refresh,list);host.appendChild(card);
+    renderFields();loadRows();
+    refresh.addEventListener("click",loadRows);
+    form.addEventListener("submit",function(event){
+      event.preventDefault();submit.disabled=true;
+      const record={};definitions[selector.value].fields.forEach(function(spec){const input=form.elements[spec[0]];record[spec[0]]=spec[2]==="number"?Number(input.value):input.value.trim();});
+      api("academic.create",{tenantId:state.tenantId,sheetName:selector.value,record:record}).then(function(result){
+        if(!result||!result.success)throw new Error(result&&result.error||"ACADEMIC_CREATE_FAILED");
+        form.reset();window.alert("Data "+definitions[selector.value].label.toLowerCase()+" berhasil disimpan.");loadRows();
+      }).catch(function(err){window.alert("Data belum berhasil disimpan: "+err.message);}).finally(function(){submit.disabled=false;});
+    });
+  }
+
   function renderAdminAccounts(host) {
     const institutionId=selectedInstitution();
     if(!institutionId){host.appendChild(makeCard("Manajemen akun",makeEmpty("Scope institusi Admin Utama tidak ditemukan.")));return;}
