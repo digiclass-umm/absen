@@ -170,23 +170,25 @@ function ensureLecturerTenantRecord_(tenantId,userId,actor) {
   if(!tenant||tenant.tenant_status!=="active")throw new Error("ROLE_SCOPE_NOT_AVAILABLE");
   const db=getClassDatabaseForTenant_(tenantId);
   const lecturers=getRequiredSheet_(db,"Lecturers");
-  const existing=repositoryFindOne_(lecturers,"user_id",userId);
-  if(existing)return {lecturerRecordId:existing.lecturer_record_id,created:false};
-  const identifiers=mainRepositoryList_("UserIdentifiers",{user_id:userId,institution_id:tenant.institution_id,status:"active"},10);
-  const nidn=identifiers.find(function(x){return String(x.identifier_type).toUpperCase()==="NIDN";});
-  const fallback=identifiers.find(function(x){return x.is_primary===true;})||identifiers[0]||{};
-  const now=new Date().toISOString();
-  const row={
-    lecturer_record_id:Utilities.getUuid(),user_id:userId,membership_id:"",
-    lecturer_code:String(nidn?nidn.identifier_value:(fallback.identifier_value||userId)),
-    home_unit_id:tenant.organizational_unit_id||"",lecturer_status:"active",profile_version:1,
-    created_at:now,updated_at:now
-  };
-  repositoryWithLock_(function(){
-    const current=repositoryFindOne_(lecturers,"user_id",userId);
-    if(!current)repositoryAppend_(lecturers,row);
-  });
-  const saved=repositoryFindOne_(lecturers,"user_id",userId);
+  let saved=repositoryFindOne_(lecturers,"user_id",userId);
+  const created=!saved;
+  if(!saved){
+    const identifiers=mainRepositoryList_("UserIdentifiers",{user_id:userId,institution_id:tenant.institution_id,status:"active"},10);
+    const nidn=identifiers.find(function(x){return String(x.identifier_type).toUpperCase()==="NIDN";});
+    const fallback=identifiers.find(function(x){return x.is_primary===true;})||identifiers[0]||{};
+    const now=new Date().toISOString();
+    const row={
+      lecturer_record_id:Utilities.getUuid(),user_id:userId,membership_id:"",
+      lecturer_code:String(nidn?nidn.identifier_value:(fallback.identifier_value||userId)),
+      home_unit_id:tenant.organizational_unit_id||"",lecturer_status:"active",profile_version:1,
+      created_at:now,updated_at:now
+    };
+    repositoryWithLock_(function(){
+      const current=repositoryFindOne_(lecturers,"user_id",userId);
+      if(!current)repositoryAppend_(lecturers,row);
+    });
+    saved=repositoryFindOne_(lecturers,"user_id",userId);
+  }
   const affiliation=mainRepositoryList_("LecturerAffiliations",{user_id:userId,tenant_id:tenantId,status:"active"},2);
   if(!affiliation.length){
     mainRepositoryInsertBatchIfUnique_("LecturerAffiliations",{user_id:userId,tenant_id:tenantId,status:"active"},[{
@@ -198,7 +200,7 @@ function ensureLecturerTenantRecord_(tenantId,userId,actor) {
       }
     }]);
   }
-  return {lecturerRecordId:saved&&saved.lecturer_record_id,created:true};
+  return {lecturerRecordId:saved&&saved.lecturer_record_id,created:created};
 }
 
 function resolveRoleAssignmentScope_(scopeType, scopeId) {
