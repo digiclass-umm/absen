@@ -431,50 +431,52 @@ function sendAcademicCalendarReminders_() {
   const tomorrow=Utilities.formatDate(tomorrowDate,"Asia/Jayapura","yyyy-MM-dd");
   const userProperties=PropertiesService.getUserProperties();
   let tenantIds=[];try{tenantIds=JSON.parse(userProperties.getProperty("DIGICLASS_CALENDAR_REMINDER_TENANTS")||"[]");}catch(ignore){tenantIds=[];}
-  if(!Array.isArray(tenantIds)||!tenantIds.length)return {tenants:0,events:0,sent:0,skipped:0,failed:0};
+  if(!Array.isArray(tenantIds)||!tenantIds.length)return {tenants:0,events:0,holidays:0,sent:0,skipped:0,failed:0};
   const tenants=mainRepositoryList_("TenantDirectory",{tenant_status:"active"},5000).filter(function(t){return tenantIds.indexOf(String(t.tenant_id))>=0;});
-  const summary={tenants:0,events:0,sent:0,skipped:0,failed:0};
+  const summary={tenants:0,events:0,holidays:0,sent:0,skipped:0,failed:0};
   tenants.forEach(function(tenant){
-    const tenantId=String(tenant.tenant_id||"");
-    if(!tenantId)return;
-    let db;
-    try{db=getClassDatabaseForTenant_(tenantId);}catch(ignore){summary.skipped++;return;}
-    const eventSheet=db.getSheetByName("AcademicEvents"),logSheet=db.getSheetByName("AcademicEventReminders");
-    if(!eventSheet||!logSheet)return;
+    const tenantId=String(tenant.tenant_id||"");if(!tenantId)return;
+    let db;try{db=getClassDatabaseForTenant_(tenantId);}catch(ignore){summary.skipped++;return;}
+    const eventSheet=db.getSheetByName("AcademicEvents"),holidaySheet=db.getSheetByName("AcademicHolidays"),logSheet=db.getSheetByName("AcademicEventReminders");
+    if(!eventSheet||!holidaySheet||!logSheet)return;
     summary.tenants++;
-    const events=repositoryList_(eventSheet,{publication_status:"published"},1000).filter(function(event){
-      return String(event.start_date||"").slice(0,10)===tomorrow;
-    });
-    events.forEach(function(event){
-      summary.events++;
-      const recipients=getAcademicEventReminderRecipients_(tenantId,event);
-      recipients.forEach(function(user){
-        const email=String(user.primary_email||"").trim();
-        if(!email||!user.email_verified_at||user.account_status!=="active"){summary.skipped++;return;}
-        try{
-          const sent=repositoryWithLock_(function(){
-            const exists=repositoryList_(logSheet,{event_id:event.event_id,user_id:user.user_id,reminder_date:tomorrow,delivery_status:"sent"},1);
-            if(exists.length)return false;
-            const dateLabel=Utilities.formatDate(new Date(tomorrow+"T12:00:00+09:00"),"Asia/Jayapura","dd MMMM yyyy");
-            const time=event.all_day==="true"||event.all_day===true?"Sepanjang hari":(event.start_time_local||"")+(event.end_time_local?"–"+event.end_time_local:"")+" WIT";
-            const subject="Pengingat DIGICLASS: "+String(event.title||"Kegiatan akademik");
-            const body="Halo "+String(user.preferred_name||user.full_name||"Pengguna DIGICLASS")+",\n\n"+
-              "Ini pengingat bahwa kegiatan akademik berikut akan berlangsung besok.\n\n"+
-              "Kegiatan: "+String(event.title||"")+
-              "\nTanggal: "+dateLabel+" (WIT)\nWaktu: "+time+
-              (event.description?"\nKeterangan: "+String(event.description):"")+
-              "\n\nSalam,\nDIGICLASS UMM";
-            MailApp.sendEmail(email,subject,body);
-            repositoryAppend_(logSheet,{reminder_id:Utilities.getUuid(),event_id:event.event_id,user_id:user.user_id,
-              reminder_date:tomorrow,sent_at:new Date().toISOString(),delivery_status:"sent",recipient_email:email});
-            return true;
-          });
-          if(sent)summary.sent++;else summary.skipped++;
-        }catch(error){summary.failed++;}
-      });
-    });
+    repositoryList_(eventSheet,{publication_status:"published"},1000).filter(function(x){return String(x.start_date||"").slice(0,10)===tomorrow;})
+      .forEach(function(record){summary.events++;deliverAcademicCalendarReminder_(tenantId,record,"event",record.event_id,tomorrow,logSheet,summary);});
+    repositoryList_(holidaySheet,{publication_status:"published"},1000).filter(function(x){return String(x.start_date||"").slice(0,10)===tomorrow;})
+      .forEach(function(record){summary.holidays++;deliverAcademicCalendarReminder_(tenantId,record,"holiday",record.holiday_id,tomorrow,logSheet,summary);});
   });
   return summary;
+}
+
+function deliverAcademicCalendarReminder_(tenantId,record,recordType,recordId,reminderDate,logSheet,summary) {
+  const recipients=getAcademicEventReminderRecipients_(tenantId,record);
+  recipients.forEach(function(user){
+    const email=String(user.primary_email||"").trim();
+    if(!email||!user.email_verified_at||user.account_status!=="active"){summary.skipped++;return;}
+    try{
+      const sent=repositoryWithLock_(function(){
+        const exists=repositoryList_(logSheet,{record_type:recordType,record_id:recordId,user_id:user.user_id,
+          reminder_date:reminderDate,delivery_status:"sent"},1);
+        if(exists.length)return false;
+        const dateLabel=Utilities.formatDate(new Date(reminderDate+"T12:00:00+09:00"),"Asia/Jayapura","dd MMMM yyyy");
+        const allDay=recordType==="holiday"||record.all_day==="true"||record.all_day===true;
+        const time=allDay?"Sepanjang hari":(record.start_time_local||"")+(record.end_time_local?"–"+record.end_time_local:"")+" WIT";
+        const title=String(record.title||record.name||"Kegiatan akademik");
+        const subject="Pengingat DIGICLASS: "+(recordType==="holiday"?"Hari libur - ":"")+title;
+        const body="Halo "+String(user.preferred_name||user.full_name||"Pengguna DIGICLASS")+",\n\n"+
+          "Ini pengingat bahwa "+(recordType==="holiday"?"hari libur":"kegiatan akademik")+" berikut akan berlangsung besok.\n\n"+
+          (recordType==="holiday"?"Hari libur: ":"Kegiatan: ")+title+
+          "\nTanggal: "+dateLabel+" (WIT)\nWaktu: "+time+
+          (record.description?"\nKeterangan: "+String(record.description):"")+
+          "\n\nSalam,\nDIGICLASS UMM";
+        MailApp.sendEmail(email,subject,body);
+        repositoryAppend_(logSheet,{reminder_id:Utilities.getUuid(),record_type:recordType,record_id:recordId,
+          user_id:user.user_id,reminder_date:reminderDate,sent_at:new Date().toISOString(),delivery_status:"sent"});
+        return true;
+      });
+      if(sent)summary.sent++;else summary.skipped++;
+    }catch(error){summary.failed++;}
+  });
 }
 
 function getAcademicEventReminderRecipients_(tenantId,event) {
