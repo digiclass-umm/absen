@@ -114,7 +114,10 @@ function assignUserRole_(input, actor) {
     assignment_status: "active"
   }, 2);
   if (existing.length > 1) throw new Error("DUPLICATE_ROLE_ASSIGNMENT");
-  if (existing.length === 1) return { assignmentId: existing[0].assignment_id, alreadyAssigned: true };
+  if (existing.length === 1) {
+    if(roleCode==="LECTURER") ensureLecturerTenantRecord_(scopeId,input.userId,actor);
+    return { assignmentId: existing[0].assignment_id, alreadyAssigned: true };
+  }
 
   const now = new Date().toISOString();
   const validFrom = input.validFrom ? new Date(input.validFrom) : new Date(now);
@@ -157,7 +160,45 @@ function assignUserRole_(input, actor) {
     outcome: "success",
     detail: { roleCode: roleCode, scopeType: scopeType, scopeId: scopeId }
   });
+  if(roleCode==="LECTURER") ensureLecturerTenantRecord_(scopeId,input.userId,actor);
   return { assignmentId: assignment.assignment_id, alreadyAssigned: false };
+}
+
+/** Idempotently creates the tenant-side lecturer record needed by teaching assignments. */
+function ensureLecturerTenantRecord_(tenantId,userId,actor) {
+  const tenant=mainRepositoryFind_("TenantDirectory","tenant_id",tenantId);
+  if(!tenant||tenant.tenant_status!=="active")throw new Error("ROLE_SCOPE_NOT_AVAILABLE");
+  const db=getClassDatabaseForTenant_(tenantId);
+  const lecturers=getRequiredSheet_(db,"Lecturers");
+  const existing=repositoryFindOne_(lecturers,"user_id",userId);
+  if(existing)return {lecturerRecordId:existing.lecturer_record_id,created:false};
+  const identifiers=mainRepositoryList_("UserIdentifiers",{user_id:userId,institution_id:tenant.institution_id,status:"active"},10);
+  const nidn=identifiers.find(function(x){return String(x.identifier_type).toUpperCase()==="NIDN";});
+  const fallback=identifiers.find(function(x){return x.is_primary===true;})||identifiers[0]||{};
+  const now=new Date().toISOString();
+  const row={
+    lecturer_record_id:Utilities.getUuid(),user_id:userId,membership_id:"",
+    lecturer_code:String(nidn?nidn.identifier_value:(fallback.identifier_value||userId)),
+    home_unit_id:tenant.organizational_unit_id||"",lecturer_status:"active",profile_version:1,
+    created_at:now,updated_at:now
+  };
+  repositoryWithLock_(function(){
+    const current=repositoryFindOne_(lecturers,"user_id",userId);
+    if(!current)repositoryAppend_(lecturers,row);
+  });
+  const saved=repositoryFindOne_(lecturers,"user_id",userId);
+  const affiliation=mainRepositoryList_("LecturerAffiliations",{user_id:userId,tenant_id:tenantId,status:"active"},2);
+  if(!affiliation.length){
+    mainRepositoryInsertBatchIfUnique_("LecturerAffiliations",{user_id:userId,tenant_id:tenantId,status:"active"},[{
+      sheetName:"LecturerAffiliations",record:{
+        affiliation_id:Utilities.getUuid(),user_id:userId,institution_id:tenant.institution_id,
+        organizational_unit_id:tenant.organizational_unit_id||"",tenant_id:tenantId,
+        affiliation_type:"teaching",status:"active",valid_from:now,valid_until:"",
+        assigned_by:actor.userId||actor.user_id,created_at:now,updated_at:now
+      }
+    }]);
+  }
+  return {lecturerRecordId:saved&&saved.lecturer_record_id,created:true};
 }
 
 function resolveRoleAssignmentScope_(scopeType, scopeId) {
