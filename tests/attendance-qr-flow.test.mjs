@@ -90,3 +90,14 @@ test("Pembaruan QR dosen menggunakan satu panel aktif dan hanya refresh di halam
   assert.match(body, /card\.classList\.add\("qr-session-card"\)/);
   assert.match(body, /state\.activePage==="attendance"&&activeRole\(\)==="LECTURER"/);
 });
+
+test("pembukaan sesi dan pengiriman presensi tidak memicu notifikasi", () => {
+  const openStart = attendance.indexOf("function openAttendanceSession_");
+  const openEnd = attendance.indexOf("\nfunction ", openStart + 10);
+  const openBody = attendance.slice(openStart, openEnd);
+  const submitStart = attendance.indexOf("function submitQrAttendance_");
+  const submitEnd = attendance.indexOf("/** Lecturer-only attendance roster", submitStart);
+  const submitBody = attendance.slice(submitStart, submitEnd);
+  assert.doesNotMatch(openBody,/notification|sendNotification|dispatchNotification/i);
+  assert.doesNotMatch(submitBody,/notification|sendNotification|dispatchNotification/i);
+});
