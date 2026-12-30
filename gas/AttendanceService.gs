@@ -317,5 +317,24 @@ function exchangeAttendanceQrChallenge_(tenantId, sessionId, actor, qrToken) {
   });
   if (shared.length !== 1) throw new Error("CHALLENGE_INVALID");
 
+  // Atomically reserve one use of the shared QR. This enforces max_uses
+  // even when many exchange requests arrive concurrently.
+  const sharedChallenge = shared[0];
+  repositoryWithLock_(function() {
+    const challenges = getRequiredSheet_(db, "AttendanceChallenges");
+    const current = repositoryFindOne_(challenges, "challenge_id", sharedChallenge.challenge_id);
+    if (!current || current.challenge_status !== "active" ||
+        current.challenge_hash !== qrHash ||
+        Date.parse(current.expires_at) <= Date.now() ||
+        Number(current.use_count) >= Number(current.max_uses)) {
+      throw new Error("CHALLENGE_INVALID");
+    }
+    const nextUseCount = Number(current.use_count) + 1;
+    repositoryUpdateByKey_(challenges, "challenge_id", current.challenge_id, {
+      use_count: nextUseCount,
+      challenge_status: nextUseCount >= Number(current.max_uses) ? "consumed" : "active"
+    });
+  });
+
   return issueAttendanceChallenge_(tenantId, sessionId, actor);
 }
