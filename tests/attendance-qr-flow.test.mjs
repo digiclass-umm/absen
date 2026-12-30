@@ -29,14 +29,14 @@ test("QR bersama hanya dapat ditukar oleh mahasiswa aktif yang memenuhi kelas se
 });
 
 test("token QR bukan bukti presensi dan route penukaran terdaftar", () => {
-  assert.match(router, /case "attendance\\.qrChallenge"/);
-  assert.match(router, /case "attendance\\.exchangeQr"/);
-  assert.match(router, /case "attendance\\.submit".*submitQrAttendance_/);
+  assert.match(router, /case "attendance\.qrChallenge"/);
+  assert.match(router, /case "attendance\.exchangeQr"/);
+  assert.match(router, /case "attendance\.submit".*submitQrAttendance_/);
   assert.match(attendance, /validation_method: "QR_CHALLENGE"/);
-  assert.match(attendance, /function submitQrAttendance_\\(/);
+  assert.match(attendance, /function submitQrAttendance_\(/);
   const submit = attendance.slice(attendance.indexOf("function submitQrAttendance_"), attendance.indexOf("/** Lecturer-only attendance roster"));
   assert.doesNotMatch(submit, /geofence|GPS|latitude|longitude|position/i);
-  assert.match(submit, /verifyAttendanceChallenge_\\(db, sessionId, challengeToken, actor\\.userId\\)/);
+  assert.match(submit, /verifyAttendanceChallenge_\(db, sessionId, challengeToken, actor\.userId\)/);
   assert.match(submit, /ATTENDANCE_ALREADY_SUBMITTED/);
   assert.match(attendance, /function consumeAttendanceChallenge_/);
 });
@@ -69,9 +69,10 @@ test("QR kamera memakai pertukaran token mahasiswa tanpa meminta geolocation", (
   const body = client.slice(start, end);
   assert.match(body, /attendance\.exchangeQr/);
   assert.match(body, /attendance\.submit/);
-  assert.match(body, /navigator\.geolocation\.getCurrentPosition/);
+  assert.doesNotMatch(body, /navigator\.geolocation/);
   assert.match(body, /challengeToken:r\.data\.challengeToken/);
   assert.match(body, /tenantId:state\.tenantId/);
+  assert.doesNotMatch(body, /position:/);
 });
 
 
