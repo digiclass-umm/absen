@@ -32,9 +32,13 @@ test('login remains fail-closed while backend transport is disabled', () => {
   assert.match(script, /Login belum diaktifkan oleh backend/);
 });
 
-test('workspace includes responsive navigation and dashboard containers', () => {
+test('workspace uses dark glassmorphism and mobile-first bottom navigation', () => {
+  assert.match(styles, /color-scheme:dark/);
+  assert.match(styles, /backdrop-filter:blur/);
+  assert.match(styles, /linear-gradient\(145deg,rgba\(30,57,88/);
+  assert.match(styles, /position:fixed/);
+  assert.match(styles, /bottom:0/);
+  assert.match(styles, /@media\(max-width:700px\)/);
   assert.match(html, /id="mainNav"/);
   assert.match(html, /id="dashboardContent"/);
-  assert.match(styles, /@media\(max-width:800px\)/);
-  assert.match(styles, /@media\(max-width:480px\)/);
 });
