@@ -1244,11 +1244,43 @@ const DigiClassApi = {
   function renderLecturerAttendance(host) {
     const card=document.createElement("section");card.className="content-card";const h=document.createElement("h2");h.textContent="Sesi perkuliahan";card.appendChild(h);
     const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat sesi perkuliahan…"));card.appendChild(list);host.appendChild(card);
-    loadTenantList("ClassSessions").then(function(rows){list.replaceChildren();const available=rows.filter(function(row){return ["scheduled","planned","open"].indexOf(String(row.session_status||"").toLowerCase())>=0;});
-      if(!available.length){list.appendChild(makeEmpty("Belum ada sesi terjadwal. Buat sesi melalui pengelolaan akademik."));return;}
-      available.slice(0,20).forEach(function(session){const item=document.createElement("div");item.className="data-item";const left=document.createElement("div"),title=document.createElement("strong"),small=document.createElement("small");title.textContent=session.session_title||session.session_id;small.textContent="Status: "+(session.session_status||"—");left.append(title,small);
-        item.append(left,actionButton(session.session_status==="open"?"Perbarui QR":"Buka sesi & buat QR",function(){startLecturerQr(session);},"secondary-button"));list.appendChild(item);});
+    loadTenantList("ClassSessions").then(function(rows){list.replaceChildren();const available=rows.filter(function(row){return ["scheduled","planned","open","closed","completed","finished"].indexOf(String(row.session_status||"").toLowerCase())>=0;});
+      if(!available.length){list.appendChild(makeEmpty("Belum ada sesi perkuliahan."));return;}
+      available.slice(0,30).forEach(function(session){const item=document.createElement("div");item.className="data-item";const left=document.createElement("div"),title=document.createElement("strong"),small=document.createElement("small");title.textContent=session.session_title||session.session_id;small.textContent="Status: "+(session.session_status||"—");left.append(title,small);
+        const actions=[];
+        if(["scheduled","planned","open"].indexOf(String(session.session_status||"").toLowerCase())>=0)actions.push(actionButton(session.session_status==="open"?"Perbarui QR":"Buka sesi & buat QR",function(){startLecturerQr(session);},"secondary-button"));
+        actions.push(actionButton("Lihat rekap presensi",function(){renderLecturerSessionReport(host,session);},"secondary-button"));
+        item.append(left);actions.forEach(function(button){item.appendChild(button);});list.appendChild(item);});
     }).catch(function(){list.replaceChildren(makeEmpty("Sesi tidak dapat dimuat. Periksa akses tenant."));});
+  }
+  function renderLecturerSessionReport(host,session) {
+    const previous=host.querySelector(".lecturer-attendance-report");if(previous)previous.remove();
+    const card=document.createElement("section");card.className="content-card lecturer-attendance-report";
+    const heading=document.createElement("h2");heading.textContent="Rekap presensi · "+(session.session_title||session.session_id);
+    const body=document.createElement("div");body.className="item-list";body.appendChild(makeEmpty("Memuat daftar mahasiswa dan rekap presensi…"));
+    card.append(heading,body);host.appendChild(card);
+    api("attendance.lecturerReport",{tenantId:state.tenantId,sessionId:session.session_id}).then(function(result){
+      if(!result||!result.success||!result.data)throw new Error(result&&result.error||"ATTENDANCE_REPORT_UNAVAILABLE");
+      const data=result.data,summary=data.summary||{};
+      body.replaceChildren();
+      const metrics=document.createElement("div");metrics.className="stats-grid";
+      [["Jumlah kehadiran",summary.present||0],["Izin/Sakit",summary.excused||0],["Tanpa keterangan",summary.unexcused||0],["Total mahasiswa",summary.total||0]].forEach(function(pair){
+        const metric=document.createElement("div");metric.className="stat-card";
+        const value=document.createElement("strong"),label=document.createElement("small");
+        value.textContent=String(pair[1]);label.textContent=pair[0];metric.append(value,label);metrics.appendChild(metric);
+      });
+      body.appendChild(metrics);
+      const rosterTitle=document.createElement("h3");rosterTitle.textContent="Daftar mahasiswa";body.appendChild(rosterTitle);
+      const roster=Array.isArray(data.students)?data.students:[];
+      if(!roster.length){body.appendChild(makeEmpty("Belum ada mahasiswa aktif pada kelas ini."));return;}
+      roster.forEach(function(student){
+        const number=student.studentNumber?" ("+student.studentNumber+")":"";
+        const detail=(student.statusLabel||"Tanpa Keterangan")+(student.submittedAt?" · "+formatWitTime(student.submittedAt):"");
+        body.appendChild(makeItem((student.studentName||"Mahasiswa")+number,detail));
+      });
+    }).catch(function(error){body.replaceChildren(makeEmpty("Rekap presensi tidak dapat dimuat: "+error.message));});
+    card.appendChild(actionButton("Tutup rekap",function(){card.remove();},"secondary-button"));
+    card.scrollIntoView({behavior:"smooth",block:"start"});
   }
   function startLecturerQr(session) {
     if(state.qrRefreshTimer){clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;}
