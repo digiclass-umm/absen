@@ -30,6 +30,8 @@ function apiDispatch(request) {
       case "academic.update": return apiResponse_(true,tenantUpdateRecord_(payload.tenantId,payload.sheetName,payload.keyValue,payload.patch,actor));
       case "academic.list": return apiResponse_(true,tenantListRecords_(payload.tenantId,payload.sheetName,payload.filters,actor,undefined,payload.limit));
       case "academic.calendar": return apiResponse_(true,getAcademicCalendar_(payload.tenantId,payload.filters,actor));
+      case "notification.list": return apiResponse_(true,listMyNotifications_(payload.tenantId,actor));
+      case "notification.read": return apiResponse_(true,markMyNotificationRead_(payload.tenantId,payload.notificationId,actor));
       case "academic.calendar.initialize": return apiResponse_(true,initializeAcademicCalendarSchema_(payload.tenantId,actor));
       case "academic.calendar.create": return apiResponse_(true,createAcademicCalendarRecord_(payload.tenantId,payload.recordType,payload.record,actor));
       case "academic.calendar.update": return apiResponse_(true,updateAcademicCalendarRecord_(payload.tenantId,payload.recordType,payload.keyValue,payload.patch,actor));
