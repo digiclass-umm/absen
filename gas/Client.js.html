@@ -971,7 +971,7 @@ const DigiClassApi = {
     }
     status.textContent="Meminta akses kamera…";
     navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false}).then(function(stream){
-      if(state.activePage!=="attendance"||activeRole()!=="STUDENT"){stream.getTracks().forEach(function(track){track.stop();});return;}
+      if(state.activePage!=="attendance"||activeRole()!=="STUDENT"||!video.isConnected){stream.getTracks().forEach(function(track){track.stop();});return;}
       state.qrCameraStream=stream;state.qrCameraVideo=video;state.qrCameraScanning=true;
       video.srcObject=stream;video.hidden=false;
       return video.play().then(function(){
