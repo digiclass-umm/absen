@@ -19,14 +19,15 @@ const DigiClassApi = {
   };
   const NAVIGATION = {
     SUPER_ADMIN: [["home","Beranda"],["accounts","Manajemen akun"],["tenants","Data kelas"],["reports","Laporan"],["security","Keamanan"]],
-    CLASS_ADMIN: [["home","Beranda"],["members","Persetujuan mahasiswa"],["directory","Direktori"],["classes","Kelas & jadwal"],["reports","Laporan"]],
-    LECTURER: [["home","Beranda"],["classes","Kelas mengajar"],["attendance","Presensi"],["content","Materi & tugas"],["quizzes","Kuis"],["reports","Laporan"]],
-    STUDENT: [["home","Beranda"],["classes","Jadwal kuliah"],["attendance","Presensi saya"],["content","Materi & tugas"],["quizzes","Kuis"]],
+    CLASS_ADMIN: [["home","Beranda"],["notifications","Notifikasi"],["members","Persetujuan mahasiswa"],["directory","Direktori"],["classes","Kelas & jadwal"],["reports","Laporan"]],
+    LECTURER: [["home","Beranda"],["notifications","Notifikasi"],["classes","Kelas mengajar"],["attendance","Presensi"],["content","Materi & tugas"],["quizzes","Kuis"],["reports","Laporan"]],
+    STUDENT: [["home","Beranda"],["notifications","Notifikasi"],["classes","Jadwal kuliah"],["attendance","Presensi saya"],["content","Materi & tugas"],["quizzes","Kuis"]],
     RECTORATE: [["home","Ringkasan institusi"],["reports","Laporan institusi"]],
     DEAN: [["home","Ringkasan fakultas"],["classes","Kelas fakultas"],["reports","Laporan fakultas"]]
   };
   const PAGE_COPY = {
     home:["RINGKASAN","Beranda","Ringkasan aktivitas dan informasi akademik."],
+    notifications:["INFORMASI","Notifikasi","Pemberitahuan akademik dan aktivitas pembelajaran."],
     accounts:["ADMINISTRASI","Manajemen akun","Pengelolaan akun dan kewenangan pengguna."],
     tenants:["ADMINISTRASI","Data kelas","Ruang kelas digital dan status tenant."],
     members:["KEANGGOTAAN","Persetujuan mahasiswa","Tinjau permohonan keanggotaan mahasiswa."],
@@ -206,6 +207,42 @@ const DigiClassApi = {
     });
     host.appendChild(grid);
   }
+  function renderNotifications(host) {
+    if(!state.tenantId){host.appendChild(makeCard("Notifikasi",makeEmpty("Ruang kelas belum dipilih.")));return;}
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Kotak notifikasi";
+    const refresh=actionButton("Muat ulang",load,"secondary-button");
+    const list=document.createElement("div");list.className="item-list";
+    card.append(heading,refresh,list);host.appendChild(card);
+    function load(){
+      list.replaceChildren(makeEmpty("Memuat notifikasi..."));
+      api("notification.list",{tenantId:state.tenantId}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"Gagal memuat notifikasi");
+        list.replaceChildren();
+        if(!r.data.length){list.appendChild(makeEmpty("Belum ada notifikasi baru."));return;}
+        r.data.forEach(function(item){
+          const row=document.createElement("article");row.className="list-item notification-item"+(item.readAt?"":" notification-unread");
+          const title=document.createElement("strong");title.textContent=item.title;
+          const message=document.createElement("p");message.textContent=item.message;
+          const meta=document.createElement("small");meta.textContent=formatWitDateTime(item.createdAt,true)+(item.readAt?" · Sudah dibaca":" · Belum dibaca");
+          row.append(title,message,meta);
+          if(!item.readAt){
+            const read=actionButton("Tandai dibaca",function(){
+              read.disabled=true;
+              api("notification.read",{tenantId:state.tenantId,notificationId:item.id}).then(function(x){
+                if(!x||!x.success)throw new Error(x&&x.error||"Gagal memperbarui notifikasi");
+                load();
+              }).catch(function(e){read.disabled=false;window.alert(e.message);});
+            },"secondary-button");
+            row.appendChild(read);
+          }
+          list.appendChild(row);
+        });
+      }).catch(function(e){list.replaceChildren(makeEmpty("Notifikasi tidak dapat dimuat: "+e.message));});
+    }
+    load();
+  }
+
   function renderPage() {
     stopQrCamera();
     const copy=PAGE_COPY[state.activePage] || PAGE_COPY.home;
@@ -227,6 +264,7 @@ const DigiClassApi = {
       if(action) host.appendChild(action);
       renderRoleOverview(role,host);
     }
+    if (state.activePage==="notifications") renderNotifications(host);
     if (state.activePage==="accounts" && role==="SUPER_ADMIN") renderAdminAccounts(host);
     if (state.activePage==="tenants" && role==="SUPER_ADMIN") renderAdminTenants(host);
     if (state.activePage==="members" && role==="CLASS_ADMIN") renderMembershipRequests(host);
