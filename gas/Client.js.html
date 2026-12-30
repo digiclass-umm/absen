@@ -337,7 +337,7 @@ const DigiClassApi = {
     function localDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 
     function fromDate(year,month){return year+"-"+String(month+1).padStart(2,"0")+"-01";}
-    function toDate(year,month){return year+"-"+String(new Date(year,month+1,0).getDate()).padStart(2,"0")+"-"+String(month+1).padStart(2,"0");}
+    function toDate(year,month){return year+"-"+String(month+1).padStart(2,"0")+"-"+String(new Date(year,month+1,0).getDate()).padStart(2,"0");}
     function shiftDate(date,days){const p=date.split("-").map(Number),d=new Date(p[0],p[1]-1,p[2]+days);return localDate(d);}
     function dateInWit(iso){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jayapura",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(iso));return p.find(x=>x.type==="year").value+"-"+p.find(x=>x.type==="month").value+"-"+p.find(x=>x.type==="day").value;}
     function load(){
@@ -393,7 +393,7 @@ const DigiClassApi = {
         const date=localDate(new Date(year,month,day)),items=byDate[date]||[];
         const cell=document.createElement("button");cell.type="button";cell.className="calendar-day"+(selectedDate===date?" calendar-day-selected":"");
         const number=document.createElement("strong");number.textContent=String(day);cell.appendChild(number);
-        if(items.length){const count=document.createElement("small");count.textContent=items.length+" sesi";cell.appendChild(count);}
+        if(items.length){const count=document.createElement("small");count.textContent=items.length+" agenda";cell.appendChild(count);}
         cell.addEventListener("click",function(){selectedDate=date;draw();});
         grid.appendChild(cell);
       }
