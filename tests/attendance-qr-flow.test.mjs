@@ -68,3 +68,13 @@ test("QR kamera tetap memakai pertukaran token mahasiswa dan validasi GPS server
   assert.match(body, /challengeToken:r\.data\.challengeToken/);
   assert.match(body, /tenantId:state\.tenantId/);
 });
+
+
+test("Pembaruan QR dosen menggunakan satu panel aktif dan hanya refresh di halaman presensi", () => {
+  const start = client.indexOf("function startLecturerQr");
+  const end = client.indexOf("function renderStudentAttendance", start);
+  const body = client.slice(start, end);
+  assert.match(body, /querySelector\("\.qr-session-card"\)/);
+  assert.match(body, /card\.classList\.add\("qr-session-card"\)/);
+  assert.match(body, /state\.activePage==="attendance"&&activeRole\(\)==="LECTURER"/);
+});
