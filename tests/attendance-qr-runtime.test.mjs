@@ -147,6 +147,24 @@ test("runtime QR: dosen menerbitkan QR, mahasiswa menukar token dan presensi sat
   );
 });
 
+test("runtime QR: token dari satu tenant tidak dapat ditukar atau dikirim pada tenant lain", () => {
+  const {api,dbA,dbB} = harness();
+  const issued = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
+
+  assert.throws(
+    () => api.exchangeAttendanceQrChallenge_("tenant-b","session-1",student,issued.qrToken),
+    /CHALLENGE_INVALID/
+  );
+
+  const individual = api.exchangeAttendanceQrChallenge_("tenant-a","session-1",student,issued.qrToken);
+  assert.throws(
+    () => api.submitQrAttendance_("tenant-b","session-1",student,individual.challengeToken),
+    /CHALLENGE_INVALID/
+  );
+  assert.equal(dbA.sheets.AttendanceRecords.rows().length,0);
+  assert.equal(dbB.sheets.AttendanceRecords.rows().length,0);
+});
+
 test("runtime QR: QR terbaru menggantikan token bersama sebelumnya", () => {
   const {api,dbA} = harness();
   const first = api.issueAttendanceQrChallenge_("tenant-a","session-1",lecturer);
