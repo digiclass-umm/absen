@@ -27,6 +27,9 @@ test("Admin Utama API routes and UI connect account and tenant management", () =
   assert.match(client, /function renderAdminAccounts\(host\)/);
   assert.match(client, /api\("account\.create"/);
   assert.match(client, /api\("account\.assignRole"/);
+  assert.match(client, /let pendingCreatedUserId=""/);
+  assert.match(client, /penetapan peran belum selesai/);
+
   assert.match(client, /api\("account\.list"/);
   assert.match(client, /function renderAdminTenants\(host\)/);
   assert.match(client, /api\("tenant\.list"/);
