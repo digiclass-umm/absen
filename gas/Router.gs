@@ -29,7 +29,7 @@ function apiDispatch(request) {
       case "tenant.accessible": return apiResponse_(true,listAccessibleTenants_(actor));
       case "tenant.listRequests": return apiResponse_(true,listTenantRequests_(payload.institutionId,actor));
       case "tenant.review": return apiResponse_(true,reviewTenantRequest_(payload.requestId,payload.decision,payload.note,actor,payload.institutionId));
-      case "tenant.provision": return apiResponse_(true,provisionTenantForUser_(payload.requestId,session.userId));
+      case "tenant.provision": return apiResponse_(true,provisionTenantForUser_(payload.requestId,actor));
       case "academic.create": return apiResponse_(true,tenantCreateRecord_(payload.tenantId,payload.sheetName,payload.record,actor));
       case "academic.update": return apiResponse_(true,tenantUpdateRecord_(payload.tenantId,payload.sheetName,payload.keyValue,payload.patch,actor));
       case "academic.list": return apiResponse_(true,tenantListRecords_(payload.tenantId,payload.sheetName,payload.filters,actor,undefined,payload.limit));
