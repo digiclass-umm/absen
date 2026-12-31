@@ -38,7 +38,10 @@ const sandbox = {
     }
     if (sheet === 'RoleAssignments' && key === 'assignment_id' && value === 'assignment-one') return assignment;
     if (sheet === 'TenantDirectory' && key === 'tenant_id' && value === 'tenant-one') {
-      return { tenant_id:'tenant-one', institution_id:'institution-one', tenant_status:'active' };
+      return { tenant_id:'tenant-one', institution_id:'institution-one', organizational_unit_id:'unit-one', tenant_status:'active' };
+    }
+    if (sheet === 'OrganizationalUnits' && key === 'unit_id' && value === 'unit-one') {
+      return { unit_id:'unit-one', institution_id:'institution-one', status:'active', unit_type:'department' };
     }
     return null;
   },
