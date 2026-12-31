@@ -1,6 +1,6 @@
 # Desain Pre-Authentication dan Role-Bound Session
 
-Status: rancangan teknis untuk ditinjau; belum diterapkan ke kode runtime atau Spreadsheet.
+Status: kontrak desain telah diterapkan pada source branch fitur; belum diuji pada GAS runtime atau Spreadsheet.
 Branch: `feature/frontend-preview-console`.
 
 ## Tujuan
