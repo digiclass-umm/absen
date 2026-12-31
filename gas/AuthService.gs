@@ -11,10 +11,26 @@ function normalizeLoginIdentifier_(value) {
 function resolveLoginIdentity_(identifier) {
   const normalized = normalizeLoginIdentifier_(identifier);
   const candidates = mainRepositoryList_("UserIdentifiers", { normalized_value: normalized, is_login_identifier: true, status: "active" }, 2);
-  if (candidates.length !== 1) return null;
+  if (candidates.length !== 1 || !isLoginIdentifierCurrentlyValid_(candidates[0],Date.now())) return null;
   const user = mainRepositoryFind_("Users", "user_id", candidates[0].user_id);
   if (!user || user.account_status !== "active") return null;
   return { user: user, identifier: candidates[0] };
+}
+
+function isLoginIdentifierCurrentlyValid_(identifier, nowMs) {
+  if (!identifier || identifier.status !== "active" ||
+      String(identifier.is_login_identifier).toLowerCase() !== "true") return false;
+  const type = String(identifier.identifier_type || "").toUpperCase();
+  if (type === "EMAIL" && String(identifier.verification_status || "").toLowerCase() !== "verified") return false;
+  if (identifier.valid_from) {
+    const validFrom = Date.parse(identifier.valid_from);
+    if (!isFinite(validFrom) || nowMs < validFrom) return false;
+  }
+  if (identifier.valid_until) {
+    const validUntil = Date.parse(identifier.valid_until);
+    if (!isFinite(validUntil) || nowMs > validUntil) return false;
+  }
+  return true;
 }
 
 /**
