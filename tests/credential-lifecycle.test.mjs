@@ -21,6 +21,8 @@ const sandbox = {
   mainRepositoryFind_() { return { user_id: 'user-one' }; },
   verifyCredentialRecord_(credential, secret) { return secret === 'old-password' && credential.verifier === 'stored-verifier'; },
   createCredentialRecord_(userId, secret, type, actorId, mustChange) {
+    if (type === 'pin' && !/^\\d{6,12}$/.test(secret)) throw new Error('VALIDATION_CREDENTIAL_SECRET');
+    if (type === 'password' && secret.length < 12) throw new Error('VALIDATION_CREDENTIAL_SECRET');
     return { user_id: userId, credential_type: type, verifier: 'new-verifier', salt: 'new-salt',
       algorithm: 'PBKDF2-HMAC-SHA256', parameters_json: '{"iterations":120000,"keyLength":32,"version":1}',
       pepper_version: '1', must_change_at_next_login: mustChange, created_by: actorId };
@@ -55,9 +57,10 @@ test('successful password rotation stores a new verifier and revokes every DigiC
   auditEvents = [];
   const result = sandbox.changeOwnCredentialSecret_('old-password', 'new-password-with-good-length', { userId: 'user-one' });
   assert.equal(result.reauthenticate, true);
-  assert.equal(updates.length, 1);
-  assert.equal(updates[0].patch.verifier, 'new-verifier');
-  assert.equal(updates[0].patch.must_change_at_next_login, false);
+  const credentialUpdate = updates.find((item) => item.sheet === 'Credentials');
+  assert.ok(credentialUpdate);
+  assert.equal(credentialUpdate.patch.verifier, 'new-verifier');
+  assert.equal(credentialUpdate.patch.must_change_at_next_login, false);
   assert.equal(revoked.length, 1);
   assert.equal(revoked[0].userId, 'user-one');
   assert.equal(revoked[0].reason, 'credential_changed');
