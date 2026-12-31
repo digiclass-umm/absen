@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102746"><title>DIGICLASS · Database Admin Utama Preview</title>
+<style>
+:root{--navy:#102746;--ink:#172b45;--muted:#6d7d90;--line:#e3eaf1;--bg:#f3f6fa;--green:#16845b;--amber:#a86a12;--blue:#2865a8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--navy);color:#fff;padding:24px max(20px,calc((100% - 1180px)/2))}header small{color:#b7c8db;letter-spacing:1px;font-weight:700}h1{font-size:26px;margin:5px 0}header p{margin:0;color:#d5e1ee}
+main{max-width:1180px;margin:auto;padding:24px 20px 50px}.notice{padding:14px 16px;border:1px solid #f0dfb9;background:#fff9ed;color:#775018;border-radius:11px;margin-bottom:18px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px;box-shadow:0 10px 28px #1027460d}.label{font-size:12px;color:var(--muted)}.metric{font-size:26px;font-weight:800;margin-top:4px}.section{margin-top:18px}.section h2{font-size:16px;margin:0 0 4px}.sub{font-size:12px;color:var(--muted);margin:0 0 12px}.tablewrap{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px}.table{width:100%;border-collapse:collapse;min-width:760px;font-size:12px}.table th,.table td{text-align:left;padding:11px 12px;border-bottom:1px solid #edf1f5;white-space:nowrap}.table th{background:#f8fafc;color:var(--muted);font-weight:700}.pill{display:inline-block;padding:3px 8px;border-radius:99px;background:#e9f7f0;color:var(--green);font-size:10px;font-weight:800}.role{color:var(--blue);font-weight:700}.foot{margin-top:20px;color:var(--muted);font-size:11px;text-align:center}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding:20px}main{padding:18px 12px 40px}h1{font-size:22px}}
+</style></head>
+<body>
+<header><small>DIGICLASS UMM · MODE NON-PRODUKSI</small><h1>Database Admin Utama</h1><p>Pratinjau identitas, identifier, dan penugasan peran untuk pengujian frontend.</p></header>
+<main>
+<div class="notice"><strong>DATA DEMO — BUKAN DATABASE PRODUKSI.</strong><br>Seluruh nama, ID, email, NIDN, dan NIM pada halaman ini adalah data sintetis. Halaman ini tidak terhubung ke Google Spreadsheet atau GAS, tidak membuat akun, dan tidak dapat digunakan untuk login. Tidak ada PIN, password, verifier, salt, token, atau rahasia yang disimpan.</div>
+<div class="grid">
+<div class="card"><div class="label">Institusi demo</div><div class="metric">1</div><div class="label">UMMALUKU · WIT</div></div>
+<div class="card"><div class="label">Identitas pengguna</div><div class="metric" id="userCount">6</div><div class="label">Baris sintetis pada Users</div></div>
+<div class="card"><div class="label">Penugasan peran</div><div class="metric" id="assignmentCount">6</div><div class="label">Baris sintetis pada RoleAssignments</div></div>
+<div class="card"><div class="label">Status koneksi</div><div class="metric" style="font-size:18px;color:var(--amber)">OFFLINE</div><div class="label">Preview lokal, tanpa backend</div></div>
+</div>
+<section class="section"><h2>Institutions</h2><p class="sub">Identitas institusi induk untuk seluruh akun demo.</p><div class="tablewrap"><table class="table"><thead><tr><th>institution_id</th><th>institution_code</th><th>institution_name</th><th>timezone</th><th>status</th></tr></thead><tbody><tr><td>DEMO-INST-001</td><td>UMMALUKU</td><td>Universitas Muhammadiyah Maluku</td><td>Asia/Jayapura</td><td><span class="pill">active</span></td></tr></tbody></table></div></section>
+<section class="section"><h2>Users</h2><p class="sub">Identitas global. Role tidak disimpan sebagai satu field tunggal pada pengguna.</p><div class="tablewrap"><table class="table"><thead><tr><th>user_id</th><th>full_name</th><th>primary_email</th><th>account_status</th></tr></thead><tbody id="users"></tbody></table></div></section>
+<section class="section"><h2>UserIdentifiers</h2><p class="sub">Username, NIDN, NIM, dan email demo. Semua identifier di bawah bukan identitas orang sungguhan.</p><div class="tablewrap"><table class="table"><thead><tr><th>identifier_id</th><th>user_id</th><th>identifier_type</th><th>identifier_value</th><th>is_login_identifier</th><th>verification_status</th></tr></thead><tbody id="identifiers"></tbody></table></div></section>
+<section class="section"><h2>RoleAssignments</h2><p class="sub">Penugasan role terikat scope institusi, fakultas, atau tenant. Satu pengguna dapat memiliki lebih dari satu penugasan.</p><div class="tablewrap"><table class="table"><thead><tr><th>assignment_id</th><th>user_id</th><th>role_code</th><th>scope_type</th><th>scope_id</th><th>assignment_status</th></tr></thead><tbody id="assignments"></tbody></table></div></section>
+<div class="notice" style="margin-top:20px"><strong>Catatan bootstrap Admin Utama</strong>Admin Utama produksi tidak dibuat dari halaman preview ini. Akun awal harus dibuat melalui prosedur bootstrap backend yang diaudit, dengan kredensial awal disalurkan secara aman dan wajib diganti. Untuk uji tampilan, gunakan hanya data sintetis di atas.</div>
+<div class="foot">DIGICLASS UMM · Frontend Preview · Asia/Jayapura · Tidak ada perubahan Spreadsheet</div>
+</main>
+<script>
+(function(){
+const users=[
+{user_id:"DEMO-USER-001",full_name:"Admin Utama Demo",primary_email:"admin.utama@example.invalid",account_status:"active"},
+{user_id:"DEMO-USER-002",full_name:"Admin Kelas Demo",primary_email:"admin.kelas@example.invalid",account_status:"active"},
+{user_id:"DEMO-USER-003",full_name:"Dosen Demo",primary_email:"dosen@example.invalid",account_status:"active"},
+{user_id:"DEMO-USER-004",full_name:"Dekan Demo",primary_email:"dekan@example.invalid",account_status:"active"},
+{user_id:"DEMO-USER-005",full_name:"Rektor Demo",primary_email:"rektor@example.invalid",account_status:"active"},
+{user_id:"DEMO-USER-006",full_name:"Mahasiswa Demo",primary_email:"mahasiswa@example.invalid",account_status:"active"}
+];
+const identifiers=[
+["DEMO-ID-001","DEMO-USER-001","USERNAME","admin.utama.demo"],
+["DEMO-ID-002","DEMO-USER-002","USERNAME","admin.kelas.demo"],
+["DEMO-ID-003","DEMO-USER-003","NIDN","DEMO-NIDN-0003"],
+["DEMO-ID-004","DEMO-USER-004","USERNAME","dekan.demo"],
+["DEMO-ID-005","DEMO-USER-005","USERNAME","rektor.demo"],
+["DEMO-ID-006","DEMO-USER-006","NIM","DEMO-NIM-0006"]
+];
+const assignments=[
+["DEMO-ASG-001","DEMO-USER-001","SUPER_ADMIN","institution","DEMO-INST-001"],
+["DEMO-ASG-002","DEMO-USER-002","CLASS_ADMIN","tenant","DEMO-TENANT-001"],
+["DEMO-ASG-003","DEMO-USER-003","LECTURER","tenant","DEMO-TENANT-001"],
+["DEMO-ASG-004","DEMO-USER-004","DEAN","faculty","DEMO-FACULTY-001"],
+["DEMO-ASG-005","DEMO-USER-005","RECTORATE","institution","DEMO-INST-001"],
+["DEMO-ASG-006","DEMO-USER-006","STUDENT","tenant","DEMO-TENANT-001"]
+];
+const cell=(value)=>{const td=document.createElement("td");td.textContent=value;return td};
+users.forEach(u=>{const tr=document.createElement("tr");[u.user_id,u.full_name,u.primary_email,u.account_status].forEach(v=>tr.appendChild(cell(v)));document.getElementById("users").appendChild(tr)});
+identifiers.forEach(a=>{const tr=document.createElement("tr");[a[0],a[1],a[2],a[3],"true","demo-only"].forEach(v=>tr.appendChild(cell(v)));document.getElementById("identifiers").appendChild(tr)});
+assignments.forEach(a=>{const tr=document.createElement("tr");[a[0],a[1],a[2],a[3],a[4],"active"].forEach((v,i)=>{const td=cell(v);if(i===2)td.className="role";tr.appendChild(td)});document.getElementById("assignments").appendChild(tr)});
+})();
+</script></body></html>
