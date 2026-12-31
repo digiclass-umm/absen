@@ -16,9 +16,12 @@ test("GAS foundation modules define the agreed timezone and schema versions", ()
 
 test("API response envelope preserves valid falsey data values", () => {
   const contract = fs.readFileSync(path.join(gas, "ApiContract.gs"), "utf8");
+  const router = fs.readFileSync(path.join(gas, "Router.gs"), "utf8");
   assert.match(contract, /data:\s*data\s*===\s*undefined\s*\?\s*null\s*:\s*data/);
   assert.match(contract, /success:\s*success\s*===\s*true/);
   assert.match(contract, /apiVersion:\s*DIGICLASS_CONFIG_\.API_VERSION/);
+  assert.match(router, /function apiResponse_\(success, data, error\)/);
+  assert.match(router, /buildApiResponse_\(success, data, error\)/);
 });
 
 test("request validator checks RPC shape, payload size, and session token type", () => {
