@@ -24,7 +24,7 @@ Benchmark aktual setelah konfigurasi 500 iterasi diterapkan:
 - `configuredIterations = 500`; known-answer test lulus.
 - Pengukuran ini merupakan satu rangkaian sampel pada runtime non-produksi, bukan median/p95.
 - Durasi tidak meningkat secara proporsional; kemungkinan ada pengaruh warm-up, overhead runtime, dan variasi beban. Jangan mengekstrapolasi durasi secara linear.
-- Lakukan beberapa putaran pengukuran berulang, dengan urutan profil yang bervariasi, lalu hitung median dan p95 sebelum membuat keputusan performa final.
+- Lakukan beberapa kali pemanggilan diagnostik pada waktu berbeda untuk melihat variasi beban runtime. Diagnostik menghitung median dan p95 dari tujuh sampel per profil dalam satu pemanggilan; p95 dari sampel kecil tetap merupakan estimasi awal, bukan SLA.
 - Hasil ini tidak mengubah keputusan parameter 500 dan tidak mengaktifkan login.
 
 ## Risiko keamanan yang diterima
@@ -50,8 +50,9 @@ Referensi: OWASP Password Storage Cheat Sheet — https://cheatsheetseries.owasp
 Fungsi operator `runCredentialKdfRuntimeCheck()`:
 1. Memvalidasi vektor known-answer RFC 8018.
 2. Mengukur profil 100, 250, 500, dan 1.000 iterasi.
-3. Mengembalikan konfigurasi source 500 iterasi dan durasi tiap profil.
-4. Tidak membuat/mengubah credential, pepper, database, akun, atau status login.
+3. Melakukan satu warm-up dan tujuh sampel terukur untuk setiap profil.
+4. Mengembalikan median, p95, minimum, maksimum, dan seluruh sampel; `durationMs` tetap menjadi alias median untuk kompatibilitas.
+5. Tidak membuat/mengubah credential, pepper, database, akun, atau status login.
 
 Jalankan hanya pada project GAS non-produksi. Ambil beberapa sampel untuk median dan p95; jangan jalankan pada setiap request login. Uji concurrency terpisah menggunakan akun dan database pengujian.
 
