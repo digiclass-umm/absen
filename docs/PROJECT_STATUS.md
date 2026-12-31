@@ -1,4 +1,4 @@
-> **Koreksi arsitektur per 31 Desember 2026:** keputusan aktif autentikasi adalah GAS-native sesuai `docs/ADR_GAS_NATIVE_AUTHENTICATION.md`. GAS-native verifierentication, Cloud Run, Firestore, Secret Manager, `services/auth-GAS-native credential verifier/`, dan `gas/CredentialBrokerService.gs` tidak menjadi dependensi aktif. Referensi lama tentang konfigurasi broker di bagian bawah dokumen ini telah superseded dan tidak boleh dijadikan instruksi operasional. Project GAS DigiClass–Absen tetap yang sama; Database Utama dan Database Kelas tetap fresh schema.
+> **Koreksi arsitektur per 31 Desember 2026:** keputusan aktif autentikasi adalah GAS-native sesuai `docs/ADR_GAS_NATIVE_AUTHENTICATION.md`. Firebase Authentication, Cloud Run, Firestore, Secret Manager, source `services/auth-broker/`, dan adapter `gas/CredentialBrokerService.gs` telah dikeluarkan dari arsitektur aktif. Referensi lama tentang broker di bagian bawah dokumen ini telah superseded dan tidak boleh dijadikan instruksi operasional. Project GAS DigiClass–Absen tetap sama; Database Utama dan Database Kelas tetap fresh schema.
 
 # Status Fondasi dan Implementasi Proyek
 
@@ -65,7 +65,7 @@ Tanggal pencatatan: 31 Desember 2026
 - Credential verifier dibangun dalam modul `gas/CredentialService.gs` memakai PBKDF2-HMAC-SHA256, salt unik, dan pepper Script Properties.
 - Parameter iterasi 120.000 saat ini bersifat **provisional**; login tetap fail-closed sampai benchmark runtime GAS dan review keamanan lulus.
 - `AuthService.gs`, `SessionService.gs`, `AccountManagementService.gs`, dan `AdminBootstrapService.gs` telah diarahkan ke verifier GAS-native.
-- Source broker eksternal dan adapter GAS broker telah dihapus dari repository. Tidak ada dependensi Firebase Authentication, Cloud Run, Firestore, atau Secret Manager.
+- Source autentikasi eksternal dan adapter GAS terkait telah dihapus dari repository. Tidak ada dependensi layanan autentikasi eksternal.
 - Transport sesi browser masih menunggu threat-model dan uji runtime HTML Service/google.script.run.
 
 ## Admin Utama bootstrap
@@ -92,7 +92,7 @@ Tanggal pencatatan: 31 Desember 2026
 - Pemeriksaan terakhir adalah review statis dan perbaikan kontrak integrasi; bukan bukti siap produksi.
 
 ## Tahap berikutnya
-1. Jalankan self-test vektor PBKDF2 dan benchmark [0m`runCredentialKdfRuntimeCheck_` pada project GAS non-produksi; tinjau waktu eksekusi dan kuota sebelum menetapkan parameter final.
+1. Jalankan self-test vektor PBKDF2 dan benchmark `runCredentialKdfRuntimeCheck_` pada project GAS non-produksi; tinjau waktu eksekusi dan kuota sebelum menetapkan parameter final.
 2. Selesaikan threat-model dan proof-of-concept transport sesi HTML Service/google.script.run.
 3. Setelah fondasi autentikasi disetujui, jalankan satu putaran integrasi pada Spreadsheet uji baru.
 4. Lengkapi UI berbasis role dan lakukan regression test sebelum cutover.
@@ -162,13 +162,13 @@ Tanggal pencatatan: 31 Desember 2026
 
 ## 2026-12-30 — Direktori, administrasi akun, dan laporan akademik
 - Admin Kelas memperoleh workspace Direktori untuk mencari mahasiswa dan dosen pada tenant aktif. Proyeksi direktori hanya menampilkan identitas akademik yang diperlukan; daftar mahasiswa memerlukan membership aktif dan akun aktif.
-- Admin Utama dapat mengelola status akun, memprovisikan PIN awal melalui broker, mengaktifkan akun setelah credential dan role tersedia, menonaktifkan/mengaktifkan kembali akun, serta memulai pemulihan credential. Secret sementara tidak ditampilkan kembali oleh API dan harus dikirim ke pemilik akun melalui kanal terpisah yang tepercaya.
+- Admin Utama dapat mengelola status akun, memprovisikan PIN awal melalui verifier GAS-native, mengaktifkan akun setelah credential dan role tersedia, menonaktifkan/mengaktifkan kembali akun, serta memulai pemulihan credential. Secret sementara tidak ditampilkan kembali oleh API dan harus disampaikan kepada pemilik akun melalui kanal tepercaya.
 - Direktori akun hanya menampilkan status dan jenis credential yang aman untuk operasional; tidak menampilkan secret, hash, token, atau parameter verifier.
 - Laporan akademik tenant menampilkan ringkasan mahasiswa aktif, dosen dengan penugasan berlaku, mata kuliah, penawaran, sesi, serta catatan presensi. Filter periode dan kelas tersedia; ringkasan Dosen dibatasi pada offering yang ditugaskan.
 - UI laporan menambahkan ringkasan agregat di atas rincian presensi per sesi. Tampilan filter dan pencarian direktori diselaraskan dengan tema dark glassmorphism responsif.
 - Ditambahkan tes kontrak untuk scope direktori, laporan, kontrol akun, dan sintaks JavaScript client.
 - GitHub Actions berhasil sampai commit 45c4f6fa07b821b256e7607dc33ef04a9dcd7493: unit tests lulus dan 54 pemeriksaan statis berhasil tanpa kegagalan, termasuk validasi reaktivasi akun disabled serta filter direktori dosen aktif.
-- Runbook pengujian terpadu tersedia pada docs/INTEGRATION_TEST_PLAN.md. Pengujian runtime GAS dan deployment belum dilakukan; autentikasi tetap fail-closed sampai broker dikonfigurasi.
+- Runbook pengujian terpadu tersedia pada docs/INTEGRATION_TEST_PLAN.md. Pengujian runtime GAS dan deployment belum dilakukan; autentikasi tetap fail-closed sampai KDF dan transport sesi lulus uji runtime.
 
 
 ## Paket GAS non-produksi dan persiapan pengujian terpadu
@@ -177,7 +177,7 @@ Tanggal pencatatan: 31 Desember 2026
 - Ditambahkan `docs/GAS_SETUP_RUNBOOK.md` berisi langkah Windows PowerShell untuk menghubungkan paket ke project GAS yang sudah ada, memeriksa target, push source tanpa force, dan gerbang pengujian runtime.
 - Ditambahkan `tests/gas-package.test.mjs` yang memvalidasi manifest, seluruh referensi include HTML, file entry point, dan batas isi paket.
 - GitHub Actions berhasil pada commit `173bf6ccbfbd19d394ab87cf62b4122056eb0362`: 96 unit test lulus, 0 gagal, dan 54 pemeriksaan statis lulus, 0 gagal. Pembaruan README pada commit `6ef01b71b65b9f3907411f70b3252813ac03674a` juga lulus.
-- Status operasional: paket siap untuk disalin ke folder kerja clasp lokal. Belum ada source yang dipush ke GAS, initializer belum dijalankan, database baru belum dibuat, broker belum dideploy/dikonfigurasi, dan deployment web app belum dibuat.
+- Status operasional: source berada di GitHub dan belum disalin ke project GAS aktif. Belum ada initializer yang dijalankan, database baru yang dibuat, atau deployment web app yang dibuat.
 - Gerbang yang masih membutuhkan tindakan operator: memverifikasi Script ID project GAS yang sudah ada sebelum push; kemudian menyetujui secara terpisah pembuatan database uji baru dan konfigurasi layanan autentikasi non-produksi. Akses deployment tetap privat sampai review keamanan selesai.
 
 
