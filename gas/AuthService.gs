@@ -40,31 +40,62 @@ function resolveLoginIdentityForRole_(identifier, selectedRole) {
 }
 
 function authenticateWithSecret_(identifier, secret, context) {
-  if (typeof secret !== "string" || !secret || secret.length > 512) {
-    return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
-  }
   let normalizedIdentifier;
   try { normalizedIdentifier = normalizeLoginIdentifier_(identifier); }
   catch (_error) { return { success: false, error: "AUTH_INVALID_CREDENTIALS" }; }
-  if (isAuthIdentifierRateLimited_(normalizedIdentifier)) {
-    return { success: false, error: "AUTH_TEMPORARILY_UNAVAILABLE" };
+
+  // Reserve the attempt atomically before identity lookup or expensive KDF work.
+  let reservation;
+  try {
+    reservation = reserveAuthAttempt_(normalizedIdentifier);
+  } catch (error) {
+    const code = String(error && error.message || "");
+    if (code === "AUTH_RATE_LIMITED" || code === "RATE_LIMIT_BUSY" ||
+        code === "AUTH_RATE_STORAGE_CAPACITY") {
+      return { success: false, error: "AUTH_TEMPORARILY_UNAVAILABLE" };
+    }
+    throw error;
   }
+
+  if (typeof secret !== "string" || !secret || secret.length > 512) {
+    finalizeAuthAttempt_(reservation, "failure", "LOGIN_INVALID", "");
+    return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
+  }
+
   const identity = resolveLoginIdentity_(normalizedIdentifier);
   if (!identity) {
-    recordAuthRateEvent_(normalizedIdentifier, "failure", "LOGIN_INVALID");
+    finalizeAuthAttempt_(reservation, "failure", "LOGIN_INVALID", "");
     return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
   }
+
   const accountSecurity = mainRepositoryFind_("AccountSecurity", "user_id", identity.user.user_id);
   if (accountSecurity && accountSecurity.locked_until && Date.parse(accountSecurity.locked_until) > Date.now()) {
+    finalizeAuthAttempt_(reservation, "failure", "LOGIN_ACCOUNT_LOCKED", identity.user.user_id);
     return { success: false, error: "AUTH_TEMPORARILY_UNAVAILABLE" };
   }
-  const verification = verifyCredentialSecret_(identity.user.user_id, secret);
+
+  let verification;
+  try {
+    verification = verifyCredentialSecret_(identity.user.user_id, secret);
+  } catch (_error) {
+    finalizeAuthAttempt_(reservation, "failure", "LOGIN_VERIFICATION_UNAVAILABLE", identity.user.user_id);
+    return { success: false, error: "AUTH_TEMPORARILY_UNAVAILABLE" };
+  }
   if (!verification || verification.verified !== true) {
-    recordAuthRateEvent_(normalizedIdentifier, "failure", "LOGIN_INVALID");
+    finalizeAuthAttempt_(reservation, "failure", "LOGIN_INVALID", identity.user.user_id);
     return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
   }
-  const session = createAuthSession_(identity.user.user_id, context || {}, verification.credential);
-  recordAuthRateEvent_(normalizedIdentifier, "success", "LOGIN_SUCCESS");
+
+  let session = null;
+  try {
+    session = createAuthSession_(identity.user.user_id, context || {}, verification.credential);
+    finalizeAuthAttempt_(reservation, "success", "LOGIN_SUCCESS", identity.user.user_id);
+  } catch (error) {
+    // If the terminal rate event cannot be committed, do not leave a usable session.
+    if (session && session.sessionId) revokeAuthSession_(session.sessionId, "auth_rate_event_failed");
+    throw error;
+  }
+
   return {
     success: true,
     session: session,
