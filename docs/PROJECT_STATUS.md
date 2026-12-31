@@ -377,7 +377,7 @@ Tidak satu pun langkah tersebut mengizinkan aktivasi login, bootstrap, migrasi d
 
 ## Verifikasi source branch terakhir
 
-- Commit branch terakhir pada pembaruan ini: `7cf777cb7c352126c116e2c509756e8bc2c08f3c`.
+- Commit branch terakhir pada pembaruan ini: `253757a74f9fc2fa9f740e22f9b5f7a21c772958`.
 - Static validation GitHub Actions: **207/207 unit tests lulus** dan **64/64 pemeriksaan statis lulus**.
 - Pull Request #1 tetap draft dan belum digabung ke `main`.
 - Deployment GitHub Pages untuk perubahan terakhir masih antre/berjalan; ini hanya preview statis. Tidak ada deployment GAS atau perubahan Spreadsheet produksi.
