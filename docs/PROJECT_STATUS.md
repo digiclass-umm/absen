@@ -11,7 +11,7 @@ Tanggal pencatatan: 31 Desember 2026
 
 ## Database
 - Database Utama: 19 sheet, skema versi 1.2.0 (ID user/membership/student dicadangkan untuk retry approval). Penambahan `MembershipRequests` memisahkan pendaftaran mahasiswa dari `TenantRequests` yang khusus provisioning tenant.
-- Database Kelas: 26 sheet, skema versi 1.1.0 (challenge presensi ditambah student_user_id).
+- Database Kelas: 30 sheet, skema versi 1.4.0 (challenge presensi ditambah student_user_id).
 - Tenant Spreadsheet ID hanya di-resolve dari `TenantDirectory`.
 - Spreadsheet lama telah dihapus pengguna; tidak ada migrasi data lama yang diasumsikan.
 
@@ -43,7 +43,7 @@ Tanggal pencatatan: 31 Desember 2026
 - Provisioning tenant memiliki adapter API yang membangun scope institusi dari request server-side.
 
 - Permukaan fungsi publik GAS dibatasi pada `doGet` dan `apiDispatch`; helper, initializer, dan validator memakai suffix underscore.
-- Review statis terakhir: 21 file GAS; permukaan fungsi publik tetap hanya `doGet` dan `apiDispatch`; tidak ada helper internal yang belum terdefinisi; 19 sheet Database Utama dan 26 sheet Database Kelas.
+- Review statis terakhir: 21 file GAS; permukaan fungsi publik tetap hanya `doGet` dan `apiDispatch`; tidak ada helper internal yang belum terdefinisi; 19 sheet Database Utama dan 30 sheet Database Kelas.
 
 ## Validasi otomatis
 - Ditambahkan `scripts/validate-project.mjs` untuk memeriksa sintaks file GAS, permukaan fungsi publik, resolusi helper, jumlah/keunikan skema, target router, dan penguncian autentikasi.
