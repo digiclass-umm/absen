@@ -98,20 +98,18 @@ const clientExecutable = client.split("\n").filter((line) => !line.trim().starts
 assert(!clientExecutable.includes("localStorage") && !clientExecutable.includes("sessionStorage"), "Token sesi tidak disimpan di Web Storage browser");
 assert(/\.apiDispatch\(/.test(client), "Client hanya menggunakan dispatcher API terpusat");
 
-const brokerDir = path.join(root, "services", "auth-broker");
-const brokerFiles = fs.readdirSync(brokerDir).filter((name) => name.endsWith(".mjs"));
-for (const name of brokerFiles) {
-  const source = fs.readFileSync(path.join(brokerDir, name), "utf8");
-  const result = spawnSync(process.execPath, ["--check", path.join(brokerDir, name)], { encoding: "utf8" });
-  assert(result.status === 0, `Sintaks broker: services/auth-broker/${name}${result.status === 0 ? "" : " — " + (result.stderr || result.stdout).trim()}`);
-}
-const brokerSecurity = fs.readFileSync(path.join(brokerDir, "security.mjs"), "utf8");
-const brokerServer = fs.readFileSync(path.join(brokerDir, "server.mjs"), "utf8");
-const gasBroker = sources.get("CredentialBrokerService.gs") || "";
-assert(brokerFiles.includes("server.mjs") && brokerFiles.includes("security.mjs"), "Sumber broker autentikasi tersedia");
-assert(/timingSafeEqual/.test(brokerSecurity) && /nowSeconds - time/.test(brokerSecurity), "Broker memeriksa HMAC secara konstan dan timestamp");
-assert(/_digiclassBrokerNonces/.test(brokerServer) && /\.create\(/.test(brokerServer), "Broker menolak replay melalui nonce Firestore");
-assert(/computeHmacSha256Signature/.test(gasBroker) && /X-DigiClass-Signature/.test(gasBroker), "GAS menandatangani permintaan broker dari server");
+const credentialService = sources.get("CredentialService.gs") || "";
+assert(/function credentialPbkdf2Sha256_/.test(credentialService) &&
+  /computeHmacSha256Signature\(blockInput, passwordBytes\)/.test(credentialService),
+  "GAS-native PBKDF2-HMAC-SHA256 verifier tersedia");
+assert(/function verifyCredentialRecord_/.test(credentialService) &&
+  /credentialConstantTimeEquals_/.test(credentialService),
+  "Verifikasi credential memakai perbandingan constant-time");
+assert(/verifyCredentialRecord_\(credentials\[0\], secret\)/.test(auth),
+  "AuthService memverifikasi credential lokal GAS");
+assert(!/callCredentialBroker_|isCredentialBrokerConfigured_|FIREBASE_AUTH|firebase_auth|UrlFetchApp/.test(allSource),
+  "Tidak ada dependensi autentikasi eksternal pada source GAS");
+assert(!files.includes("CredentialBrokerService.gs"), "Adapter broker eksternal tidak ada dalam paket GAS");
 
 const accountManagement = sources.get("AccountManagementService.gs") || "";
 const mainRepository = sources.get("DatabaseMainRepository.gs") || "";
@@ -121,7 +119,7 @@ assert(/repositoryAppend_\(getRequiredSheet_\(getMainDatabase_\(\), "Credentials
 assert(/function mainRepositoryInsertBatchIfUnique_/.test(mainRepository), "Repository menyediakan atomic batch insert untuk Database Utama");
 const sessionService = sources.get("SessionService.gs") || "";
 assert(/credentialUpdatedAt > sessionIssuedAt/.test(sessionService) && /credentials.length !== 1/.test(sessionService), "Sesi terikat pada versi credential aktif dan ditolak setelah rotasi");
-assert(/function createAuthSession_[\s\S]*?credentials.length !== 1/.test(sessionService), "Pembuatan sesi hanya untuk akun dengan satu credential eksternal aktif");
+assert(/function createAuthSession_[\s\S]*?credentials.length !== 1/.test(sessionService) && /CREDENTIAL_KDF_ALGORITHM_/.test(sessionService), "Pembuatan sesi mensyaratkan satu credential GAS-native aktif");
 assert(/function changeOwnCredentialSecret_/.test(auth) && /revokeAllUserSessions_\(actor.userId, "credential_changed"\)/.test(auth), "Credential rotation revokes all active DigiClass sessions");
 
 console.log(`\nDigiClass static validation: ${checks.length} checks passed, ${failures.length} failed.\n`);
