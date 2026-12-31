@@ -4,7 +4,7 @@ Project: DigiClass UMM - Absen
 Repository: digiclass-umm/absen  
 Branch: main  
 Status: Spesifikasi teknis rancangan baru — belum diterapkan ke Spreadsheet  
-Versi skema target: 1.0.0
+Versi skema target: 1.3.0
 
 ## 1. Tujuan dan ruang lingkup
 
@@ -457,6 +457,14 @@ Tujuan: registri sesi autentikasi yang dapat divalidasi dan dicabut.
 | device_label | TEXT | Tidak | Label opsional, tidak fingerprint invasif |
 | client_context_hash | HASH | Tidak | Opsional; hindari data perangkat mentah |
 | created_at | TIMESTAMP | Ya | Server generated |
+| assignment_id | ID | Ya untuk sesi role-bound | Assignment yang diverifikasi server |
+| role_code | ENUM | Ya untuk sesi role-bound | Role hasil verifikasi server |
+| scope_type | ENUM | Ya untuk sesi role-bound | institution, faculty, tenant |
+| scope_id | ID | Ya untuk sesi role-bound | Scope assignment |
+| institution_id | ID | Ya untuk sesi role-bound | Institusi dari assignment |
+| assignment_updated_at | TIMESTAMP | Ya untuk sesi role-bound | Snapshot versi assignment saat sesi dibuat |
+| credential_id | ID | Ya | Credential yang diverifikasi |
+| credential_updated_at | TIMESTAMP | Ya | Snapshot versi credential saat sesi dibuat |
 
 Kendala:
 - Token mentah tidak pernah disimpan.
@@ -486,6 +494,13 @@ Tujuan: challenge sekali pakai untuk aktivasi akun, reset kredensial, verifikasi
 | consumed_at | TIMESTAMP | Tidak | Pemakaian |
 | revoked_at | TIMESTAMP | Tidak | Pencabutan |
 | created_by | ID | Tidak | Aktor/system |
+| purpose | ENUM | Ya | account_activation, credential_reset, identifier_verification, account_recovery, login_pre_auth |
+| role_code | ENUM | Untuk login_pre_auth | Role yang telah diverifikasi server |
+| assignment_ids_json | JSON | Untuk login_pre_auth | Daftar assignment aktif yang lolos verifikasi awal |
+| selected_assignment_id | ID | Untuk login_pre_auth setelah pemilihan | Assignment yang dipilih dan diverifikasi ulang server |
+| credential_id | ID | Untuk login_pre_auth | Credential yang diverifikasi |
+| credential_updated_at | TIMESTAMP | Untuk login_pre_auth | Snapshot versi credential |
+| context_fingerprint | HASH | Tidak | HMAC metadata konteks minimum; bukan data perangkat mentah |
 
 Kendala:
 - Challenge plaintext hanya ditampilkan/dikirim saat penerbitan dan tidak disimpan.
