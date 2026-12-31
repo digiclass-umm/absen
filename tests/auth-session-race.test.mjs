@@ -26,6 +26,7 @@ test("session creation rechecks the verified credential under the write lock", (
   const session = fs.readFileSync(path.join(gas, "SessionService.gs"), "utf8");
   const repository = fs.readFileSync(path.join(gas, "DatabaseMainRepository.gs"), "utf8");
   const recovery = fs.readFileSync(path.join(gas, "AccountManagementService.gs"), "utf8");
+  const bootstrap = fs.readFileSync(path.join(gas, "AdminBootstrapService.gs"), "utf8");
   assert.match(auth, /createAuthSession_\(identity\.user\.user_id, context \|\| \{\}, verification\.credential\)/);
   assert.match(auth, /credential:\s*credentials\[0\]/);
   assert.match(session, /LockService\.getScriptLock\(\)/);
@@ -36,4 +37,8 @@ test("session creation rechecks the verified credential under the write lock", (
   assert.match(auth, /mainRepositoryUpdateIfUnchanged_\("Credentials"/);
   assert.match(recovery, /mainRepositoryUpdateIfUnchanged_\("Credentials"/);
   assert.match(recovery, /credentialSnapshotExpectedValues_\(current\)/);
+  assert.match(session, /function getSessionPepper_\(\)/);
+  assert.match(session, /AUTH_SESSION_PEPPER_MISSING/);
+  assert.doesNotMatch(session, /function getOrCreateSessionPepper_/);
+  assert.match(bootstrap, /ensureSessionPepper_\(\)/);
 });
