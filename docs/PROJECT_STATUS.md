@@ -1,3 +1,5 @@
+> **Koreksi arsitektur per 31 Desember 2026:** keputusan aktif autentikasi adalah GAS-native sesuai `docs/ADR_GAS_NATIVE_AUTHENTICATION.md`. Firebase Authentication, Cloud Run, Firestore, Secret Manager, `services/auth-broker/`, dan `gas/CredentialBrokerService.gs` tidak menjadi dependensi aktif. Referensi lama tentang konfigurasi broker di bagian bawah dokumen ini telah superseded dan tidak boleh dijadikan instruksi operasional. Project GAS DigiClass–Absen tetap yang sama; Database Utama dan Database Kelas tetap fresh schema.
+
 # Status Fondasi dan Implementasi Proyek
 
 Tanggal pencatatan: 31 Desember 2026
