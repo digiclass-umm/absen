@@ -1,64 +1,55 @@
 # Evaluasi KDF untuk Runtime Google Apps Script
 
-Status: keputusan parameter source ditetapkan 10.000 iterasi berdasarkan penerimaan risiko oleh pemilik proyek. Keputusan ini tidak mengaktifkan login atau mengizinkan deployment.
+Status: parameter PBKDF2-HMAC-SHA256 untuk credential baru ditetapkan **10.000 iterasi** atas keputusan eksplisit pemilik proyek setelah memahami trade-off performa dan risiko keamanan. Ini adalah keputusan konfigurasi source, bukan pernyataan bahwa tingkat keamanan tersebut memenuhi baseline OWASP. Login tetap terkunci sampai seluruh release gate runtime dan integrasi lulus.
 
-## Fakta runtime yang sudah diukur
+## Fakta runtime dan keputusan
 
-- Implementasi PBKDF2-HMAC-SHA256 memakai `Utilities.computeHmacSha256Signature` untuk setiap putaran HMAC.
-- Vektor known-answer RFC 8018 telah lulus pada GAS.
+- Implementasi menggunakan PBKDF2-HMAC-SHA256 melalui `Utilities.computeHmacSha256Signature` pada setiap putaran HMAC.
+- Vektor known-answer RFC 8018 telah lulus pada pengujian kontrak; pengujian otomatis juga memvalidasi implementasi terhadap Node.js crypto.
 - Pengukuran GAS yang dilaporkan pada 31 Desember 2026: 120.000 iterasi memerlukan sekitar 47.607 ms.
-- Dengan waktu tersebut, satu verifikasi password memakan waktu terlalu lama untuk pengalaman login, dan request paralel dapat menghabiskan kuota eksekusi/menahan kapasitas layanan.
-- Konfigurasi source untuk credential baru telah ditetapkan menjadi 10.000 iterasi. Pengukuran 10.000 iterasi pada runtime GAS non-produksi tetap diperlukan untuk memastikan waktu aktual.
+- Pemilik proyek secara eksplisit memilih 10.000 iterasi untuk credential baru demi performa, dan menerima penurunan ketahanan terhadap tebakan offline.
+- Pengukuran runtime GAS untuk 10.000 iterasi masih harus dilakukan di project non-produksi. Tes Node.js dan pemeriksaan statis bukan pengganti benchmark GAS nyata.
 
-## Baseline keamanan dan batas interpretasi benchmark
+## Baseline keamanan dan batas risiko
 
-- OWASP Password Storage Cheat Sheet merekomendasikan PBKDF2-HMAC-SHA256 **600.000 iterasi**. DIGICLASS memilih **10.000 iterasi** atas keputusan eksplisit pemilik proyek demi performa. Ini jauh di bawah rekomendasi OWASP dan secara material mengurangi biaya tebakan offline, terutama untuk PIN.
-- Profil benchmark 1.000–5.000 iterasi hanya untuk pengukuran dan tidak digunakan untuk membuat verifier. Nilai 10.000 adalah parameter source yang dipilih, dengan risiko keamanan tersebut diterima secara sadar oleh pemilik proyek.
-- PBKDF2 120.000 iterasi yang pernah diukur (~47,6 detik) tidak layak untuk UX login pada runtime yang diuji. Ini menunjukkan bahwa implementasi PBKDF2 murni di GAS memiliki konflik performa dan baseline keamanan.
-- Karena itu, jangan otomatis menurunkan konstanta ke 10.000 hanya karena itu nilai terendah yang lolos validator. Login tetap terkunci sampai dipilih solusi yang memenuhi kebutuhan performa dan threat model. Sesi persisten mengurangi frekuensi verifikasi PIN, tetapi tidak memperbaiki ketahanan verifier terhadap serangan offline.
-- Alternatif satu kali SHA-256/HMAC dengan pepper bukan pengganti KDF yang setara untuk PIN; tidak akan diterapkan sebagai jalan pintas.
+- OWASP Password Storage Cheat Sheet merekomendasikan PBKDF2-HMAC-SHA256 **600.000 iterasi**. Konfigurasi DIGICLASS **10.000 iterasi** jauh di bawah rekomendasi tersebut.
+- Risiko paling nyata ada pada PIN numerik yang memiliki entropi lebih rendah; verifier 10.000 iterasi membuat tebakan offline lebih murah dibanding parameter lebih tinggi.
+- Keputusan 10.000 iterasi adalah penerimaan risiko eksplisit pemilik proyek. Jangan menaikkan atau menurunkannya diam-diam.
+- Salt acak unik per credential dan pepper server-side tetap digunakan. PIN/password tidak disimpan dalam browser; browser hanya menyimpan token sesi opaque setelah validasi server.
+- Rate limit atomik, role-bound pre-authentication, session validation, audit XSS, dan pengujian concurrency tetap diperlukan. Rate limit online tidak menghilangkan risiko tebakan offline atas salinan verifier.
+- SHA-256/HMAC satu kali atau berulang buatan sendiri bukan pengganti KDF standar yang setara dan tidak digunakan sebagai jalan pintas.
 
 Referensi: OWASP Password Storage Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 
-## Mengapa tidak mengganti langsung ke Web Crypto
+## Perilaku credential baru dan lama
 
-GAS V8 menyediakan runtime JavaScript, tetapi bukan lingkungan browser penuh. Kode GAS tidak boleh mengasumsikan adanya `window.crypto.subtle` atau API Web Crypto. Implementasi harus memakai API yang benar-benar tersedia pada runtime GAS yang diuji.
+- `CREDENTIAL_KDF_ITERATIONS_` ditetapkan menjadi `10000`; credential baru menyimpan `parameters_json.iterations = 10000`.
+- Verifikasi credential membaca nilai iterasi dari `parameters_json` masing-masing record. Credential lama tetap diverifikasi menggunakan parameter yang tersimpan (misalnya 120.000), sehingga perubahan konstanta tidak otomatis mengubah verifier lama.
+- Rehash/rotasi credential lama hanya dapat dilakukan setelah secret berhasil diverifikasi dan harus menjadi alur terkontrol. Jangan mencoba mengubah verifier lama tanpa secret pengguna.
+- Pepper tetap berada di Script Properties; database hanya menyimpan salt, verifier, dan metadata parameter.
 
-## Pilihan yang dievaluasi
+## Diagnostik GAS non-produksi
 
-| Pilihan | Penilaian |
-|---|---|
-| PBKDF2-HMAC-SHA256 melalui Utilities | Memiliki primitive kriptografi native dan vektor standar lulus, tetapi biaya satu panggilan HMAC per iterasi membuatnya lambat pada GAS. Tetap sebagai baseline sementara. |
-| PBKDF2 jumlah iterasi lebih rendah | Lebih cepat secara linear, tetapi menurunkan biaya serangan offline. Tidak boleh dipilih hanya untuk memperbaiki UX; perlu penilaian risiko PIN/password, pepper, rate-limit, dan threat model. |
-| SHA-256/HMAC berulang buatan sendiri | Bukan pengganti KDF standar yang setara. Tidak dipilih. |
-| Satu HMAC dengan pepper dan salt | Cepat, tetapi bukan password KDF yang memory-hard/slow. Tidak dipilih sebagai pengganti PBKDF2 untuk password atau PIN. |
-| Argon2id/scrypt dalam GAS murni | Tidak tersedia sebagai primitive native GAS yang dapat diasumsikan; implementasi penuh dalam JavaScript perlu audit kriptografi, performa, dan ukuran kode. Tidak diadopsi tanpa bukti yang kuat. |
-| Layanan autentikasi eksternal | Tidak sesuai batasan arsitektur proyek yang memilih GAS + Spreadsheet + GitHub. Tidak diperkenalkan. |
+Fungsi operator `runCredentialKdfRuntimeCheck_()`:
+1. Memvalidasi vektor known-answer RFC 8018.
+2. Mengukur profil 1.000, 2.500, 5.000, dan 10.000 iterasi.
+3. Mengembalikan konfigurasi source 10.000 iterasi dan durasi tiap profil.
+4. Tidak membuat/mengubah credential, pepper, database, akun, atau status login.
 
-## Perubahan diagnostik pada branch fitur
+Jalankan hanya pada project GAS non-produksi. Ambil beberapa sampel untuk median dan p95; jangan jalankan pada setiap request login. Uji concurrency terpisah menggunakan akun dan database pengujian.
 
-`runCredentialKdfRuntimeCheck_()` kini:
-1. Memvalidasi vektor known-answer 1 iterasi.
-2. Mengukur 1.000, 2.500, 5.000, dan 10.000 iterasi sebagai profil bertingkat.
-3. Mengembalikan waktu tiap profil dan konfigurasi 120.000 saat ini.
-4. Tidak mengubah parameter credential, pepper, database, atau status login.
+## Release gate yang masih berlaku
 
-Profil bertingkat sengaja dipilih agar operator memperoleh kurva performa tanpa mengulang benchmark 47 detik. Pengukuran ini harus dilakukan pada project GAS non-produksi. Jangan jalankan pada setiap request login.
+1. Ukur median/p95 10.000 iterasi pada runtime GAS non-produksi.
+2. Uji login bersamaan, ScriptLock, rate-limit reservation/finalization, dan dampak kuota.
+3. Uji credential lama dengan parameter tersimpan dan rencana rehash/rotasi.
+4. Audit XSS serta akses token sesi localStorage; validasi sesi lintas tab dan logout/revocation pada browser nyata.
+5. Uji pre-authentication, session binding, scope, perubahan role/assignment, dan enam role secara end-to-end.
+6. Pastikan seluruh tes kontrak/statis lulus sebelum mempertimbangkan aktivasi login.
 
-## Kriteria keputusan sebelum parameter dapat dibekukan
+## Keputusan saat ini
 
-1. Ukur median dan p95 pada beberapa eksekusi GAS, bukan satu pengukuran.
-2. Uji dengan beban login bersamaan dan ukur dampak kuota/runtime.
-3. Uji password panjang dan PIN; jangan menganggap entropi PIN setara password.
-4. Pertahankan salt acak unik per credential dan pepper server-side yang tidak berada di Spreadsheet.
-5. Terapkan reservasi rate-limit atomik sebelum KDF; kegagalan storage/lock/pepper harus fail-closed.
-6. Uji credential rotation, pepper versioning, pemulihan, dan migrasi verifier.
-7. Catat parameter final dan alasan keamanan sebelum mengubah konstanta atau membuat credential baru.
-
-## Keputusan sementara
-
-- Gunakan PBKDF2-HMAC-SHA256 dengan 10.000 iterasi untuk credential baru; keputusan ini adalah kompromi performa dan keamanan yang secara eksplisit diterima pemilik proyek.
-- Jangan turunkan parameter di bawah 10.000 tanpa keputusan risiko baru. Tetap pertahankan salt acak unik, pepper server-side, rate-limit atomik, dan PIN tidak pernah disimpan di browser.
-- Jalankan profil bertingkat pada GAS non-produksi untuk mengukur waktu aktual 10.000 iterasi dan dampak concurrency. Pengukuran ini tidak memerlukan perubahan Script Properties atau pembuatan akun.
-- Credential lama mempertahankan parameter iterasi yang tersimpan; siapkan rotasi/rehash terkontrol agar pengguna lama tidak terus menanggung biaya 120.000 iterasi.
-- Login tetap fail-closed sampai KDF, rate-limit, role-bound pre-auth/session, dan transport browser lulus pengujian runtime.
+- Credential baru: PBKDF2-HMAC-SHA256 dengan 10.000 iterasi.
+- Credential lama: tetap memakai iterasi yang tersimpan sampai rotasi terkontrol.
+- Tidak ada perubahan database produksi, Script Properties produksi, atau deployment GAS.
+- Login publik tetap fail-closed sampai release gate di atas selesai.
