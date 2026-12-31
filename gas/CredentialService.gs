@@ -4,7 +4,7 @@
  * benchmarking and security acceptance are completed.
  */
 const CREDENTIAL_KDF_ALGORITHM_ = "PBKDF2-HMAC-SHA256";
-const CREDENTIAL_KDF_ITERATIONS_ = 10000; // accepted performance/security trade-off; new credentials use 10k rounds
+const CREDENTIAL_KDF_ITERATIONS_ = 500; // explicit owner-accepted high-risk trade-off; new credentials use 500 rounds
 const CREDENTIAL_KDF_KEY_LENGTH_ = 32;
 const CREDENTIAL_PEPPER_PROPERTY_ = "DIGICLASS_CREDENTIAL_PEPPER_V1";
 
@@ -53,9 +53,9 @@ function deriveCredentialVerifier_(secret, saltBase64, iterations) {
   const saltBytes = Utilities.base64DecodeWebSafe(String(saltBase64 || ""));
   const passwordBytes = Utilities.newBlob(String(secret)).getBytes();
   const rounds = Number(iterations);
-  // Project owner explicitly accepted 10,000 iterations as a performance/security trade-off.
-  // This is below current OWASP guidance and increases offline-guessing risk, especially for PINs.
-  if (!isFinite(rounds) || Math.floor(rounds) !== rounds || rounds < 10000 || rounds > 1000000) {
+  // Project owner explicitly accepted 500 iterations as a high-risk performance/security trade-off.
+  // This is far below current OWASP guidance and materially increases offline-guessing risk, especially for PINs.
+  if (!isFinite(rounds) || Math.floor(rounds) !== rounds || rounds < 500 || rounds > 1000000) {
     throw new Error("AUTH_CREDENTIAL_PARAMETERS_INVALID");
   }
   const derived = credentialPbkdf2Sha256_(passwordBytes, saltBytes, rounds, CREDENTIAL_KDF_KEY_LENGTH_);
@@ -159,11 +159,11 @@ function runCredentialKdfRuntimeCheck_() {
   const actualHex = credentialBytesToHex_(vector);
   if (actualHex !== expectedHex) throw new Error("CREDENTIAL_KDF_KNOWN_ANSWER_FAILED: expected=" + expectedHex + "; actual=" + actualHex);
 
-  // Measure stepped profiles around the accepted 10k setting. These measurements
+  // Measure profiles around the accepted 500-round setting. These measurements
   // do NOT change stored credential parameters or enable the login route.
   const benchmarkSalt = Utilities.newBlob("DIGICLASS_NONPRODUCTION_KDF_BENCHMARK").getBytes();
   const benchmarkPassword = Utilities.newBlob("non-production-benchmark-only").getBytes();
-  const profiles = [1000, 2500, 5000, 10000];
+  const profiles = [100, 250, 500, 1000];
   const measurements = profiles.map(function(iterations) {
     const startedAt = Date.now();
     const derived = credentialPbkdf2Sha256_(
