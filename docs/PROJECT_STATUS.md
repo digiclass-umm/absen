@@ -1,4 +1,4 @@
-> **Koreksi arsitektur per 31 Desember 2026:** keputusan aktif autentikasi adalah GAS-native sesuai `docs/ADR_GAS_NATIVE_AUTHENTICATION.md`. Firebase Authentication, Cloud Run, Firestore, Secret Manager, `services/auth-broker/`, dan `gas/CredentialBrokerService.gs` tidak menjadi dependensi aktif. Referensi lama tentang konfigurasi broker di bagian bawah dokumen ini telah superseded dan tidak boleh dijadikan instruksi operasional. Project GAS DigiClass–Absen tetap yang sama; Database Utama dan Database Kelas tetap fresh schema.
+> **Koreksi arsitektur per 31 Desember 2026:** keputusan aktif autentikasi adalah GAS-native sesuai `docs/ADR_GAS_NATIVE_AUTHENTICATION.md`. GAS-native verifierentication, Cloud Run, Firestore, Secret Manager, `services/auth-GAS-native credential verifier/`, dan `gas/CredentialBrokerService.gs` tidak menjadi dependensi aktif. Referensi lama tentang konfigurasi broker di bagian bawah dokumen ini telah superseded dan tidak boleh dijadikan instruksi operasional. Project GAS DigiClass–Absen tetap yang sama; Database Utama dan Database Kelas tetap fresh schema.
 
 # Status Fondasi dan Implementasi Proyek
 
@@ -47,17 +47,17 @@ Tanggal pencatatan: 31 Desember 2026
 
 ## Validasi otomatis
 - Ditambahkan `scripts/validate-project.mjs` untuk memeriksa sintaks file GAS, permukaan fungsi publik, resolusi helper, jumlah/keunikan skema, target router, dan penguncian autentikasi.
-- Ditambahkan unit test pada `tests/attendance-geometry.test.mjs`, `tests/learning-workflows.test.mjs`, `tests/authorization-scope.test.mjs`, `tests/central-atomic-repository.test.mjs`, `tests/credential-lifecycle.test.mjs`, `tests/session-credential-version.test.mjs`, `tests/admin-bootstrap.test.mjs`, `tests/account-recovery.test.mjs`, dan `services/auth-broker/security.test.mjs` untuk geofence, jendela tugas/kuis, scope tenant/institusi/fakultas, serta tanda tangan broker autentikasi.
+- Ditambahkan unit test pada `tests/attendance-geometry.test.mjs`, `tests/learning-workflows.test.mjs`, `tests/authorization-scope.test.mjs`, `tests/central-atomic-repository.test.mjs`, `tests/credential-lifecycle.test.mjs`, `tests/session-credential-version.test.mjs`, `tests/admin-bootstrap.test.mjs`, `tests/account-recovery.test.mjs`, dan `tests/credential-service.test.mjs` untuk geofence, jendela tugas/kuis, scope tenant/institusi/fakultas, lifecycle credential, dan vektor PBKDF2-HMAC-SHA256.
 - Presensi QR kini mengulang validasi sesi, membership, mahasiswa, offering, challenge, dan duplikasi di dalam lock yang sama dengan pencatatan serta konsumsi challenge. Pembukaan sesi dan penerbitan QR juga memeriksa ulang status sesi di dalam lock.
 - Alur tugas/kuis kini memvalidasi membership tenant dan kelompok kelas, menghitung versi submission serta nomor attempt di dalam lock, memeriksa ulang deadline, mencegah jawaban ganda, membatasi grading dosen pada offering yang ditugaskan, dan mengikuti enum status yang ditetapkan pada skema.
 - Audit kontrak scope menemukan ketidaksesuaian penggunaan nilai `class` dengan enum skema RoleAssignments. Seluruh assignment tenant dan pemeriksaan layanan diselaraskan menjadi `tenant`; Dekan menggunakan `faculty` dan Rektorat/Admin Utama menggunakan `institution`.
 - Otorisasi tenant kini mendukung scope induk secara eksplisit dan terbatas: SUPER_ADMIN/RECTORATE hanya dalam institusinya, DEAN hanya pada fakultasnya dengan izin read-only, sedangkan CLASS_ADMIN/LECTURER/STUDENT harus cocok dengan tenant. Penugasan role diperiksa terhadap institusi, jenis scope, dan status entitas.
 - Riwayat presensi milik sendiri, pengumpulan tugas, pengerjaan kuis, dan pengiriman presensi kini mewajibkan permission role yang sesuai.
 - Pembuatan akun terkelola kini memeriksa keunikan identifier dan menulis profil, identifier, serta AccountSecurity dalam satu critical section. Assignment role juga memakai atomic uniqueness check agar request bersamaan tidak menggandakan assignment.
-- Provisioning credential memakai row reservasi reset_required dan dapat dilanjutkan setelah timeout provider; penulisan reservasi dilakukan langsung di dalam lock untuk menghindari nested ScriptLock. Aktivasi akun menolak jika credential aktif atau role assignment yang masih berlaku belum tersedia.
+- Provisioning credential dilakukan secara lokal di GAS: verifier PBKDF2 dihitung sebelum critical section, lalu keunikan credential diperiksa ulang di dalam LockService sebelum ditulis. Recovery mengganti salt/verifier dan mencabut sesi lama. Aktivasi akun menolak jika credential GAS-native aktif atau role assignment yang masih berlaku belum tersedia.
 - Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
-- GitHub Actions terakhir berhasil pada commit `f83e3f54d1d69f2da643c41850dc6ceea0215b52` (run 112): instalasi 231 dependency broker berhasil, 37 unit test lulus, 53 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup seluruh file GAS dan JavaScript broker.
+- GitHub Actions terakhir berhasil pada commit `cb4a07e15510a8acbca198ac349aab8c8d3d0994` (run [52867925587](https://github.com/digiclass-umm/absen/actions/runs/52867925587)): 162/162 unit/contract tests lulus dan 53/53 pemeriksaan statis lulus. Pemeriksaan mencakup sintaks seluruh file GAS, struktur schema 19/30 sheet, serta tidak adanya dependensi autentikasi eksternal.
 
 ## Autentikasi GAS-native
 
@@ -85,17 +85,17 @@ Tanggal pencatatan: 31 Desember 2026
 - Pengujian pemulihan mencakup izin, ambiguitas identitas/credential, kebijakan secret, dan invalidasi sesi.
 
 ## Batas kesiapan
-- Login masih **fail-closed**: broker belum dikonfigurasi di Script Properties dan transport sesi browser belum disetujui/diuji. Tidak ada fallback SHA-256/HMAC yang tidak layak untuk password/PIN.
+- Login masih **fail-closed**: verifier PBKDF2-HMAC-SHA256 masih menunggu benchmark runtime GAS (parameter 120.000 iterasi bersifat provisional) dan transport sesi browser belum disetujui/diuji. Tidak ada fallback SHA-256/HMAC satu putaran.
 - Mekanisme transport autentikasi produksi belum diaktifkan.
 - Kode belum diuji di runtime Google Apps Script.
 - Belum diterapkan ke editor GAS aktif, belum membuat/mengubah Spreadsheet, dan belum dideploy.
 - Pemeriksaan terakhir adalah review statis dan perbaikan kontrak integrasi; bukan bukti siap produksi.
 
 ## Tahap berikutnya
-1. Menyiapkan proyek Firebase/Google Cloud non-produksi, mengonfigurasi broker Cloud Run + Firestore TTL + Secret Manager, lalu menguji provisioning/verifikasi/rotasi; login tetap fail-closed sampai konfigurasi tersedia.
-2. Menyelesaikan kontrol scope lintas institusi/tenant dan ketahanan operasi multi-sheet.
-3. Melengkapi UI berbasis role setelah autentikasi aktif.
-4. Menjalankan pengujian terkontrol pada lingkungan GAS sebelum penerapan produksi.
+1. Jalankan self-test vektor PBKDF2 dan benchmark [0m`runCredentialKdfRuntimeCheck_` pada project GAS non-produksi; tinjau waktu eksekusi dan kuota sebelum menetapkan parameter final.
+2. Selesaikan threat-model dan proof-of-concept transport sesi HTML Service/google.script.run.
+3. Setelah fondasi autentikasi disetujui, jalankan satu putaran integrasi pada Spreadsheet uji baru.
+4. Lengkapi UI berbasis role dan lakukan regression test sebelum cutover.
 
 
 ## Antarmuka aplikasi berbasis peran
@@ -127,7 +127,7 @@ Tanggal pencatatan: 31 Desember 2026
 - Mahasiswa: halaman kuis terhubung ke daftar kuis terpublikasi, pembacaan soal yang disanitasi, pembuatan attempt, pengiriman jawaban, dan batas waktu attempt. Proyeksi soal tidak mengirim answer_key_json atau penjelasan jawaban ke browser.
 - Mahasiswa dan Dosen: halaman Materi & Tugas menampilkan materi, tugas, dan pengumuman. Mahasiswa dapat mengumpulkan tugas; Dosen dapat mengubah status publikasi.
 - Dosen: daftar pengumpulan tugas tersedia per assignment, dibatasi pada offering yang ditugaskan; dosen dapat memberi nilai dan umpan balik.
-- Admin Utama: direktori akun dan tenant ditambahkan dengan pembatasan scope institusi. UI pembuatan akun mengatur peran tenant Admin Kelas/Dosen; kredensial tetap menunggu provisioning broker dan tidak dibuat dengan PIN default.
+- Admin Utama: direktori akun dan tenant ditambahkan dengan pembatasan scope institusi. UI pembuatan akun mengatur peran tenant Admin Kelas/Dosen; kredensial tetap menunggu provisioning credential GAS-native dan tidak dibuat dengan PIN default.
 - Tautan lampiran materi dibatasi ke HTTP/HTTPS.
 - Tes kontrak ditambahkan untuk workflow membership, quiz, learning content, grading, account directory, dan tenant directory.
 - Perubahan ini sudah masuk ke branch main; validasi otomatis sedang dipantau per commit. Ini belum merupakan pengujian runtime Google Apps Script atau deployment.
