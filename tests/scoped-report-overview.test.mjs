@@ -11,7 +11,7 @@ test("institutional attendance overview filters tenants by active role scope and
   assert.match(body, /getUserAuthorizationSnapshot_\(actor\.userId,actor\.assignmentId\)/);
   assert.match(body, /assignment\.role_code === "RECTORATE"/);
   assert.match(body, /assignment\.role_code === "DEAN"/);
-  assert.match(body, /authorizeTenantAction_\(actor\.userId, "report\.read", tenant\.tenant_id\)/);
+  assert.match(body, /authorizeTenantAction_\(actor\.userId, "report\.read", tenant\.tenant_id, actor\.assignmentId\)/);
   assert.doesNotMatch(body, /absent|tidak hadir/i);
 });
 
