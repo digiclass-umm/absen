@@ -17,6 +17,14 @@ const assignment = {
 const sandbox = {
   Date, String, isFinite, Error,
   CREDENTIAL_KDF_ALGORITHM_: 'PBKDF2-HMAC-SHA256',
+  LockService:{getScriptLock(){return {tryLock(){return true;},releaseLock(){}};}},
+  Utilities:{getUuid(){return '00000000-0000-4000-8000-000000000001';}},
+  getRequiredSheet_(){return {};},
+  getMainDatabase_(){return {};},
+  repositoryAppend_(_sheet,record){sessions.push(record);},
+  credentialSnapshotMatches_(current,expected){
+    return current.credential_id===expected.credential_id&&current.updated_at===expected.updated_at&&current.verifier===expected.verifier;
+  },
   hashSessionToken_() { return 'fixed-token-hash'; },
   mainRepositoryList_(sheet, filters) {
     const rows = sheet === 'AuthSessions' ? sessions : sheet === 'Credentials' ? credentials : [];
@@ -114,4 +122,29 @@ test('session is rejected when its tenant scope is no longer active', () => {
     return originalFind(sheet, key, value);
   };
   assert.equal(sandbox.validateAuthSession_('opaque-session-token-with-sufficient-length'), null);
+});
+
+test('new session stores the exact role, assignment, scope, and credential binding', () => {
+  resetCredential(new Date(now - 120_000).toISOString());
+  const session = sandbox.createAuthSession_('user-one', {deviceLabel:'test device'}, credentials[0], assignment);
+  assert.equal(session.assignmentId, 'assignment-one');
+  assert.equal(session.roleCode, 'STUDENT');
+  assert.equal(sessions[1].assignment_id, 'assignment-one');
+  assert.equal(sessions[1].scope_type, 'tenant');
+  assert.equal(sessions[1].scope_id, 'tenant-one');
+  assert.equal(sessions[1].credential_id, 'credential-one');
+});
+
+test('session is rejected when its assignment version changes', () => {
+  resetCredential(new Date(now - 120_000).toISOString());
+  assignment.updated_at = new Date(now - 10_000).toISOString();
+  assert.equal(sandbox.validateAuthSession_('opaque-session-token-with-sufficient-length'), null);
+  assignment.updated_at = issuedAt;
+});
+
+test('session is rejected when the role is paired with an invalid scope type', () => {
+  resetCredential(new Date(now - 120_000).toISOString());
+  assignment.role_code = 'SUPER_ADMIN';
+  assert.equal(sandbox.validateAuthSession_('opaque-session-token-with-sufficient-length'), null);
+  assignment.role_code = 'STUDENT';
 });
