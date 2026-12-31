@@ -57,17 +57,18 @@ Tanggal pencatatan: 31 Desember 2026
 - Provisioning credential dilakukan secara lokal di GAS: verifier PBKDF2 dihitung sebelum critical section, lalu keunikan credential diperiksa ulang di dalam LockService sebelum ditulis. Recovery mengganti salt/verifier dan mencabut sesi lama. Aktivasi akun menolak jika credential GAS-native aktif atau role assignment yang masih berlaku belum tersedia.
 - Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
-- CI terbaru berhasil pada commit `1a71f849183b6e3bd99cec24db4770fa8596ed6c` (run [52910800799](https://github.com/digiclass-umm/absen/actions/runs/52910800799)): **174/174 unit/contract tests lulus** dan **62/62 pemeriksaan statis lulus**. Pemeriksaan mencakup sintaks seluruh file GAS, batas fungsi publik, resolusi helper, schema 19/30 sheet, validasi request API, serta pengikatan sesi pada versi credential yang diverifikasi.
+- CI terbaru berhasil pada commit `94c5fffbe2bc364c3bf5492d80579207ffd1bdd2` (run [52911365657](https://github.com/digiclass-umm/absen/actions/runs/52911365657)): **177/177 unit/contract tests lulus** dan **63/63 pemeriksaan statis lulus**. Pemeriksaan mencakup sintaks seluruh file GAS, batas fungsi publik, resolusi helper, schema 19/30 sheet, validasi request API, serta pengikatan sesi pada versi credential yang diverifikasi.
 
 ## Hardening fondasi API dan autentikasi — 31 Desember 2026
 
 - Ditambahkan `Config.gs`, `ApiContract.gs`, dan `RequestValidation.gs`; Router memvalidasi bentuk request RPC dan batas payload sebelum dispatch.
 - Envelope respons API diberi versi `1.0.0` dan mempertahankan payload valid bernilai `false` atau `0` tanpa mengubahnya menjadi `null`.
 - Ditambahkan validator read-only `validateClassDatabaseSchemaForTenant_` untuk memeriksa schema tenant aktif tanpa membuat atau mengubah Spreadsheet.
+- Ditambahkan `ReadinessCheck.gs`: satu fungsi `runDigiClassReadinessCheck_()` menggabungkan pemeriksaan konfigurasi, benchmark PBKDF2, ketersediaan pepper, dan validasi schema database yang telah dikonfigurasi. Fungsi tidak menjalankan initializer, bootstrap, provisioning, atau deployment; hasilnya selalu `productionReady: false`.
 - Login mengikat pembuatan sesi pada snapshot credential yang benar-benar diverifikasi; versi credential diperiksa ulang di dalam lock sebelum sesi ditulis.
 - Perubahan credential mandiri dan recovery menggunakan compare-and-update atomik agar dua proses bersamaan tidak saling menimpa verifier secara diam-diam.
 - Pepper sesi hanya dibuat pada bootstrap Admin Utama; request runtime gagal tertutup jika properti pepper hilang atau tidak valid, tanpa membuat pepper pengganti secara otomatis.
-- Tes kontrak tambahan dibuat untuk validasi request, envelope API, validator schema tenant, dan race condition credential. CI terbaru mengonfirmasi 174/174 unit/contract tests dan 62/62 pemeriksaan statis lulus (run `52910800799`).
+- Tes kontrak tambahan dibuat untuk validasi request, envelope API, validator schema tenant, dan race condition credential. CI terbaru mengonfirmasi 177/177 unit/contract tests dan 63/63 pemeriksaan statis lulus (run `52911365657`).
 
 ## Autentikasi GAS-native
 
