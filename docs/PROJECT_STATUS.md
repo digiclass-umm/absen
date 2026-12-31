@@ -359,7 +359,7 @@ Tidak satu pun langkah tersebut mengizinkan aktivasi login, bootstrap, migrasi d
 ## Rate-limit autentikasi sebelum KDF
 
 - `AuthRateLimitService.gs` kini membuat reservasi percobaan secara append-only di bawah ScriptLock sebelum pencarian identitas dan KDF. Delapan percobaan gagal atau masih pending dalam jendela 15 menit menyebabkan penolakan sementara.
-- Setiap reservasi memakai HMAC identifier fingerprint dan correlation ID; hasil akhir dicatat sebagai `login_failed` atau `login_succeeded`. Event lama `login/failure` tetap dihitung selama masa kompatibilitas.
+- Setiap reservasi memakai HMAC identifier fingerprint dan correlation ID; hasil akhir dicatat sebagai `login_failed` atau `login_succeeded`. Request yang sudah diblokir tidak menambah baris event baru agar log tidak dapat dipenuhi melalui spam request yang telah dibatasi. Event lama `login/failure` tetap dihitung selama masa kompatibilitas.
 - Kegagalan lock, pepper, penyimpanan, atau kapasitas event menyebabkan fail-closed. Jika pencatatan hasil sukses gagal setelah sesi dibuat, sesi tersebut langsung dicabut.
 - Karena GAS HTML Service tidak memberikan alamat IP sumber yang dapat dipercaya ke `google.script.run`, `source_fingerprint` tidak diisi dari user-agent palsu. Pembatasan sumber yang kuat memerlukan mekanisme yang tersedia pada runtime/arsitektur yang disetujui; tidak mengarang fingerprint IP.
 - Ditambahkan lima pengujian reservasi, batas delapan attempt, hasil sukses/gagal, idempotensi finalisasi, kompatibilitas event lama, dan lock timeout.
