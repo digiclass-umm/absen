@@ -3,7 +3,7 @@ const AUTH_RATE_WINDOW_SECONDS_ = 15 * 60;
 const AUTH_RATE_MAX_FAILURES_ = 8;
 function createAuthIdentifierFingerprint_(identifier) {
   const normalized = normalizeLoginIdentifier_(identifier);
-  const secret = getOrCreateSessionPepper_();
+  const secret = getSessionPepper_();
   const bytes = Utilities.computeHmacSha256Signature("login:" + normalized, secret, Utilities.Charset.UTF_8);
   return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/g, "");
 }
@@ -35,7 +35,7 @@ function isAuthIdentifierRateLimited_(identifier) {
 /** Public student-registration limiter. Stores only keyed fingerprints in Script Cache. */
 function enforceStudentRegistrationRateLimit_(tenantId, identifier) {
   const normalized=normalizeLoginIdentifier_(identifier);
-  const secret=getOrCreateSessionPepper_();
+  const secret=getSessionPepper_();
   const raw="registration:"+String(tenantId)+":"+normalized;
   const digest=Utilities.computeHmacSha256Signature(raw,secret,Utilities.Charset.UTF_8);
   const key="reg_"+Utilities.base64EncodeWebSafe(digest).replace(/[^A-Za-z0-9_-]/g,"").slice(0,40);
