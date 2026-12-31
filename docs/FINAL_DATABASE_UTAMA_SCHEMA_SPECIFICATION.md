@@ -483,7 +483,7 @@ Tujuan: challenge sekali pakai untuk aktivasi akun, reset kredensial, verifikasi
 | challenge_id | ID | Ya | Primary key |
 | user_id | ID | Tidak | FK Users bila sudah ada |
 | identifier_id | ID | Tidak | FK UserIdentifiers |
-| challenge_type | ENUM | Ya | account_activation, credential_reset, identifier_verification, account_recovery |
+| challenge_type | ENUM | Ya | account_activation, credential_reset, identifier_verification, account_recovery, login_pre_auth |
 | challenge_hash | HASH | Ya | Hash kode/token challenge |
 | challenge_status | ENUM | Ya | pending, verified, consumed, expired, revoked, locked |
 | expires_at | TIMESTAMP | Ya | Masa berlaku |
@@ -496,7 +496,7 @@ Tujuan: challenge sekali pakai untuk aktivasi akun, reset kredensial, verifikasi
 | created_by | ID | Tidak | Aktor/system |
 | purpose | ENUM | Ya | account_activation, credential_reset, identifier_verification, account_recovery, login_pre_auth |
 | role_code | ENUM | Untuk login_pre_auth | Role yang telah diverifikasi server |
-| assignment_ids_json | JSON | Untuk login_pre_auth | Daftar assignment aktif yang lolos verifikasi awal |
+| assignment_ids_json | JSON | Untuk login_pre_auth | Snapshot daftar assignment ID beserta updated_at saat verifikasi awal |
 | selected_assignment_id | ID | Untuk login_pre_auth setelah pemilihan | Assignment yang dipilih dan diverifikasi ulang server |
 | credential_id | ID | Untuk login_pre_auth | Credential yang diverifikasi |
 | credential_updated_at | TIMESTAMP | Untuk login_pre_auth | Snapshot versi credential |
