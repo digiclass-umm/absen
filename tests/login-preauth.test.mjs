@@ -56,6 +56,8 @@ function buildRuntime() {
     isCredentialChangeRequired_(){return false;}
   };
   vm.runInNewContext(source,sandbox,{filename:"LoginPreAuthService.gs"});
+  sandbox.hashLoginPreAuthToken_ = () => "challenge-hash";
+  sandbox.createLoginContextFingerprint_ = () => "context-fingerprint";
   return {
     api:sandbox,
     get challenges(){return challengeRows;},
