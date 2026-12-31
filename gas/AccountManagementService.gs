@@ -281,7 +281,8 @@ function setManagedAccountStatus_(userId, status, actor, institutionId, reason) 
 function requireActorPermission_(actor, permission, scopeType, scopeId) {
   const userId = actor && (actor.userId || actor.user_id);
   if (!userId) throw new Error("AUTH_REQUIRED");
-  if (authorizeAction_(userId, permission, scopeType, scopeId) !== true) throw new Error("ACCESS_DENIED");
+  if (!actor.assignmentId) throw new Error("AUTH_ROLE_ASSIGNMENT_REQUIRED");
+  if (authorizeAction_(userId, permission, scopeType, scopeId, actor.assignmentId) !== true) throw new Error("ACCESS_DENIED");
 }
 
 function cleanText_(value, min, max) {
