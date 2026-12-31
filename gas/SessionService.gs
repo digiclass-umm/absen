@@ -84,16 +84,33 @@ function createSessionBearerToken_() {
 }
 
 function hashSessionToken_(token) {
-  const secret = getOrCreateSessionPepper_();
+  const secret = getSessionPepper_();
   const bytes = Utilities.computeHmacSha256Signature(token, secret, Utilities.Charset.UTF_8);
   return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/g, "");
 }
 
-function getOrCreateSessionPepper_() {
-  const props = PropertiesService.getScriptProperties();
-  let secret = props.getProperty(AUTH_SESSION_SECRET_PROPERTY);
-  if (secret) return secret;
-  secret = [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid()].join("");
-  props.setProperty(AUTH_SESSION_SECRET_PROPERTY, secret);
+/** Initialize the session pepper only during operator-controlled Admin bootstrap. */
+function ensureSessionPepper_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new Error("RATE_LIMIT_BUSY");
+  try {
+    const props = PropertiesService.getScriptProperties();
+    let secret = props.getProperty(AUTH_SESSION_SECRET_PROPERTY);
+    if (!secret) {
+      secret = [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid()].join("");
+      props.setProperty(AUTH_SESSION_SECRET_PROPERTY, secret);
+    }
+    if (String(secret).length < 64) throw new Error("AUTH_SESSION_PEPPER_INVALID");
+    return secret;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Runtime reads fail closed; requests must never silently rotate a missing pepper. */
+function getSessionPepper_() {
+  const secret = PropertiesService.getScriptProperties().getProperty(AUTH_SESSION_SECRET_PROPERTY);
+  if (!secret) throw new Error("AUTH_SESSION_PEPPER_MISSING");
+  if (String(secret).length < 64) throw new Error("AUTH_SESSION_PEPPER_INVALID");
   return secret;
 }
