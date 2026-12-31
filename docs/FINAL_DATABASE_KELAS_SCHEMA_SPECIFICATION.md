@@ -3,7 +3,7 @@
 Project: DigiClass UMM - Absen  
 Repository: digiclass-umm/absen  
 Branch: main  
-Schema version: 1.1.0  
+Schema version: 1.4.0  
 Status: Final design specification; not yet applied to a Spreadsheet
 
 ## 1. Purpose and boundaries
@@ -69,6 +69,10 @@ Rules:
 | 24 | TenantSettings | Tenant-level academic settings |
 | 25 | TenantAuditLog | Tenant operational audit |
 | 26 | TenantSchemaMigrations | Tenant schema migration history |
+| 27 | AcademicEvents | Academic activity/event calendar |
+| 28 | AcademicHolidays | Holiday and non-teaching calendar |
+| 29 | AcademicEventReminders | Idempotent scheduled reminder ledger |
+| 30 | Notifications | In-app notification inbox |
 
 ## 4. Sheet specifications
 
@@ -810,10 +814,10 @@ All permissions are enforced server-side using central RoleAssignments, tenant m
 - Server time is authoritative.
 - Session must be open and inside the configured attendance window.
 - Challenge is short-lived, opaque, session-bound, and replay-resistant.
-- GPS accuracy, coordinates, geofence radius, distance, membership, offering, and student eligibility are validated on server.
+- QR attendance does not require GPS, geofence, coordinates, or location accuracy. Server validates the session, QR token, individual challenge, membership, offering, and student eligibility.
 - One effective attendance record exists per student/session.
 - Manual correction requires authorized actor, reason, and audit.
-- Precise location retention is minimized; institution sets retention and thresholds.
+- Legacy location columns remain in the schema for compatibility but are blank/unused for the QR attendance method.
 - Device clock and client-supplied attendance status are never authoritative.
 
 ### 8.5 Assignments and quizzes
@@ -865,7 +869,7 @@ A critical integrity failure blocks activation or the affected operation. Do not
 
 - Collect only data needed for academic operations.
 - Restrict academic notes, grades, submissions, and attendance details by scope.
-- Minimize GPS precision and retention.
+- Do not collect GPS coordinates for QR attendance; legacy location fields remain blank.
 - Avoid storing device fingerprint or IP unless a documented security purpose and retention policy exist.
 - Student submissions and grades are not visible to other students.
 - Audit details are sanitized.
@@ -875,11 +879,11 @@ A critical integrity failure blocks activation or the affected operation. Do not
 
 - Sheets is not a relational transactional database; all foreign key and unique constraints are application-enforced.
 - Use batch operations and avoid repeated full-sheet scans on every request.
-- Lock critical write paths; do not hold locks during slow external services.
+- Lock critical write paths; do not hold locks during slow operations. Authentication and credential lifecycle are GAS-native; no external broker is required.
 - Use CacheService only as a non-authoritative optimization.
 - Design for execution timeouts and partial completion.
 - Keep append-only logs bounded through archival policy.
-- If tenant count, attendance frequency, or concurrent writes exceed practical limits, migrate storage to a relational database while retaining domain IDs and service contracts.
+- If tenant count, attendance frequency, or concurrent writes exceed practical GAS/Sheets limits, document the constraint and seek an explicit architecture decision before introducing any additional platform or database.
 
 ## 13. Acceptance criteria
 
