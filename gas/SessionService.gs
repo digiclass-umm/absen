@@ -4,6 +4,10 @@
  */
 const AUTH_SESSION_DEFAULT_TTL_SECONDS = 60 * 60 * 8;
 const AUTH_SESSION_SECRET_PROPERTY = "DIGICLASS_SESSION_PEPPER_V1";
+const AUTH_ROLE_SCOPE_TYPES_ = Object.freeze({
+  SUPER_ADMIN:"institution",CLASS_ADMIN:"tenant",LECTURER:"tenant",
+  STUDENT:"tenant",DEAN:"faculty",RECTORATE:"institution"
+});
 
 function createAuthSession_(userId, options, expectedCredential, expectedAssignment) {
   options = options || {};
@@ -119,6 +123,7 @@ function validateAuthSession_(token) {
 
 function isAssignmentScopeActiveForSession_(assignment) {
   if (!assignment || !assignment.scope_type || !assignment.scope_id || !assignment.institution_id) return false;
+  if (AUTH_ROLE_SCOPE_TYPES_[String(assignment.role_code || "")] !== assignment.scope_type) return false;
   if (assignment.scope_type === "institution") {
     const institution = mainRepositoryFind_("Institutions", "institution_id", assignment.scope_id);
     return !!institution && institution.status === "active" &&
