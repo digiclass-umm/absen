@@ -17,7 +17,7 @@ function loadReadinessContext(mainDatabaseId, mainValid = true, classValid = tru
     PropertiesService: { getScriptProperties() { return { getProperty(key) { return key === "DIGICLASS_MAIN_DATABASE_ID" ? mainDatabaseId : null; } }; } },
     getCredentialPepperBytes_() { return [1]; },
     getSessionPepper_() { return "session-pepper-valid"; },
-    runCredentialKdfRuntimeCheck_() { return { iterations:120000, benchmarkDurationMs:350, knownAnswerPassed:true }; },
+    runCredentialKdfRuntimeCheck_() { return { iterations:120000, benchmarkDurationMs:350, knownAnswerPassed:true, measurements:[{iterations:1000,durationMs:4},{iterations:2500,durationMs:10},{iterations:5000,durationMs:20},{iterations:10000,durationMs:40}] }; },
     validateMainDatabaseSchema_() { return { valid:mainValid, sheetCount:19, errors:mainValid ? [] : ["header mismatch"] }; },
     validateClassDatabaseSchemaForTenant_(tenantId) {
       assert.equal(tenantId, "tenant-test");
