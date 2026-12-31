@@ -11,6 +11,7 @@ let sessions = [];
 let credentials = [];
 const sandbox = {
   Date, String, isFinite, Error,
+  CREDENTIAL_KDF_ALGORITHM_: 'PBKDF2-HMAC-SHA256',
   hashSessionToken_() { return 'fixed-token-hash'; },
   mainRepositoryList_(sheet, filters) {
     const rows = sheet === 'AuthSessions' ? sessions : sheet === 'Credentials' ? credentials : [];
@@ -41,7 +42,8 @@ function resetCredential(updatedAt) {
   credentials = [{
     user_id: 'user-one',
     credential_status: 'active',
-    verifier: 'FIREBASE_AUTH',
+    verifier: 'stored-verifier',
+    algorithm: 'PBKDF2-HMAC-SHA256',
     updated_at: updatedAt
   }];
 }
@@ -65,13 +67,15 @@ test('session is rejected if credential state is missing or ambiguous', () => {
     {
       user_id: 'user-one',
       credential_status: 'active',
-      verifier: 'FIREBASE_AUTH',
+      verifier: 'stored-verifier',
+    algorithm: 'PBKDF2-HMAC-SHA256',
       updated_at: new Date(now - 120_000).toISOString()
     },
     {
       user_id: 'user-one',
       credential_status: 'active',
-      verifier: 'FIREBASE_AUTH',
+      verifier: 'stored-verifier',
+    algorithm: 'PBKDF2-HMAC-SHA256',
       updated_at: new Date(now - 120_000).toISOString()
     }
   );
