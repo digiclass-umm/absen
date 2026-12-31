@@ -29,6 +29,13 @@ function beginLoginPreAuth_(identifier, secret, selectedRole, context) {
     finalizeAuthAttempt_(reservation,"failure","LOGIN_INVALID","");
     return {success:false,error:"AUTH_INVALID_CREDENTIALS"};
   }
+  resolved.assignments = resolved.assignments.filter(function(item) {
+    return isAssignmentScopeActiveForSession_(item);
+  });
+  if (!resolved.assignments.length) {
+    finalizeAuthAttempt_(reservation,"failure","LOGIN_INVALID","");
+    return {success:false,error:"AUTH_INVALID_CREDENTIALS"};
+  }
   const userId = resolved.identity.user.user_id;
   const security = mainRepositoryFind_("AccountSecurity","user_id",userId);
   if (security && security.locked_until && Date.parse(security.locked_until) > Date.now()) {
