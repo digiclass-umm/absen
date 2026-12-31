@@ -1,123 +1,77 @@
-# Runbook Paket GAS Non-Produksi
+# Runbook Implementasi GAS Non-Produksi
 
-Status: paket sumber disiapkan; belum dipush ke project GAS, belum menjalankan initializer, dan belum membuat atau mengubah Spreadsheet.
+Status: **panduan diselaraskan dengan arsitektur GAS-native; belum ada push source ke project GAS atau eksekusi initializer.**
 
-## 1. Tujuan dan batas
+## 1. Batas ekosistem dan target
 
-Runbook ini menyiapkan deployment ke **project Google Apps Script DigiClass yang sudah ada**, bukan membuat project GAS baru. Gunakan project yang telah ditetapkan sebagai target. Mulai dengan deployment uji privat; jangan mengaktifkan akses pengguna umum.
+Komponen operasional DIGICLASS dibatasi pada:
+1. Google Apps Script — aplikasi, backend, autentikasi, otorisasi, dan proses bisnis.
+2. Google Spreadsheet — Database Utama dan Database Kelas.
+3. GitHub — source code, dokumentasi, dan pengujian otomatis.
 
-Manifest gas/appsscript.json memakai:
-- Runtime V8 dan timezone Asia/Jayapura.
-- Eksekusi web app sebagai pemilik deployment.
-- Akses web app MYSELF (hanya pemilik) untuk tahap pengujian awal.
+Gunakan project Google Apps Script DigiClass–Absen yang sudah ada. Jangan membuat project GAS baru. Database Utama dan Database Kelas dibuat dengan schema baru sesuai spesifikasi final; jangan menghubungkan atau memigrasikan schema lama.
 
-Akses tersebut sengaja privat. Jangan mengubahnya menjadi DOMAIN atau ANYONE sebelum autentikasi broker, transport sesi, dan review keamanan selesai.
+Firebase, Cloud Run, Firestore, Secret Manager, dan auth broker eksternal tidak digunakan. Jangan mengisi Script Properties dengan URL/secret broker.
 
-## 2. Isi paket
+## 2. Manifest dan konfigurasi
 
-Folder gas/ merupakan root proyek clasp dan memuat:
-- Semua file backend .gs.
-- Template .html untuk Index, Styles, Client.js, dan QRCode.
-- appsscript.json sebagai manifest.
-- .claspignore untuk mengecualikan dokumentasi dan file non-runtime.
+Manifest `gas/appsscript.json` menetapkan runtime V8 dan timezone `Asia/Jayapura`. Konfigurasi database dan rahasia aplikasi dikelola melalui Script Properties dengan nama property yang ditentukan spesifikasi. Tidak ada nilai rahasia di GitHub, source code, Spreadsheet, atau chat.
 
-File .clasp.json yang berisi Script ID **tidak disimpan di repository**. Simpan hanya secara lokal di folder kerja deployment.
+Web app tetap privat selama pengembangan. Jangan mengubah akses menjadi publik/domain sebelum autentikasi GAS-native, transport sesi, dan pemeriksaan keamanan lulus.
 
-## 3. Persiapan komputer Windows
+## 3. Cara memperbarui source GAS tanpa aplikasi tambahan
 
-Prasyarat:
-- Node.js 22 atau lebih baru.
-- Akses Editor ke project GAS DigiClass yang sudah ada.
-- Google Apps Script API diaktifkan untuk akun operator pada pengaturan pengguna Apps Script.
-- Git repository telah diambil ke komputer.
+Apps Script Editor tidak menyediakan sinkronisasi GitHub satu-klik bawaan. Untuk tetap memakai hanya GAS, Spreadsheet, dan GitHub:
+1. Buka repository GitHub `digiclass-umm/absen` pada branch `main`.
+2. Buka project GAS DigiClass–Absen yang sudah ada melalui Apps Script Editor.
+3. Pindahkan file dari folder `gas/` ke file bernama sama di Apps Script Editor sesuai peta modul yang telah disepakati.
+4. Periksa setiap file setelah ditempel; jangan menghapus file project yang belum dipetakan.
+5. Bandingkan daftar file dan nama fungsi publik dengan manifest/peta modul di repository.
+6. Simpan source, lalu jalankan pemeriksaan sintaks/runtime non-destruktif dari editor.
 
-Buka PowerShell pada folder repository:
+Catatan: sinkronisasi otomatis membutuhkan pemanggilan Apps Script API dari GitHub Actions atau alat CLI tambahan. Itu bukan fitur native GAS/GitHub Editor. Karena pengguna ingin menghindari aplikasi lain, cara manual melalui editor menjadi jalur standar untuk saat ini. Otomatisasi tidak ditambahkan tanpa alasan dan persetujuan.
 
-    npm.cmd install --global @google/clasp
-    clasp.cmd login
+## 4. Gerbang sebelum menjalankan kode yang mengubah data
 
-Jika perintah clasp.cmd tidak ditemukan setelah instalasi, tutup dan buka ulang terminal. Jangan mengubah ExecutionPolicy hanya untuk menjalankan langkah ini.
+Jangan menjalankan initializer, bootstrap, provisioning, reset, atau fungsi yang membuat/mengubah Spreadsheet sampai:
+- project GAS target diverifikasi sebagai project DigiClass–Absen yang benar;
+- spesifikasi Database Utama dan Database Kelas serta schema version sudah final;
+- ID Spreadsheet uji baru telah diverifikasi secara langsung;
+- fungsi hanya menargetkan ID database uji yang ditentukan secara eksplisit;
+- backup dan rencana pemulihan tersedia;
+- tindakan operator disetujui.
 
-## 4. Buat folder kerja lokal yang terhubung ke project GAS yang sama
+Jangan gunakan Spreadsheet produksi atau data pribadi mahasiswa/dosen nyata untuk pengujian.
 
-Pilih Script ID dari project GAS DigiClass yang sudah ada. Jangan membuat project baru.
+## 5. Urutan implementasi dan pengujian
 
-    $repo = (Get-Location).Path
-    $deploy = Join-Path $repo "gas-deploy-local"
-    New-Item -ItemType Directory -Force -Path $deploy | Out-Null
-    Set-Location $deploy
-    clasp.cmd clone "SCRIPT_ID_PROJECT_GAS_DIGICLASS_YANG_SUDAH_ADA"
+1. Kunci spesifikasi schema dan manifest seluruh sheet/header.
+2. Kunci peta modul GAS dan kontrak API.
+3. Selesaikan autentikasi GAS-native: verifier, rate-limit, session, dan transport.
+4. Selesaikan repository layer dan provisioning idempoten.
+5. Selesaikan layanan akun/role/scope dan seluruh domain akademik.
+6. Jalankan unit, contract, schema, authorization, tenant-isolation, QR, dan regression tests di GitHub.
+7. Setelah source stabil, lakukan satu putaran runtime pada project GAS non-produksi dan Spreadsheet uji baru.
+8. Catat hasil runtime; perbaiki temuan secara terkelompok dan ulangi hanya tes terdampak beserta regression suite.
+9. Jangan deploy ke pengguna atau mengaktifkan database produksi sebelum seluruh acceptance criteria disetujui.
 
-Ganti placeholder dengan Script ID yang diverifikasi langsung dari project GAS yang benar. Jangan mengirim Script ID atau token akses ke chat, issue, atau repository.
+## 6. Pemeriksaan runtime GAS yang direncanakan
 
-Setelah clone berhasil, salin isi folder gas dari repository ke folder deployment lokal, **tetapi jangan menimpa atau menghapus file .clasp.json** yang dibuat clasp. Contoh:
+- Semua file GAS tersimpan dan seluruh include/template terhubung.
+- `doGet` menampilkan aplikasi dalam mode privat.
+- Login gagal secara aman selama gerbang autentikasi belum dibuka.
+- Tidak ada endpoint browser untuk initializer atau bootstrap Admin Utama.
+- Fungsi internal tidak menjadi endpoint publik.
+- Schema validator memastikan jumlah sheet, header, versi schema, dan relasi sesuai spesifikasi.
+- Pengujian autentikasi meliputi vektor verifier, login gagal, rate-limit, lockout, expiry, replay, logout, revocation, dan perubahan credential.
+- Pengujian QR meliputi token bersama, challenge individual, rotasi, kedaluwarsa, penggunaan ulang, submission bersamaan, duplikasi, dan isolasi tenant.
+- Tidak ada permintaan geolocation/GPS sebagai syarat presensi QR.
+- Pengujian peran meliputi enam role dan batas scope institusi/fakultas/tenant/kelas.
 
-    Copy-Item (Join-Path $repo "gas\*") $deploy -Recurse -Force -Exclude ".clasp.json"
+## 7. Pemulihan
 
-Periksa bahwa .clasp.json tetap berada di gas-deploy-local, sedangkan appsscript.json, file .gs, dan template .html berada satu tingkat dengannya.
+Jika source bermasalah, hentikan pengujian dan pulihkan versi source melalui riwayat Apps Script Editor setelah memverifikasi project yang benar. Jangan menghapus Spreadsheet, project, deployment, atau versi lama sebagai langkah pemulihan otomatis.
 
-Folder gas-deploy-local hanya folder kerja lokal dan tidak perlu dikomit. Pastikan .clasp.json tidak pernah masuk Git.
+## 8. Batas status
 
-## 5. Pemeriksaan sebelum push
-
-Dari folder gas-deploy-local:
-
-    clasp.cmd status
-
-Pastikan daftar file sesuai modul repository dan target Script ID adalah project DigiClass yang sudah ada. Periksa kembali akun Google yang sedang login dan nama project di Apps Script Editor.
-
-Jalankan tes repository sebelum push:
-
-    Set-Location $repo
-    node --test tests/*.test.mjs services/auth-broker/*.test.mjs
-    node scripts/validate-project.mjs
-
-Jangan lanjut jika salah satu pemeriksaan gagal atau project target belum dapat diverifikasi.
-
-## 6. Push kode ke project GAS uji
-
-Setelah target dipastikan benar dan persetujuan operator untuk memperbarui source GAS tersedia, dari folder gas-deploy-local jalankan:
-
-    clasp.cmd push
-
-Tinjau prompt perubahan file dengan teliti. Jangan gunakan --force pada tahap awal. Setelah push, buka Apps Script Editor dan pastikan seluruh file source serta HTML template tersedia.
-
-Push source **tidak sama dengan deployment web app**. Jangan membuat versi deployment atau mengubah URL aktif dalam tahap ini.
-
-## 7. Larangan sebelum gerbang keamanan terpenuhi
-
-Jangan lakukan hal berikut:
-- Jangan menjalankan initializeMainDatabase_, initializeClassDatabase_, bootstrap Admin Utama, atau provisioning tenant sebelum database uji yang tepat diverifikasi dan tindakan tersebut disetujui.
-- Jangan mengisi Script Properties produksi, secret broker, Firebase API key, atau HMAC secret melalui chat/repository.
-- Jangan deploy web app dengan akses DOMAIN/ANYONE.
-- Jangan mengaktifkan tombol login atau mengubah fail-closed authentication.
-- Jangan menghubungkan database lama atau melakukan migrasi data lama.
-- Jangan menguji dengan data pribadi mahasiswa/dosen yang nyata.
-
-## 8. Gerbang pengujian runtime berikutnya
-
-Setelah source berhasil dipush ke project GAS uji:
-1. Tinjau log dan compile/runtime error melalui Apps Script Editor.
-2. Pastikan doGet menampilkan halaman login yang masih terkunci.
-3. Pastikan apiDispatch menolak login dengan AUTH_TRANSPORT_NOT_ENABLED.
-4. Pastikan tidak ada endpoint browser untuk menjalankan initializer atau bootstrap Admin Utama.
-5. Setelah persetujuan terpisah, siapkan Spreadsheet uji baru dan verifikasi ID sebelum initializer dijalankan.
-6. Konfigurasikan Firebase/Cloud Run broker pada project non-produksi, lalu jalankan skenario pada docs/INTEGRATION_TEST_PLAN.md.
-7. Catat hasil, error, dan bukti uji tanpa menyalin token, secret, PIN, atau data pribadi.
-
-## 9. Pemulihan
-
-Jika push source menimbulkan masalah:
-- Hentikan perubahan lanjutan.
-- Jangan menjalankan initializer atau deployment.
-- Gunakan riwayat versi Apps Script untuk memulihkan source sebelumnya setelah memastikan project yang benar.
-- Jangan menghapus project, Spreadsheet, deployment, atau versi lama sebagai langkah pemulihan otomatis.
-
-## 10. Kriteria selesai tahap paket
-
-- Manifest GAS tersedia dan tervalidasi.
-- Seluruh file yang dirujuk oleh include_() ada dalam paket.
-- Paket hanya memuat source GAS/HTML dan tidak menyertakan dokumentasi atau file lisensi sebagai runtime.
-- Target project tetap project GAS yang sudah ada.
-- Deployment awal tetap privat (MYSELF).
-- Tidak ada database, akun, secret, resource cloud, atau deployment produksi yang dibuat/diubah oleh proses persiapan paket.
+CI GitHub dan unit test tidak membuktikan runtime GAS. Sampai pengujian runtime selesai, jangan menyatakan aplikasi siap produksi. Tidak ada pembuatan akun, Spreadsheet, secret, resource eksternal, atau deployment produksi melalui runbook ini.
