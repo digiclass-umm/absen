@@ -294,7 +294,7 @@ function listAccessibleTenants_(actor) {
   if(!userId)throw new Error("AUTH_REQUIRED");
   const tenants=mainRepositoryList_("TenantDirectory",{tenant_status:"active"},5000);
   return tenants.filter(function(tenant){
-    return authorizeTenantAction_(userId,"course.read",tenant.tenant_id);
+    return !!actor.assignmentId && authorizeTenantAction_(userId,"course.read",tenant.tenant_id,actor.assignmentId);
   }).map(function(tenant){
     return {tenantId:tenant.tenant_id,tenantCode:tenant.tenant_code,tenantName:tenant.tenant_name,
       organizationalUnitId:tenant.organizational_unit_id};
