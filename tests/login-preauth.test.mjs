@@ -134,3 +134,36 @@ test("pre-auth challenge rejects changed credential and revoked assignment snaps
   assert.equal(runtime.challenges[0].challenge_status,"revoked");
   assert.equal(runtime.sessionCount,0);
 });
+
+test("pre-auth challenge is rejected when the selected assignment version changes", () => {
+  const runtime=buildRuntime();
+  runtime.addChallenge(validChallenge());
+  assignment.updated_at = new Date(now - 5_000).toISOString();
+  const result=runtime.api.completeLoginPreAuth_("a-valid-preauth-token-with-at-least-40-characters","assignment-1",{});
+  assert.equal(result.success,false);
+  assert.equal(runtime.challenges[0].attempt_count,1);
+  assert.equal(runtime.sessionCount,0);
+  assignment.updated_at = issuedAt;
+});
+
+test("expired pre-auth challenge is marked expired and cannot create a session", () => {
+  const runtime=buildRuntime();
+  runtime.addChallenge(validChallenge({expires_at:new Date(now - 1_000).toISOString()}));
+  const result=runtime.api.completeLoginPreAuth_("a-valid-preauth-token-with-at-least-40-characters","assignment-1",{});
+  assert.equal(result.success,false);
+  assert.equal(runtime.challenges[0].challenge_status,"expired");
+  assert.equal(runtime.sessionCount,0);
+});
+
+test("pre-auth challenge issuance revokes an older pending challenge for the same user", () => {
+  const runtime=buildRuntime();
+  runtime.addChallenge(validChallenge({challenge_id:"old-challenge"}));
+  const resolved={
+    identity:{user:{user_id:"user-1"},identifier:{identifier_id:"identifier-1"}},
+    roleCode:"STUDENT",assignments:[assignment]
+  };
+  runtime.api.issueLoginPreAuthChallenge_(resolved,credential,{});
+  assert.equal(runtime.challenges[0].challenge_status,"revoked");
+  assert.equal(runtime.challenges.length,2);
+  assert.equal(runtime.challenges[1].challenge_status,"pending");
+});
