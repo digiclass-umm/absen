@@ -28,28 +28,34 @@
           <span>Laporan akademik terintegrasi</span>
         </div>
       </div>
-      <section class="panel login-panel">
-        <div class="panel-heading"><span class="eyebrow">PORTAL DIGICLASS</span><h2>Pilih jalur masuk</h2><p>Pilih peran yang sesuai dengan akun dan kewenangan Anda.</p></div>
-        <div class="role-entry-grid" id="loginRoleChoices" aria-label="Pilihan jalur masuk">
-          <button class="role-entry-option" type="button" data-role="SUPER_ADMIN" aria-pressed="false"><span class="role-entry-icon">A1</span><span><strong>Admin Utama</strong><small>Administrasi dan pengawasan sistem</small></span></button>
-          <button class="role-entry-option" type="button" data-role="CLASS_ADMIN" aria-pressed="false"><span class="role-entry-icon">A2</span><span><strong>Admin Kelas</strong><small>Pengelolaan ruang kelas digital</small></span></button>
-          <button class="role-entry-option" type="button" data-role="LECTURER" aria-pressed="false"><span class="role-entry-icon">D</span><span><strong>Dosen</strong><small>Perkuliahan dan presensi QR</small></span></button>
-          <button class="role-entry-option" type="button" data-role="STUDENT" aria-pressed="false"><span class="role-entry-icon">M</span><span><strong>Mahasiswa</strong><small>Jadwal, presensi, dan pembelajaran</small></span></button>
-          <button class="role-entry-option" type="button" data-role="DEAN" aria-pressed="false"><span class="role-entry-icon">DK</span><span><strong>Dekan</strong><small>Pemantauan akademik tingkat fakultas</small></span></button>
-          <button class="role-entry-option" type="button" data-role="RECTORATE" aria-pressed="false"><span class="role-entry-icon">R</span><span><strong>Rektorat</strong><small>Ringkasan dan laporan institusi</small></span></button>
-        </div>
-        <p class="role-entry-hint" id="selectedRoleHint">Pilih salah satu jalur untuk melanjutkan.</p>
-        <div id="loginNotice" class="notice notice-warning" role="status">Login sementara dikunci sampai autentikasi, verifikasi peran, dan transport sesi selesai diuji.</div>
-        <form id="loginForm">
-          <input id="selectedRole" name="selectedRole" type="hidden" value="">
-          <label for="identifier">Email, NIM, NIDN, atau username</label>
-          <input id="identifier" name="identifier" autocomplete="username" placeholder="Masukkan identitas akun" disabled>
-          <label for="secret">PIN atau kata sandi</label>
-          <input id="secret" name="secret" type="password" autocomplete="current-password" placeholder="Masukkan PIN atau kata sandi" disabled>
-          <button id="loginButton" class="primary-button" type="submit" disabled>Masuk ke DigiClass</button>
-        </form>
-        <p class="form-footnote">Akses dibuka setelah layanan autentikasi siap. Jangan membagikan PIN kepada siapa pun.</p>
-      </section>
+      <div class="login-column">
+        <section class="panel login-panel">
+          <div class="panel-heading"><span class="eyebrow">PORTAL DIGICLASS</span><h2>Masuk ke DIGICLASS</h2><p>Gunakan identitas akun dan PIN untuk melanjutkan.</p></div>
+          <div id="loginNotice" class="notice notice-warning" role="status">Login sementara dikunci sampai autentikasi, verifikasi peran, dan transport sesi selesai diuji.</div>
+          <form id="loginForm">
+            <input id="selectedRole" name="selectedRole" type="hidden" value="">
+            <label for="identifier">Email, NIM, NIDN, atau username</label>
+            <input id="identifier" name="identifier" autocomplete="username" placeholder="Masukkan identitas akun" disabled>
+            <label for="secret">PIN atau kata sandi</label>
+            <input id="secret" name="secret" type="password" autocomplete="current-password" placeholder="Masukkan PIN atau kata sandi" disabled>
+            <button id="loginButton" class="primary-button" type="submit" disabled>Masuk ke DigiClass</button>
+          </form>
+          <p class="form-footnote">Hak akses tetap ditentukan dan diverifikasi oleh backend. Jangan membagikan PIN kepada siapa pun.</p>
+        </section>
+        <section class="role-picker" id="loginRolePicker" aria-label="Pilihan peran">
+          <p class="role-picker-title">Pilih peran satu kali pada gadget ini. Pilihan akan tersimpan di browser.</p>
+          <div class="role-entry-grid" id="loginRoleChoices" aria-label="Pilihan jalur masuk">
+            <button class="role-entry-option" type="button" data-role="SUPER_ADMIN" aria-pressed="false"><span class="role-entry-icon">A1</span><span><strong>Admin Utama</strong><small>Administrasi dan pengawasan sistem</small></span></button>
+            <button class="role-entry-option" type="button" data-role="CLASS_ADMIN" aria-pressed="false"><span class="role-entry-icon">A2</span><span><strong>Admin Kelas</strong><small>Pengelolaan ruang kelas digital</small></span></button>
+            <button class="role-entry-option" type="button" data-role="LECTURER" aria-pressed="false"><span class="role-entry-icon">D</span><span><strong>Dosen</strong><small>Perkuliahan dan presensi QR</small></span></button>
+            <button class="role-entry-option" type="button" data-role="STUDENT" aria-pressed="false"><span class="role-entry-icon">M</span><span><strong>Mahasiswa</strong><small>Jadwal, presensi, dan pembelajaran</small></span></button>
+            <button class="role-entry-option" type="button" data-role="DEAN" aria-pressed="false"><span class="role-entry-icon">DK</span><span><strong>Dekan</strong><small>Pemantauan akademik tingkat fakultas</small></span></button>
+            <button class="role-entry-option" type="button" data-role="RECTORATE" aria-pressed="false"><span class="role-entry-icon">R</span><span><strong>Rektorat</strong><small>Ringkasan dan laporan institusi</small></span></button>
+          </div>
+          <p class="role-entry-hint" id="selectedRoleHint" aria-live="polite">Pilih salah satu jalur untuk melanjutkan.</p>
+          <div class="role-saved-summary" id="savedRoleSummary" hidden><span id="savedRoleText"></span><button class="change-role-button" id="changeLoginRole" type="button">Ganti peran</button></div>
+        </section>
+      </div>
     </section>
 
     <section id="appView" class="app-layout" hidden>
