@@ -545,3 +545,9 @@ function getClassDatabaseForTenant_(tenantId) {
   if (!rows[0][fileCol]) throw new Error("Spreadsheet tenant belum terdaftar.");
   return SpreadsheetApp.openById(String(rows[0][fileCol]));
 }
+
+/** Read-only schema validator for an already active tenant database. */
+function validateClassDatabaseSchemaForTenant_(tenantId) {
+  const spreadsheet = getClassDatabaseForTenant_(tenantId);
+  return validateSchemaSheets_(spreadsheet, CLASS_DATABASE_SCHEMA);
+}
