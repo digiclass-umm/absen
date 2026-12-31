@@ -48,7 +48,8 @@
         button.disabled=true;
         message.textContent="Pemeriksaan sedang berjalan. Mohon tunggu; benchmark autentikasi dapat memerlukan waktu.";
         google.script.run
-          .withSuccessHandler(function(data){
+          .withSuccessHandler(function(response){
+            const data=response&&response.success===true?response.data:null;
             button.disabled=false;
             if(!data||data.diagnostic!=="DIGICLASS_NONPRODUCTION_READINESS"){
               message.textContent="Respons pemeriksaan tidak dikenali. Tidak ada perubahan data yang dilakukan.";
@@ -74,7 +75,7 @@
             button.disabled=false;
             message.textContent="Pemeriksaan gagal: "+(error&&error.message?error.message:"akses ditolak")+". Tidak ada perubahan data yang dilakukan.";
           })
-          .getDigiClassReadinessPreview();
+          .apiDispatch({action:"diagnostic.readiness",payload:{},sessionToken:""});
       });
     })();
   </script>
