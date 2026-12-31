@@ -346,3 +346,11 @@ Tidak satu pun langkah tersebut mengizinkan aktivasi login, bootstrap, migrasi d
 - Tes kontrak baru memeriksa pemetaan identifier, role yang tidak cocok, assignment kedaluwarsa/masa depan, serta akun multi-assignment. Pemilihan assignment masih harus melalui pre-auth challenge sekali pakai sebelum sesi penuh.
 - Login tetap fail-closed. Tidak ada pembuatan akun, credential, challenge, sesi, perubahan Spreadsheet, atau deployment.
 
+
+
+## Database Utama schema 1.3.0 — role-bound authentication fields
+
+- Skema Database Utama dinaikkan dari 1.2.0 menjadi 1.3.0 untuk menyediakan binding eksplisit pre-authentication dan sesi: assignment, role, scope, institusi, versi assignment, dan versi credential pada `AuthSessions`; purpose, role, daftar assignment, assignment terpilih, snapshot credential, dan fingerprint konteks pada `SecurityChallenges`.
+- Ditambahkan migrasi append-only `migrateMainDatabaseAuthBinding_1_2_0_to_1_3_0_`. Migrasi memverifikasi seluruh 19 nama sheet dan header baseline 1.2.0; hanya menambahkan kolom di ujung dua sheet terkait; tidak menulis ulang sel lama; memvalidasi hasil dan mencatat `SchemaMigrations`.
+- Migrasi dipanggil hanya dari initializer operator yang dilindungi ScriptLock. Belum ada Spreadsheet yang diinisialisasi atau dimigrasikan oleh pekerjaan ini.
+- Login tetap fail-closed. Runtime autentikasi belum memakai binding baru sampai alur pre-auth dan pengujian race/concurrency selesai.
