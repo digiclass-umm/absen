@@ -1,9 +1,7 @@
 /**
  * Operator-only first Admin Utama bootstrap. Never expose through apiDispatch.
- * Required one-time Script Properties: DIGICLASS_SUPER_ADMIN_BOOTSTRAP_USERNAME,
- * DIGICLASS_SUPER_ADMIN_BOOTSTRAP_PIN, DIGICLASS_SUPER_ADMIN_BOOTSTRAP_FULL_NAME,
- * DIGICLASS_SUPER_ADMIN_BOOTSTRAP_INSTITUTION_ID.
- * The PIN is provisioned only to Firebase Auth and deleted after successful activation.
+ * The one-time PIN is read from Script Properties, converted to a GAS-native
+ * verifier, and deleted from Script Properties after successful bootstrap.
  */
 const SUPER_ADMIN_BOOTSTRAP_KEYS_ = {
   username: 'DIGICLASS_SUPER_ADMIN_BOOTSTRAP_USERNAME',
@@ -27,7 +25,7 @@ function validateSuperAdminBootstrapConfig_(input) {
   return { username: username, pin: pin, fullName: fullName, institutionId: institutionId };
 }
 
-/** Run manually in the Apps Script editor after broker and Database Utama setup. */
+/** Run manually in the Apps Script editor after the new Database Utama is verified. */
 function bootstrapSuperAdmin_() {
   const props = PropertiesService.getScriptProperties();
   const keys = SUPER_ADMIN_BOOTSTRAP_KEYS_;
@@ -35,7 +33,6 @@ function bootstrapSuperAdmin_() {
     username: props.getProperty(keys.username), pin: props.getProperty(keys.pin),
     fullName: props.getProperty(keys.fullName), institutionId: props.getProperty(keys.institutionId)
   });
-  if (!isCredentialBrokerConfigured_()) throw new Error('AUTH_BROKER_NOT_CONFIGURED');
   const institution = mainRepositoryFind_('Institutions', 'institution_id', config.institutionId);
   if (!institution || institution.status !== 'active') throw new Error('SUPER_ADMIN_BOOTSTRAP_INSTITUTION_INVALID');
 
@@ -71,7 +68,9 @@ function bootstrapSuperAdmin_() {
     if (!created.inserted) throw new Error('SUPER_ADMIN_BOOTSTRAP_IDENTITY_CONFLICT');
     user = mainRepositoryFind_('Users', 'user_id', userId);
   }
-  if (!user || user.account_status === 'disabled' || user.account_status === 'suspended') throw new Error('SUPER_ADMIN_BOOTSTRAP_ACCOUNT_UNAVAILABLE');
+  if (!user || user.account_status === 'disabled' || user.account_status === 'suspended') {
+    throw new Error('SUPER_ADMIN_BOOTSTRAP_ACCOUNT_UNAVAILABLE');
+  }
   props.setProperty(keys.userId, user.user_id);
 
   const admins = mainRepositoryList_('RoleAssignments', { role_code: 'SUPER_ADMIN', scope_type: 'institution',
@@ -88,38 +87,31 @@ function bootstrapSuperAdmin_() {
     const inserted = mainRepositoryInsertBatchIfUnique_('RoleAssignments', { user_id: user.user_id,
       role_code: 'SUPER_ADMIN', scope_type: 'institution', scope_id: config.institutionId,
       assignment_status: 'active' }, [{ sheetName: 'RoleAssignments', record: role }]);
-    if (!inserted.inserted && String(inserted.existing.user_id) !== String(user.user_id)) throw new Error('SUPER_ADMIN_ALREADY_BOOTSTRAPPED');
+    if (!inserted.inserted && String(inserted.existing.user_id) !== String(user.user_id)) {
+      throw new Error('SUPER_ADMIN_ALREADY_BOOTSTRAPPED');
+    }
   }
 
   const credentials = mainRepositoryList_('Credentials', { user_id: user.user_id }, 2);
   if (credentials.length > 1) throw new Error('CREDENTIAL_CONFIGURATION_INVALID');
-  let credential = credentials[0] || null;
-  if (!(credential && credential.credential_status === 'active' && credential.verifier === 'FIREBASE_AUTH')) {
-    if (credential && (credential.credential_status !== 'reset_required' || credential.verifier !== 'FIREBASE_AUTH_PROVISIONING' ||
-        String(credential.credential_type).toLowerCase() !== 'pin')) throw new Error('CREDENTIAL_CONFIGURATION_INVALID');
-    if (!credential) {
-      const now = new Date().toISOString();
-      credential = { credential_id: Utilities.getUuid(), user_id: user.user_id, credential_type: 'pin',
-        verifier: 'FIREBASE_AUTH_PROVISIONING', salt: '', algorithm: 'EXTERNAL',
-        parameters_json: JSON.stringify({ provider: 'firebase_auth', uid: user.user_id, version: 1 }),
-        pepper_version: '', credential_status: 'reset_required', must_change_at_next_login: true,
-        created_at: now, updated_at: now, expires_at: '', revoked_at: '', created_by: 'SYSTEM_BOOTSTRAP' };
-      const reserved = mainRepositoryInsertBatchIfUnique_('Credentials', { user_id: user.user_id },
-        [{ sheetName: 'Credentials', record: credential }]);
-      if (!reserved.inserted) throw new Error('CREDENTIAL_CONFIGURATION_INVALID');
+  if (credentials.length === 1) {
+    if (credentials[0].credential_status !== 'active' ||
+        credentials[0].algorithm !== CREDENTIAL_KDF_ALGORITHM_ || !credentials[0].verifier) {
+      throw new Error('CREDENTIAL_CONFIGURATION_INVALID');
     }
-    const provisioned = callCredentialBroker_('provision', { uid: user.user_id, secret: config.pin });
-    if (provisioned.provisioned !== true || provisioned.uid !== user.user_id) throw new Error('AUTH_PROVIDER_UNAVAILABLE');
-    mainRepositoryUpdate_('Credentials', 'credential_id', credential.credential_id, {
-      verifier: 'FIREBASE_AUTH', credential_status: 'active', must_change_at_next_login: true, updated_at: new Date().toISOString()
-    });
+  } else {
+    const credential = createCredentialRecord_(user.user_id, config.pin, 'PIN', 'SYSTEM_BOOTSTRAP', true);
+    const inserted = mainRepositoryInsertBatchIfUnique_('Credentials', { user_id: user.user_id },
+      [{ sheetName: 'Credentials', record: credential }]);
+    if (!inserted.inserted) throw new Error('CREDENTIAL_CONFIGURATION_INVALID');
   }
 
   writeAuditEvent_({ actorUserId: 'SYSTEM_BOOTSTRAP', actionCode: 'SUPER_ADMIN_BOOTSTRAPPED',
     targetType: 'user', targetId: user.user_id, outcome: 'success',
-    detail: { institutionId: config.institutionId, credentialProvider: 'firebase_auth' } });
-  mainRepositoryUpdate_('Users', 'user_id', user.user_id, { account_status: 'active',
-    updated_at: new Date().toISOString(), updated_by: 'SYSTEM_BOOTSTRAP' });
+    detail: { institutionId: config.institutionId, credentialVerifier: CREDENTIAL_KDF_ALGORITHM_ } });
+  mainRepositoryUpdate_('Users', 'user_id', user.user_id, {
+    account_status: 'active', updated_at: new Date().toISOString(), updated_by: 'SYSTEM_BOOTSTRAP'
+  });
   props.setProperty(keys.completedAt, new Date().toISOString());
   props.deleteProperty(keys.pin);
   return { success: true, userId: user.user_id, role: 'SUPER_ADMIN', institutionId: config.institutionId,
