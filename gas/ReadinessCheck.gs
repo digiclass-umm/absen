@@ -5,21 +5,21 @@
  */
 function runDigiClassReadinessCheck_(tenantId) {
   const checks = [];
-  function record(name, status, detail) {
+  function record_(name, status, detail) {
     checks.push({name:name, status:status, detail:detail || ""});
   }
-  function run(name, callback) {
+  function run_(name, callback) {
     try {
       const result = callback();
-      record(name, "PASS", result && result.detail ? result.detail : "");
+      record_(name, "PASS", result && result.detail ? result.detail : "");
       return result && result.value;
     } catch (error) {
-      record(name, "BLOCKED", String(error && error.message || "CHECK_FAILED"));
+      record_(name, "BLOCKED", String(error && error.message || "CHECK_FAILED"));
       return null;
     }
   }
 
-  run("CONFIG", function() {
+  run_("CONFIG", function() {
     if (DIGICLASS_CONFIG_.TIME_ZONE !== "Asia/Jayapura" ||
         DIGICLASS_CONFIG_.MAIN_SCHEMA_VERSION !== MAIN_DATABASE_SCHEMA_VERSION ||
         DIGICLASS_CONFIG_.CLASS_SCHEMA_VERSION !== CLASS_DATABASE_SCHEMA_VERSION) {
@@ -28,17 +28,17 @@ function runDigiClassReadinessCheck_(tenantId) {
     return {detail:"Timezone dan versi schema konsisten."};
   });
 
-  run("PBKDF2_RUNTIME", function() {
+  run_("PBKDF2_RUNTIME", function() {
     const result = runCredentialKdfRuntimeCheck_();
     return {detail:"Known-answer lulus; " + result.iterations + " iterasi dalam " + result.benchmarkDurationMs + " ms."};
   });
 
-  run("CREDENTIAL_PEPPER", function() {
+  run_("CREDENTIAL_PEPPER", function() {
     getCredentialPepperBytes_();
     return {detail:"Credential pepper tersedia dan valid; nilainya tidak ditampilkan."};
   });
 
-  run("SESSION_PEPPER", function() {
+  run_("SESSION_PEPPER", function() {
     getSessionPepper_();
     return {detail:"Session pepper tersedia dan valid; nilainya tidak ditampilkan."};
   });
@@ -46,9 +46,9 @@ function runDigiClassReadinessCheck_(tenantId) {
   const properties = PropertiesService.getScriptProperties();
   const mainDatabaseId = properties.getProperty(MAIN_DATABASE_PROPERTY_KEY);
   if (!mainDatabaseId) {
-    record("MAIN_DATABASE_SCHEMA", "BLOCKED", "Script Property Database Utama belum dikonfigurasi.");
+    record_("MAIN_DATABASE_SCHEMA", "BLOCKED", "Script Property Database Utama belum dikonfigurasi.");
   } else {
-    run("MAIN_DATABASE_SCHEMA", function() {
+    run_("MAIN_DATABASE_SCHEMA", function() {
       const result = validateMainDatabaseSchema_();
       if (!result.valid) throw new Error("MAIN_SCHEMA_INVALID: " + result.errors.join("; "));
       return {detail:result.sheetCount + " sheet sesuai schema " + MAIN_DATABASE_SCHEMA_VERSION + "."};
@@ -56,16 +56,16 @@ function runDigiClassReadinessCheck_(tenantId) {
   }
 
   if (tenantId) {
-    run("CLASS_DATABASE_SCHEMA", function() {
+    run_("CLASS_DATABASE_SCHEMA", function() {
       const result = validateClassDatabaseSchemaForTenant_(String(tenantId));
       if (!result.valid) throw new Error("CLASS_SCHEMA_INVALID: " + result.errors.join("; "));
       return {detail:result.sheetCount + " sheet sesuai schema " + CLASS_DATABASE_SCHEMA_VERSION + "."};
     });
   } else {
-    record("CLASS_DATABASE_SCHEMA", "NOT_RUN", "Isi tenantId aktif dari Database Utama untuk memeriksa satu Database Kelas.");
+    record_("CLASS_DATABASE_SCHEMA", "NOT_RUN", "Isi tenantId aktif dari Database Utama untuk memeriksa satu Database Kelas.");
   }
 
-  record("LOGIN_GATE", "LOCKED", "Login sengaja tetap nonaktif sampai benchmark, transport sesi, dan uji keamanan browser disetujui.");
+  record_("LOGIN_GATE", "LOCKED", "Login sengaja tetap nonaktif sampai benchmark, transport sesi, dan uji keamanan browser disetujui.");
   const blocked = checks.filter(function(item) { return item.status === "BLOCKED"; }).length;
   const notRun = checks.filter(function(item) { return item.status === "NOT_RUN"; }).length;
   return {
