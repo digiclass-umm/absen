@@ -395,3 +395,5 @@ Tidak satu pun langkah tersebut mengizinkan aktivasi login, bootstrap, migrasi d
 - Risiko Web Storage terhadap pencurian token melalui XSS didokumentasikan di `docs/PERSISTENT_SESSION_TRANSPORT_DESIGN.md`; audit XSS, browser refresh/reopen, dan uji runtime GAS masih wajib sebelum login diaktifkan.
 - Login publik tetap fail-closed (`AUTH_TRANSPORT_NOT_ENABLED`). Tidak ada deployment GAS, perubahan Spreadsheet/Script Properties, credential, atau sesi produksi.
 - Ditambahkan kontrak tes `tests/persistent-session-transport.test.mjs`; hasil GitHub Actions untuk commit perubahan ini masih perlu diverifikasi.
+- Pemeriksaan Actions pertama pada revisi awal transport sesi (run `52983713952`) menemukan dua tes kontrak yang masih mengasumsikan token tidak boleh disimpan di browser. Kedua kontrak tes telah diperbarui agar sesuai dengan keputusan baru: hanya token sesi opaque yang boleh disimpan, PIN tetap dilarang. Revisi setelah perbaikan belum memiliki hasil CI baru yang dapat diverifikasi.
+
