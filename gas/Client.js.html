@@ -48,9 +48,11 @@ const DigiClassApi = {
   function api(action, payload) { return DigiClassApi.call(action, payload, state.token); }
   function activeRole() {
     const assignments = state.profile && state.profile.authorization && state.profile.authorization.assignments || [];
-    const priority = ["SUPER_ADMIN","CLASS_ADMIN","LECTURER","STUDENT","RECTORATE","DEAN"];
-    for (let i=0;i<priority.length;i++) if (assignments.some(function (a) { return a.role_code === priority[i]; })) return priority[i];
-    return "";
+    const selectedRole = state.selectedLoginRole;
+    if (!selectedRole) return "";
+    return assignments.some(function (assignment) {
+      return assignment.role_code === selectedRole && assignment.status !== "revoked" && assignment.status !== "inactive";
+    }) ? selectedRole : "";
   }
   function selectedInstitution() {
     const assignments=state.profile && state.profile.authorization && state.profile.authorization.assignments || [];
