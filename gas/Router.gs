@@ -6,7 +6,7 @@ function apiDispatch(request) {
     const payload = validated.payload;
     const token = validated.sessionToken;
     if(action==="diagnostic.readiness") return apiResponse_(true,runOperatorReadinessPreview_());
-    if(action==="auth.login") return apiResponse_(false,null,"AUTH_TRANSPORT_NOT_ENABLED");
+    if(action==="auth.login" || action==="auth.completePreAuth") return apiResponse_(false,null,"AUTH_TRANSPORT_NOT_ENABLED");
 
     if(action==="membership.register") return apiResponse_(true,submitStudentRegistration_(payload));
     const session=validateAuthSession_(token); if(!session) throw new Error("AUTH_REQUIRED");
