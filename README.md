@@ -4,7 +4,7 @@ Sistem pengelolaan kelas dan presensi digital untuk Jurusan Bisnis Digital, Univ
 
 ## Status proyek
 
-Repository implementasi aktif untuk aplikasi DIGICLASS Mobile. Modul GAS, antarmuka enam peran, skema Database Utama/Kelas, autentikasi broker, presensi, pembelajaran, direktori, dan laporan dikembangkan serta divalidasi bertahap. Runtime GAS dan deployment tetap menunggu konfigurasi lingkungan non-produksi.
+Repository implementasi aktif untuk aplikasi DIGICLASS Mobile. Modul GAS, antarmuka enam peran, skema Database Utama/Kelas, autentikasi GAS-native, presensi, pembelajaran, direktori, dan laporan dikembangkan serta divalidasi bertahap. Runtime GAS dan deployment tetap menunggu konfigurasi lingkungan non-produksi.
 
 ## Prinsip arsitektur
 
@@ -24,9 +24,9 @@ Admin Utama, Admin Kelas, Dosen, Mahasiswa, Rektorat, dan Dekan.
 ## Struktur proyek
 
 - `docs/` — arsitektur, spesifikasi, keputusan, dan audit.
-- `gas/` — kode Google Apps Script.
-- `frontend/` — antarmuka web.
-- `tests/` — pengujian dan skenario validasi.
+- `gas/` — kode Google Apps Script modular.
+- `tests/` — pengujian kontrak dan simulasi terisolasi.
+- `scripts/` — validator source/schema untuk GitHub Actions.
 
 ## Keamanan
 
@@ -46,9 +46,10 @@ Repository lama `digiclass-umm/absensi` dipertahankan sebagai referensi read-onl
 
 ## Paket GAS dan pengujian terpadu
 
-- Paket sumber Google Apps Script: `gas/` (root proyek clasp).
-- Runbook persiapan GAS non-produksi: [docs/GAS_SETUP_RUNBOOK.md](docs/GAS_SETUP_RUNBOOK.md).
+- Struktur modul GAS: [docs/GAS_BACKEND_MODULE_BLUEPRINT.md](docs/GAS_BACKEND_MODULE_BLUEPRINT.md).
+- Keputusan autentikasi GAS-native: [docs/ADR_GAS_NATIVE_AUTHENTICATION.md](docs/ADR_GAS_NATIVE_AUTHENTICATION.md).
+- Runbook implementasi non-produksi: [docs/GAS_SETUP_RUNBOOK.md](docs/GAS_SETUP_RUNBOOK.md).
 - Skenario pengujian terpadu: [docs/INTEGRATION_TEST_PLAN.md](docs/INTEGRATION_TEST_PLAN.md).
-- Status implementasi dan batas kesiapan: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+- Status implementasi: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
-Paket GAS menggunakan manifest privat (`MYSELF`) untuk tahap awal. Jangan mengubah akses deployment atau menjalankan initializer sebelum project dan database uji diverifikasi serta gerbang keamanan disetujui.
+Source of truth berada di GitHub; implementasi dijalankan pada project GAS DigiClass–Absen yang sudah ada. Jangan menjalankan initializer atau mengubah deployment sebelum target dan database uji diverifikasi.
