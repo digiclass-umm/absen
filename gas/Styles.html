@@ -96,4 +96,12 @@ input{width:100%;border:1px solid rgba(150,184,222,.2);border-radius:10px;paddin
 .danger-button{border:1px solid rgba(255,112,130,.3);background:rgba(125,35,53,.28);color:#ffb3bf;border-radius:9px;padding:8px 11px;font-size:10px;font-weight:700;cursor:pointer}
 .calendar-field input[type="checkbox"]{width:18px;height:18px;accent-color:#43c5e8}
 @media(max-width:420px){.calendar-management-row{align-items:flex-start;flex-direction:column}.calendar-row-actions{justify-content:flex-start}}
+
+/* Soft animated spotlight beneath the login container */
+.login-panel{position:relative;isolation:isolate;overflow:visible}
+.login-panel>*{position:relative;z-index:1}
+.login-panel::after{content:"";position:absolute;z-index:0;pointer-events:none;left:12%;right:12%;bottom:-35px;height:68px;border-radius:50%;background:radial-gradient(ellipse at 28% 50%,rgba(246,220,120,.42),transparent 62%),radial-gradient(ellipse at 72% 50%,rgba(145,222,166,.38),transparent 64%);filter:blur(23px);opacity:.82;transform:translate3d(-5%,3px,0) scale(.96);animation:loginSpotlightDrift 9s ease-in-out infinite alternate}
+@keyframes loginSpotlightDrift{0%{transform:translate3d(-7%,4px,0) scale(.94)}50%{transform:translate3d(2%,-2px,0) scale(1.04)}100%{transform:translate3d(7%,3px,0) scale(.97)}}
+@media(prefers-reduced-motion:reduce){.login-panel::after{animation:none;transform:none}}
+
 </style>
