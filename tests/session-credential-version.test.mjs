@@ -125,6 +125,7 @@ test('session is rejected when its tenant scope is no longer active', () => {
     return originalFind(sheet, key, value);
   };
   assert.equal(sandbox.validateAuthSession_('opaque-session-token-with-sufficient-length'), null);
+  sandbox.mainRepositoryFind_ = originalFind;
 });
 
 test('new session stores the exact role, assignment, scope, and credential binding', () => {
