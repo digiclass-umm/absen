@@ -31,9 +31,9 @@ Status: **Blueprint implementasi aktif; diselaraskan dengan ADR GAS-native authe
 |---|---|
 | EntryPoint.gs | doGet sebagai entry point web app |
 | Router.gs | apiDispatch, registry action, autentikasi route, dan dispatch |
-| ApiContract.gs | envelope response, error code, API version |
+| ApiContract.gs | envelope response dan versi API |
 | RequestValidation.gs | validasi envelope RPC, tipe dasar, ukuran, dan bentuk payload |
-| Config.gs | nama Script Properties, schema version, timezone, konfigurasi non-secret |
+| Config.gs | schema version, timezone, versi API, batas request, dan konfigurasi non-secret |
 
 ### B. Identitas dan keamanan
 | Modul | Tanggung jawab |
