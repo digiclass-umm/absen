@@ -19,6 +19,19 @@ Login API sengaja tetap fail-closed (`AUTH_TRANSPORT_NOT_ENABLED`). Audit ini me
 
 Metode identifier per role belum dibekukan dalam source contract. Source saat ini menerima tipe identifier `EMAIL`, `NIM`, `NIDN`, dan `USERNAME`; pemetaan final tiap role harus ditetapkan sebelum handler login dibuka. Jangan mengasumsikan bahwa seluruh tipe identifier dapat dipakai oleh semua role.
 
+## Kebijakan identifier dan provisioning per role yang sudah ditetapkan
+
+| Jalur login | Identifier login | Secret | Pembuatan akun |
+|---|---|---|---|
+| Admin Utama (`SUPER_ADMIN`) | Username | PIN | Tidak ada pendaftaran mandiri. Username dan PIN awal disediakan operator melalui Script Properties untuk bootstrap satu kali; bootstrap mengubah PIN menjadi verifier dan menghapus PIN awal dari Properties. |
+| Admin Kelas (`CLASS_ADMIN`) | Username | PIN | Dibuat/didaftarkan oleh Admin Utama; tidak ada pendaftaran mandiri. |
+| Dosen (`LECTURER`) | NIDN | PIN | Dibuat/didaftarkan oleh Admin Utama; PIN awal standar `123456` bersifat sementara dan wajib diganti pada login pertama. Tidak ada pendaftaran mandiri. |
+| Mahasiswa (`STUDENT`) | NIM atau email | PIN | Pendaftaran mandiri; akun menunggu persetujuan Admin Kelas. |
+| Dekan (`DEAN`) | Username | PIN | Dibuat/didaftarkan oleh Admin Utama; tidak ada pendaftaran mandiri. |
+| Rektorat (`RECTORATE`) | Username | PIN | Dibuat/didaftarkan oleh Admin Utama; tidak ada pendaftaran mandiri. |
+
+Pemetaan ini adalah kebijakan akun proyek yang harus ditegakkan server-side. Tipe identifier yang sama tidak otomatis memberi role; assignment aktif tetap menjadi sumber otorisasi. Email mahasiswa hanya dapat digunakan bila identifier email tercatat aktif dan terverifikasi sesuai aturan registrasi. PIN sementara dosen harus ditandai wajib ganti sebelum akses aplikasi normal.
+
 ## Urutan verifikasi normatif
 
 1. Validasi envelope dan batas panjang input.
