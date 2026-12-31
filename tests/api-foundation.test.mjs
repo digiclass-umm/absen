@@ -38,7 +38,7 @@ test("request validator accepts supported actions and rejects malformed or overs
   const context = vm.createContext({});
   const config = fs.readFileSync(path.join(gas, "Config.gs"), "utf8");
   const validator = fs.readFileSync(path.join(gas, "RequestValidation.gs"), "utf8");
-  vm.runInContext(config + "\\n" + validator, context);
+  vm.runInContext(config + "\n" + validator, context);
   const valid = context.validateApiRequest_({
     action: "academic.calendar.reminders.enable",
     payload: { tenantId: "tenant-test" },
@@ -56,7 +56,7 @@ test("API response builder preserves false and zero payloads", () => {
   const context = vm.createContext({});
   const config = fs.readFileSync(path.join(gas, "Config.gs"), "utf8");
   const contract = fs.readFileSync(path.join(gas, "ApiContract.gs"), "utf8");
-  vm.runInContext(config + "\\n" + contract, context);
+  vm.runInContext(config + "\n" + contract, context);
   assert.equal(context.buildApiResponse_(true, false, null).data, false);
   assert.equal(context.buildApiResponse_(true, 0, null).data, 0);
   assert.equal(context.buildApiResponse_(true, undefined, null).data, null);
