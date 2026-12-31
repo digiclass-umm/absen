@@ -1,0 +1,124 @@
+/**
+ * GAS-native credential verifier.
+ * Candidate PBKDF2-HMAC-SHA256 implementation; login stays disabled until GAS runtime
+ * benchmarking and security acceptance are completed.
+ */
+const CREDENTIAL_VERIFIER_NAME_ = "GAS_PBKDF2_HMAC_SHA256";
+const CREDENTIAL_KDF_ALGORITHM_ = "PBKDF2-HMAC-SHA256";
+const CREDENTIAL_KDF_ITERATIONS_ = 120000; // provisional; runtime benchmark is a release gate
+const CREDENTIAL_KDF_KEY_LENGTH_ = 32;
+const CREDENTIAL_PEPPER_PROPERTY_ = "DIGICLASS_CREDENTIAL_PEPPER_V1";
+
+function credentialSecretPolicy_(secret, credentialType) {
+  const value = String(secret == null ? "" : secret);
+  const type = String(credentialType || "PASSWORD").toUpperCase();
+  if (type === "PIN") {
+    if (!/^\d{6,12}$/.test(value)) throw new Error("VALIDATION_CREDENTIAL_SECRET");
+  } else if (type === "PASSWORD") {
+    if (value.length < 12 || value.length > 128) throw new Error("VALIDATION_CREDENTIAL_SECRET");
+  } else {
+    throw new Error("VALIDATION_CREDENTIAL_TYPE");
+  }
+  return { value: value, type: type.toLowerCase() };
+}
+
+function createCredentialRecord_(userId, secret, credentialType, actorId, mustChange) {
+  if (!userId) throw new Error("AUTH_INVALID_USER");
+  const policy = credentialSecretPolicy_(secret, credentialType);
+  const saltText = [Utilities.getUuid(), Utilities.getUuid()].join("-");
+  const saltBytes = Utilities.newBlob(saltText).getBytes();
+  const salt = Utilities.base64EncodeWebSafe(saltBytes).replace(/=+$/g, "");
+  const parameters = { iterations: CREDENTIAL_KDF_ITERATIONS_, keyLength: CREDENTIAL_KDF_KEY_LENGTH_, version: 1 };
+  const verifier = deriveCredentialVerifier_(policy.value, salt, parameters.iterations);
+  const now = new Date().toISOString();
+  return {
+    credential_id: Utilities.getUuid(),
+    user_id: userId,
+    credential_type: policy.type,
+    verifier: CREDENTIAL_VERIFIER_NAME_,
+    salt: salt,
+    algorithm: CREDENTIAL_KDF_ALGORITHM_,
+    parameters_json: JSON.stringify(parameters),
+    pepper_version: "1",
+    credential_status: "active",
+    must_change_at_next_login: mustChange === true,
+    created_at: now,
+    updated_at: now,
+    expires_at: "",
+    revoked_at: "",
+    created_by: actorId || "SYSTEM"
+  };
+}
+
+function deriveCredentialVerifier_(secret, saltBase64, iterations) {
+  const saltBytes = Utilities.base64DecodeWebSafe(String(saltBase64 || ""));
+  const passwordBytes = Utilities.newBlob(String(secret)).getBytes();
+  const rounds = Number(iterations);
+  if (!isFinite(rounds) || Math.floor(rounds) !== rounds || rounds < 10000 || rounds > 1000000) {
+    throw new Error("AUTH_CREDENTIAL_PARAMETERS_INVALID");
+  }
+  const derived = credentialPbkdf2Sha256_(passwordBytes, saltBytes, rounds, CREDENTIAL_KDF_KEY_LENGTH_);
+  const pepper = getCredentialPepperBytes_();
+  const protectedBytes = Utilities.computeHmacSha256Signature(derived, pepper);
+  return Utilities.base64EncodeWebSafe(protectedBytes).replace(/=+$/g, "");
+}
+
+/** RFC 8018 PBKDF2 block 1, HMAC-SHA256, with byte-array input/output. */
+function credentialPbkdf2Sha256_(passwordBytes, saltBytes, iterations, keyLength) {
+  const blockInput = saltBytes.slice();
+  blockInput.push(0, 0, 0, 1);
+  let u = Utilities.computeHmacSha256Signature(blockInput, passwordBytes);
+  const result = u.map(function(byte) { return (byte + 256) % 256; });
+  for (let round = 1; round < iterations; round++) {
+    u = Utilities.computeHmacSha256Signature(u, passwordBytes);
+    for (let i = 0; i < result.length; i++) {
+      result[i] = result[i] ^ ((u[i] + 256) % 256);
+    }
+  }
+  const signed = result.slice(0, keyLength).map(function(byte) {
+    return byte > 127 ? byte - 256 : byte;
+  });
+  return signed;
+}
+
+function verifyCredentialRecord_(credential, secret) {
+  if (!credential || credential.credential_status !== "active" ||
+      credential.verifier !== CREDENTIAL_VERIFIER_NAME_ ||
+      credential.algorithm !== CREDENTIAL_KDF_ALGORITHM_ ||
+      String(credential.pepper_version) !== "1") return false;
+  let parameters;
+  try { parameters = JSON.parse(String(credential.parameters_json || "{}")); }
+  catch (_error) { return false; }
+  if (!parameters || parameters.version !== 1 || parameters.keyLength !== CREDENTIAL_KDF_KEY_LENGTH_) return false;
+  let expected;
+  try { expected = deriveCredentialVerifier_(secret, credential.salt, parameters.iterations); }
+  catch (_error) { return false; }
+  return credentialConstantTimeEquals_(expected, String(credential.verifier_hash || credentialHashFromRecord_(credential)));
+}
+
+function credentialHashFromRecord_(credential) {
+  return String(credential.derived_key || credential.password_verifier || "");
+}
+
+function credentialConstantTimeEquals_(left, right) {
+  left = String(left || "");
+  right = String(right || "");
+  const length = Math.max(left.length, right.length);
+  let difference = left.length ^ right.length;
+  for (let i = 0; i < length; i++) {
+    difference |= (left.charCodeAt(i % (left.length || 1)) || 0) ^
+      (right.charCodeAt(i % (right.length || 1)) || 0);
+  }
+  return difference === 0;
+}
+
+function getCredentialPepperBytes_() {
+  const props = PropertiesService.getScriptProperties();
+  let pepper = props.getProperty(CREDENTIAL_PEPPER_PROPERTY_);
+  if (!pepper) {
+    pepper = [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid()].join("");
+    props.setProperty(CREDENTIAL_PEPPER_PROPERTY_, pepper);
+  }
+  if (Utilities.newBlob(pepper).getBytes().length < 64) throw new Error("AUTH_CREDENTIAL_PEPPER_INVALID");
+  return Utilities.newBlob(pepper).getBytes();
+}
