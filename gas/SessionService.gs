@@ -136,8 +136,12 @@ function isAssignmentScopeActiveForSession_(assignment) {
   }
   if (assignment.scope_type === "tenant") {
     const tenant = mainRepositoryFind_("TenantDirectory", "tenant_id", assignment.scope_id);
-    return !!tenant && tenant.tenant_status === "active" &&
-      String(tenant.institution_id) === String(assignment.institution_id);
+    if (!tenant || tenant.tenant_status !== "active" ||
+        String(tenant.institution_id) !== String(assignment.institution_id) ||
+        !tenant.organizational_unit_id) return false;
+    const unit = mainRepositoryFind_("OrganizationalUnits","unit_id",tenant.organizational_unit_id);
+    return !!unit && unit.status === "active" &&
+      String(unit.institution_id) === String(assignment.institution_id);
   }
   return false;
 }
