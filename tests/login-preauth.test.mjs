@@ -27,7 +27,7 @@ function buildRuntime() {
     LOGIN_PREAUTH_MAX_ATTEMPTS_:3,
     CREDENTIAL_KDF_ALGORITHM_:"PBKDF2-HMAC-SHA256",
     LockService:{getScriptLock(){return {tryLock(){return true;},releaseLock(){}};}},
-    Utilities:{getUuid(){uuid++;return "uuid-"+uuid;}},
+    Utilities:{Charset:{UTF_8:"UTF-8"},getUuid(){uuid++;return "uuid-"+uuid;},computeHmacSha256Signature(value){return Array.from(String(value)).map(char=>char.charCodeAt(0));},base64EncodeWebSafe(bytes){return bytes.join("-");}},\n    getSessionPepper_(){return "p".repeat(64)},
     getMainDatabase_(){return {};},
     getRequiredSheet_(){return challengeSheet;},
     mainRepositoryFind_(sheet,key,value){
