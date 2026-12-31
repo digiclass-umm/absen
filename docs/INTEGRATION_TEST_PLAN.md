@@ -1,21 +1,22 @@
 # Rencana Pengujian Terpadu DIGICLASS Mobile
 
-Status dokumen: checklist untuk digunakan setelah tersedia lingkungan GAS non-produksi dan autentikasi broker aktif. Dokumen ini tidak menyatakan bahwa pengujian runtime telah dijalankan.
+Status dokumen: checklist untuk digunakan setelah tersedia project GAS non-produksi, Database Utama/Kelas uji, dan autentikasi GAS-native siap diuji. Dokumen ini tidak menyatakan bahwa pengujian runtime telah dijalankan.
 
 ## 1. Prasyarat lingkungan
 - [ ] Siapkan proyek GAS non-produksi dan salin modul dari repository.
 - [ ] Siapkan Database Utama dan satu Database Kelas uji melalui runbook provisioning.
-- [ ] Konfigurasikan Firebase Authentication, Cloud Run broker, Firestore nonce/TTL, dan Secret Manager sesuai ADR.
+- [ ] Pastikan tidak ada dependensi Firebase, Cloud Run, Firestore, Secret Manager, atau broker eksternal.
 - [ ] Isi Script Properties melalui operator berwenang; jangan menaruh secret di source, issue, atau log.
 - [ ] Jalankan bootstrap Admin Utama pada institusi uji.
-- [ ] Pastikan login dan sesi berhasil melalui broker; jangan membuka login dengan fallback lokal.
+- [ ] Jalankan benchmark PBKDF2-HMAC-SHA256 pada runtime GAS dan verifikasi hasil terhadap test vector.
+- [ ] Uji transport sesi GAS HTML Service, expiry, replay, logout, revocation, dan mitigasi XSS sebelum mengaktifkan login.
 - [ ] Siapkan akun uji Admin Utama, Admin Kelas, Dosen, Mahasiswa, Rektorat, dan Dekan dengan scope terpisah.
 
 ## 2. Administrasi akun dan direktori
 - [ ] Admin Utama membuat akun Dosen dan Admin Kelas pada tenant aktif.
 - [ ] Identifier duplikat ditolak tanpa membuat profil kedua.
 - [ ] Penetapan role dapat diulang tanpa menghasilkan role ganda.
-- [ ] Provision PIN awal melalui broker, lalu aktifkan akun.
+- [ ] Provision PIN awal menggunakan CredentialService GAS-native; verifikasi salt unik, pepper Script Properties, dan hash tidak menyimpan plaintext.
 - [ ] Akun tanpa credential aktif atau tanpa role aktif tidak dapat diaktifkan.
 - [ ] Nonaktifkan akun; pastikan semua sesi DigiClass dicabut.
 - [ ] Aktifkan kembali akun yang memenuhi prasyarat.
@@ -88,7 +89,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia lingkungan GAS non-pr
 - Kegagalan tidak meninggalkan data ganda atau status setengah jadi yang tidak dapat direkonsiliasi.
 
 ## 10. Batas saat ini
-Login masih fail-closed sampai transport broker dan konfigurasi lingkungan disiapkan. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions menjalankan 158 tes otomatis, termasuk simulasi runtime alur QR AttendanceService dan rekap presensi dosen dengan penyimpanan tiruan, pemeriksaan batas akses mahasiswa, privasi metadata lokasi, serta kontrak tanpa notifikasi saat presensi. Simulasi ini bukan pengganti pengujian pada runtime Google Apps Script dan integrasi broker.
+Login masih fail-closed sampai PBKDF2 GAS-native dibenchmark pada runtime GAS dan transport sesi disetujui melalui threat-model. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions menjalankan unit/contract tests dan static validation pada source GAS; simulasi penyimpanan tiruan bukan pengganti pengujian runtime GAS.
 
 
 ## Matriks integrasi presensi — penguatan berikutnya
