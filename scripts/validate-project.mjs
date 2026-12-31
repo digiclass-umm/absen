@@ -122,6 +122,25 @@ assert(/credentialUpdatedAt > sessionIssuedAt/.test(sessionService) && /credenti
 assert(/function createAuthSession_[\s\S]*?credentials.length !== 1/.test(sessionService) && /CREDENTIAL_KDF_ALGORITHM_/.test(sessionService), "Pembuatan sesi mensyaratkan satu credential GAS-native aktif");
 assert(/function changeOwnCredentialSecret_/.test(auth) && /revokeAllUserSessions_\(actor.userId, "credential_changed"\)/.test(auth), "Credential rotation revokes all active DigiClass sessions");
 
+const requestValidation = sources.get("RequestValidation.gs") || "";
+const apiContract = sources.get("ApiContract.gs") || "";
+const config = sources.get("Config.gs") || "";
+const bootstrap = sources.get("AdminBootstrapService.gs") || "";
+assert(/function validateApiRequest_/.test(requestValidation) && /validateApiRequest_\(request\)/.test(router),
+  "Router memvalidasi envelope RPC sebelum dispatch");
+assert(/API_MAX_PAYLOAD_CHARS/.test(requestValidation) && /API_MAX_PAYLOAD_KEYS/.test(requestValidation),
+  "Payload API dibatasi ukuran dan jumlah field tingkat atas");
+assert(/apiVersion: DIGICLASS_CONFIG_\.API_VERSION/.test(apiContract) && /API_VERSION: "1\.0\.0"/.test(config),
+  "Envelope API memiliki versi kontrak terpusat");
+assert(/function mainRepositoryUpdateIfUnchanged_/.test(mainRepository) &&
+  /credentialSnapshotExpectedValues_\(current\)/.test(auth),
+  "Rotasi credential menggunakan compare-and-update atomik");
+assert(/credentialSnapshotMatches_\(currentCredential, expectedCredential\)/.test(sessionService),
+  "Pembuatan sesi menolak hasil verifikasi credential yang sudah berubah");
+assert(/function getSessionPepper_/.test(sessionService) && /AUTH_SESSION_PEPPER_MISSING/.test(sessionService) &&
+  !/function getOrCreateSessionPepper_/.test(sessionService) && /ensureSessionPepper_\(\)/.test(bootstrap),
+  "Session pepper diinisialisasi saat bootstrap dan runtime fail-closed");
+
 console.log(`\nDigiClass static validation: ${checks.length} checks passed, ${failures.length} failed.\n`);
 for (const item of checks) console.log("PASS  " + item);
 for (const item of failures) console.error("FAIL  " + item);
