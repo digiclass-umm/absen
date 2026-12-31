@@ -1,5 +1,5 @@
 /** Stable API response envelope shared by every route. */
-function apiResponse_(success, data, error) {
+function buildApiResponse_(success, data, error) {
   return {
     success: success === true,
     apiVersion: DIGICLASS_CONFIG_.API_VERSION,
