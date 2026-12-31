@@ -43,7 +43,6 @@ Tanggal pencatatan: 31 Desember 2026
 - Submit kuis mengunci penulisan jawaban dan penutupan attempt.
 - Provisioning tenant memiliki adapter API yang membangun scope institusi dari request server-side.
 
-- Permukaan fungsi publik GAS dibatasi pada `doGet` dan `apiDispatch`; helper, initializer, dan validator memakai suffix underscore.
 - Batas fungsi publik yang disepakati tetap hanya `doGet` dan `apiDispatch`; helper, initializer, validator, dan service internal memakai suffix underscore. Static validation perlu dijalankan ulang setelah penambahan modul fondasi API dan hardening sesi terbaru.
 
 ## Validasi otomatis
