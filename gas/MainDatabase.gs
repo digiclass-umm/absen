@@ -1,6 +1,6 @@
 /**
  * DigiClass UMM - Absen | Main Database initializer
- * Schema 1.2.0 (19 sheets). Run initializeMainDatabase_() manually from the Apps Script editor once.
+ * Schema 1.3.0 (19 sheets). Run initializeMainDatabase_() manually from the Apps Script editor only after the non-production target is verified.
  * Safe retry: stored Spreadsheet ID is reused; mismatched headers are never overwritten.
  */
 const MAIN_DATABASE_SCHEMA_VERSION = "1.3.0";
