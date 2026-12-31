@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DigiClass · Diagnostik Backend</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:#071321;color:#e7f0ff}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 0%,#173d68,transparent 38%),linear-gradient(145deg,#071321,#0b1c30);padding:22px}
+    main{width:min(900px,100%);margin:0 auto}.top{display:flex;align-items:center;gap:12px;margin:10px 0 24px}.mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#5ba8ff,#24528c);display:grid;place-items:center;font-size:22px;font-weight:900}.top small{display:block;color:#8da8c8;font-size:11px;margin-top:3px}
+    .panel{padding:22px;border:1px solid #8bb2dc2b;border-radius:18px;background:#142b45bb;box-shadow:0 18px 45px #0004;margin-bottom:14px}
+    h1{font-size:clamp(23px,5vw,32px);margin:0 0 8px}p{color:#a9bdd5;font-size:13px;line-height:1.65}
+    .warning{border:1px solid #d9a94d55;background:#6c4a1d38;color:#f3d49a;border-radius:11px;padding:12px;font-size:12px;line-height:1.6;margin:16px 0}
+    button{border:0;border-radius:10px;padding:12px 17px;background:linear-gradient(135deg,#347fc4,#20558c);color:white;font-weight:750;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+    .muted{font-size:11px;color:#829bb8}.summary{display:flex;gap:9px;flex-wrap:wrap;margin:15px 0}.pill{padding:7px 10px;border:1px solid #8bb2dc30;border-radius:99px;font-size:11px;color:#c8dcf3}
+    .check{display:grid;grid-template-columns:minmax(150px,1fr) auto;gap:12px;align-items:start;padding:13px 0;border-top:1px solid #8bb2dc20}.check:first-child{border-top:0}.check strong{display:block;font-size:12px}.check small{display:block;color:#9bb0c9;font-size:11px;line-height:1.5;margin-top:5px;overflow-wrap:anywhere}
+    .status{font-size:10px;font-weight:800;letter-spacing:.4px;padding:5px 8px;border-radius:7px;background:#34445a;color:#d4e2f2}.PASS{background:#174c3a;color:#a8f0cb}.BLOCKED,.LOCKED{background:#62451e;color:#ffdda0}.NOT_RUN{background:#3b4657;color:#d0d9e5}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#071321a8;border:1px solid #8bb2dc20;border-radius:10px;padding:13px;color:#b8cbe0;font-size:10px;line-height:1.5;max-height:340px;overflow:auto}
+    @media(max-width:520px){body{padding:13px}.panel{padding:17px}.check{grid-template-columns:1fr auto}}
+  </style>
+</head>
+<body>
+  <main>
+    <header class="top"><div class="mark">D</div><div><strong>DigiClass UMM</strong><small>Backend readiness · Halaman operator internal</small></div></header>
+    <section class="panel">
+      <h1>Diagnostik kesiapan backend</h1>
+      <p>Menampilkan pemeriksaan konfigurasi, runtime autentikasi, Script Properties, dan struktur database yang dituju oleh project GAS ini.</p>
+      <div class="warning"><strong>Mode aman / read-only.</strong> Pemeriksaan tidak membuat atau mengubah Spreadsheet, tidak menginisialisasi database, tidak mengatur Script Properties, tidak membuat akun, dan tidak membuka kunci login. Benchmark PBKDF2 dapat memerlukan waktu sekitar satu menit atau lebih.</div>
+      <button id="run" type="button">Jalankan pemeriksaan read-only</button>
+      <p class="muted" id="message" role="status">Pemeriksaan belum dijalankan. Tidak ada proses berjalan otomatis saat halaman dibuka.</p>
+    </section>
+    <section class="panel" id="result" hidden>
+      <h2>Hasil pemeriksaan</h2>
+      <div class="summary" id="summary"></div>
+      <div id="checks"></div>
+      <p class="muted" id="generated"></p>
+      <details><summary class="muted">Lihat JSON hasil lengkap</summary><pre id="json"></pre></details>
+    </section>
+  </main>
+  <script>
+    (function(){
+      "use strict";
+      const button=document.getElementById("run");
+      const message=document.getElementById("message");
+      const result=document.getElementById("result");
+      button.addEventListener("click",function(){
+        button.disabled=true;
+        message.textContent="Pemeriksaan sedang berjalan. Mohon tunggu; benchmark autentikasi dapat memerlukan waktu.";
+        google.script.run
+          .withSuccessHandler(function(data){
+            button.disabled=false;
+            if(!data||data.diagnostic!=="DIGICLASS_NONPRODUCTION_READINESS"){
+              message.textContent="Respons pemeriksaan tidak dikenali. Tidak ada perubahan data yang dilakukan.";
+              return;
+            }
+            document.getElementById("summary").replaceChildren();
+            [["Lulus",data.passed],["Terblokir",data.blocked],["Belum diuji",data.notRun],["Siap produksi",data.productionReady?"Ya":"Tidak"]].forEach(function(pair){
+              const span=document.createElement("span");span.className="pill";span.textContent=pair[0]+": "+pair[1];document.getElementById("summary").appendChild(span);
+            });
+            const checks=document.getElementById("checks");checks.replaceChildren();
+            (data.checks||[]).forEach(function(item){
+              const row=document.createElement("div");row.className="check";
+              const detail=document.createElement("div");const name=document.createElement("strong");name.textContent=item.name;
+              const desc=document.createElement("small");desc.textContent=item.detail||"—";detail.append(name,desc);
+              const status=document.createElement("span");status.className="status "+item.status;status.textContent=item.status;
+              row.append(detail,status);checks.appendChild(row);
+            });
+            document.getElementById("generated").textContent="Dibuat: "+data.generatedAt+" · Zona waktu tampilan: Asia/Jayapura (WIT).";
+            document.getElementById("json").textContent=JSON.stringify(data,null,2);
+            result.hidden=false;message.textContent=data.note||"Pemeriksaan selesai.";
+          })
+          .withFailureHandler(function(error){
+            button.disabled=false;
+            message.textContent="Pemeriksaan gagal: "+(error&&error.message?error.message:"akses ditolak")+". Tidak ada perubahan data yang dilakukan.";
+          })
+          .getDigiClassReadinessPreview();
+      });
+    })();
+  </script>
+</body>
+</html>
