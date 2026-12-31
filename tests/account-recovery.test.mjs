@@ -22,6 +22,19 @@ const sandbox = {
       pepper_version: '1', must_change_at_next_login: mustChange, created_by: actorId };
   },
   mainRepositoryUpdate_(sheet, key, value, patch) { updates.push({ sheet, key, value, patch }); },
+  mainRepositoryUpdateIfUnchanged_(sheet, key, value, expected, patch) {
+    const current = credentials.find((item) => String(item[key]) === String(value));
+    if (!current || !Object.entries(expected || {}).every(([field, expectedValue]) =>
+      String(current[field] == null ? '' : current[field]) === String(expectedValue == null ? '' : expectedValue)
+    )) throw new Error('REPOSITORY_CONFLICT');
+    updates.push({ sheet, key, value, patch });
+    Object.assign(current, patch);
+  },
+  credentialSnapshotExpectedValues_(credential) {
+    return Object.fromEntries(['credential_id','updated_at','verifier','salt','algorithm','pepper_version','credential_status']
+      .map((field) => [field, credential[field]]));
+  },
+
   revokeAllUserSessions_(userId, reason) { revoked.push({ userId, reason }); return 2; },
   writeAuditEvent_(event) { audits.push(event); }
 };
