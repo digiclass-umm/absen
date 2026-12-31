@@ -1,4 +1,0 @@
-# Only deploy Apps Script source and HTML templates.
-*.md
-*.txt
-.claspignore
