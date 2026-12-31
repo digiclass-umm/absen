@@ -165,3 +165,14 @@ function credentialBytesToHex_(bytes) {
     return ("0" + (((byte + 256) % 256).toString(16))).slice(-2);
   }).join("");
 }
+
+
+/** Compare the credential version used for verification with the current stored record. */
+function credentialSnapshotMatches_(current, expected) {
+  if (!current || !expected) return false;
+  const fields = ["credential_id", "updated_at", "verifier", "salt", "algorithm", "pepper_version", "credential_status"];
+  return fields.every(function(field) {
+    return String(current[field] == null ? "" : current[field]) ===
+      String(expected[field] == null ? "" : expected[field]);
+  });
+}
