@@ -20,7 +20,7 @@ Status: client/server source implementation prepared on the feature branch; logi
 - The default absolute session lifetime is 30 days. It is not sliding/renewed automatically; expired, revoked, disabled, role-changed, scope-changed, or credential-rotated sessions require a new login.
 - Logout clears local persistence immediately and sends the bearer token to the server logout route for revocation.
 - The browser's saved role selection remains a UI preference only. Session restoration uses the role returned by the validated server session.
-- Browser tabs in the same origin synchronize session-key changes through the storage event. Logout in one tab clears the active UI in other tabs; a new token from another login is revalidated before the other tab adopts it.
+- Browser tabs in the same origin synchronize session-key changes through the storage event. Logout in one tab clears the active UI in other tabs; a new token from another login is revalidated before the other tab adopts it. A tab that detects a token replacement attempts to revoke its previous in-memory session so account switching does not leave an unnecessary active session behind.
 
 ## Browser storage risk and mitigations
 
