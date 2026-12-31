@@ -107,11 +107,18 @@ function issueLoginPreAuthChallenge_(resolved, expectedCredential, context) {
     }
     const currentAssignments = mainRepositoryList_("RoleAssignments",{
       user_id:user.user_id,role_code:resolved.roleCode,assignment_status:"active"
-    },5000).filter(function(item){return isRoleAssignmentCurrentlyActive_(item,Date.now());});
-    const currentIds = currentAssignments.map(function(item){return String(item.assignment_id);}).sort();
-    const expectedIds = assignmentSnapshots.map(function(item){return item.assignment_id;}).sort();
-    if (currentIds.length !== expectedIds.length ||
-        currentIds.some(function(id,index){return id !== expectedIds[index];})) {
+    },5000).filter(function(item){
+      return isRoleAssignmentCurrentlyActive_(item,Date.now()) && isAssignmentScopeActiveForSession_(item);
+    });
+    const currentSnapshots = currentAssignments.map(function(item) {
+      return {assignment_id:String(item.assignment_id),updated_at:String(item.updated_at || "")};
+    }).sort(function(a,b){return a.assignment_id.localeCompare(b.assignment_id);});
+    const expectedSnapshots = assignmentSnapshots.slice().sort(function(a,b){return a.assignment_id.localeCompare(b.assignment_id);});
+    if (currentSnapshots.length !== expectedSnapshots.length ||
+        currentSnapshots.some(function(item,index){
+          return item.assignment_id !== expectedSnapshots[index].assignment_id ||
+            item.updated_at !== expectedSnapshots[index].updated_at;
+        })) {
       throw new Error("AUTH_ROLE_ASSIGNMENT_CHANGED_RETRY");
     }
 
