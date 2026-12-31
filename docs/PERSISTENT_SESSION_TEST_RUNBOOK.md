@@ -63,6 +63,7 @@ Setelah setiap perubahan, refresh halaman atau panggil endpoint yang dilindungi.
 1. Gunakan dua browser profile terpisah untuk akun yang sama.
 2. Pastikan setiap browser memiliki token sesi sendiri.
 3. Logout pada browser A harus mencabut hanya sesi A; browser B tetap aktif kecuali kebijakan akun secara eksplisit mencabut semua sesi.
+4. Buka dua tab pada browser profile yang sama. Logout dari tab A harus membuat tab B kembali ke login; login akun/peran lain pada tab A harus membuat tab B memvalidasi token baru sebelum menampilkan dashboard akun tersebut.
 4. Jalankan login bersamaan dan uji reservasi rate limit serta pembuatan sesi di bawah ScriptLock.
 5. Pastikan tidak ada sesi ganda yang lolos setelah assignment/credential berubah di tengah proses.
 
