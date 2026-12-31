@@ -13,6 +13,18 @@
 const NONPROD_MAIN_DATABASE_PROPERTY_KEY_ = "DIGICLASS_NONPROD_MAIN_DATABASE_ID";
 const NONPROD_MAIN_DATABASE_NAME_ = "DIGICLASS UMM - DATABASE UTAMA [NON-PRODUCTION]";
 const NONPROD_MAIN_DATABASE_CONFIRMATION_ = "CREATE_NONPRODUCTION_DIGICLASS_DATABASE";
+const NONPROD_BOOTSTRAP_ENABLE_PROPERTY_ = "DIGICLASS_NONPRODUCTION_BOOTSTRAP_ENABLED";
+
+/** Select this explicit operator entry point from the Apps Script Run menu. */
+function runNonProductionMainDatabaseBootstrap() {
+  const enabled = PropertiesService.getScriptProperties()
+    .getProperty(NONPROD_BOOTSTRAP_ENABLE_PROPERTY_);
+  if (enabled !== "YES_CREATE_ISOLATED_TEST_DATABASE") {
+    throw new Error("NONPROD_BOOTSTRAP_DISABLED: set Script Property " +
+      NONPROD_BOOTSTRAP_ENABLE_PROPERTY_ + " to YES_CREATE_ISOLATED_TEST_DATABASE first.");
+  }
+  return createNonProductionMainDatabase_(NONPROD_MAIN_DATABASE_CONFIRMATION_);
+}
 
 function createNonProductionMainDatabase_(confirmation) {
   if (String(confirmation || "") !== NONPROD_MAIN_DATABASE_CONFIRMATION_) {
