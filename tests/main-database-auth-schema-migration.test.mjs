@@ -120,3 +120,9 @@ test("Main Database migration stops on unrelated header drift before changing au
   assert.equal(challenges.getLastColumn(), 14);
   assert.equal(database.getSheetByName("SchemaMigrations").getLastRow(), 1);
 });
+
+test("runtime configuration and Main Database schema use the same version", () => {
+  const config = fs.readFileSync(new URL("../gas/Config.gs", import.meta.url), "utf8");
+  assert.match(source, /MAIN_DATABASE_SCHEMA_VERSION = "1\.3\.0"/);
+  assert.match(config, /MAIN_SCHEMA_VERSION: "1\.3\.0"/);
+});
