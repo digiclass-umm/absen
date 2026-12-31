@@ -15,7 +15,7 @@ function apiDispatch(request) {
     if (mustChangeCredential && ["auth.changeSecret","auth.logout","auth.me"].indexOf(action) < 0) throw new Error("CREDENTIAL_CHANGE_REQUIRED");
     switch(action) {
       case "auth.logout": return apiResponse_(true,logoutCurrentSession_(token));
-      case "auth.me": return apiResponse_(true,{userId:session.userId,mustChangeCredential:mustChangeCredential,authorization:getUserAuthorizationSnapshot_(session.userId,session.assignmentId)});
+      case "auth.me": return apiResponse_(true,{userId:session.userId,sessionRole:session.roleCode,sessionAssignmentId:session.assignmentId,mustChangeCredential:mustChangeCredential,authorization:getUserAuthorizationSnapshot_(session.userId,session.assignmentId)});
       case "auth.changeSecret": return apiResponse_(true,changeOwnCredentialSecret_(payload.currentSecret,payload.newSecret,actor));
       case "account.list": return apiResponse_(true,listManagedAccounts_(payload.institutionId,actor));
       case "account.create": return apiResponse_(true,createManagedAccount_(payload,actor));
