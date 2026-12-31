@@ -13,7 +13,7 @@ const DigiClassApi = {
   "use strict";
   const state = { token: "", profile: null, selectedLoginRole: "", activePage: "home", tenantId: "", mustChange: false, qrRefreshTimer: null, qrCameraStream: null, qrCameraFrame: 0, qrCameraVideo: null, qrCameraScanning: false };
   const PERSISTENT_SESSION_STORAGE_KEY = "digiclass.session.v1";
-  function readPersistentSessionToken(){try{const token=window.localStorage.getItem(PERSISTENT_SESSION_STORAGE_KEY)||"";return /^[a-f0-9]{80,256}$/i.test(token)?token:"";}catch(error){return "";}}
+  function readPersistentSessionToken(){try{const token=window.localStorage.getItem(PERSISTENT_SESSION_STORAGE_KEY)||"";if(!token)return "";if(!/^[a-f0-9]{80,256}$/i.test(token)){window.localStorage.removeItem(PERSISTENT_SESSION_STORAGE_KEY);return "";}return token;}catch(error){return "";}}
   function persistSessionToken(token){try{window.localStorage.setItem(PERSISTENT_SESSION_STORAGE_KEY,token);return true;}catch(error){return false;}}
   function clearPersistentSession(){try{window.localStorage.removeItem(PERSISTENT_SESSION_STORAGE_KEY);}catch(error){}}
   const $ = function (id) { return document.getElementById(id); };
