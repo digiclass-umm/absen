@@ -9,6 +9,11 @@ const issuedAt = new Date(now - 60_000).toISOString();
 const expiresAt = new Date(now + 60 * 60 * 1000).toISOString();
 let sessions = [];
 let credentials = [];
+const assignment = {
+  assignment_id:'assignment-one', user_id:'user-one', role_code:'STUDENT',
+  scope_type:'tenant', scope_id:'tenant-one', institution_id:'institution-one',
+  assignment_status:'active', updated_at:issuedAt
+};
 const sandbox = {
   Date, String, isFinite, Error,
   CREDENTIAL_KDF_ALGORITHM_: 'PBKDF2-HMAC-SHA256',
@@ -23,8 +28,13 @@ const sandbox = {
     if (sheet === 'Users' && key === 'user_id' && value === 'user-one') {
       return { user_id: 'user-one', account_status: 'active' };
     }
+    if (sheet === 'RoleAssignments' && key === 'assignment_id' && value === 'assignment-one') return assignment;
+    if (sheet === 'TenantDirectory' && key === 'tenant_id' && value === 'tenant-one') {
+      return { tenant_id:'tenant-one', institution_id:'institution-one', tenant_status:'active' };
+    }
     return null;
-  }
+  },
+  isRoleAssignmentCurrentlyActive_(item) { return item && item.assignment_status === 'active'; }
 };
 vm.runInNewContext(source, sandbox, { filename: 'SessionService.gs' });
 sandbox.hashSessionToken_ = () => 'fixed-token-hash';
@@ -37,9 +47,14 @@ function resetCredential(updatedAt) {
     session_status: 'active',
     issued_at: issuedAt,
     expires_at: expiresAt,
-    revoked_at: ''
+    revoked_at: '',
+    assignment_id:'assignment-one', role_code:'STUDENT', scope_type:'tenant',
+    scope_id:'tenant-one', institution_id:'institution-one',
+    assignment_updated_at:issuedAt, credential_id:'credential-one',
+    credential_updated_at:updatedAt
   }];
   credentials = [{
+    credential_id:'credential-one',
     user_id: 'user-one',
     credential_status: 'active',
     verifier: 'stored-verifier',
@@ -65,6 +80,7 @@ test('session is rejected if credential state is missing or ambiguous', () => {
   assert.equal(sandbox.validateAuthSession_('opaque-session-token-with-sufficient-length'), null);
   credentials.push(
     {
+      credential_id:'credential-one',
       user_id: 'user-one',
       credential_status: 'active',
       verifier: 'stored-verifier',
@@ -72,6 +88,7 @@ test('session is rejected if credential state is missing or ambiguous', () => {
       updated_at: new Date(now - 120_000).toISOString()
     },
     {
+      credential_id:'credential-two',
       user_id: 'user-one',
       credential_status: 'active',
       verifier: 'stored-verifier',
@@ -79,5 +96,22 @@ test('session is rejected if credential state is missing or ambiguous', () => {
       updated_at: new Date(now - 120_000).toISOString()
     }
   );
+  assert.equal(sandbox.validateAuthSession_('opaque-session-token-with-sufficient-length'), null);
+});
+
+test('session is rejected immediately after its role assignment is revoked', () => {
+  resetCredential(new Date(now - 120_000).toISOString());
+  assignment.assignment_status = 'revoked';
+  assert.equal(sandbox.validateAuthSession_('opaque-session-token-with-sufficient-length'), null);
+  assignment.assignment_status = 'active';
+});
+
+test('session is rejected when its tenant scope is no longer active', () => {
+  resetCredential(new Date(now - 120_000).toISOString());
+  const originalFind = sandbox.mainRepositoryFind_;
+  sandbox.mainRepositoryFind_ = function(sheet, key, value) {
+    if (sheet === 'TenantDirectory') return { tenant_id:'tenant-one', institution_id:'institution-one', tenant_status:'suspended' };
+    return originalFind(sheet, key, value);
+  };
   assert.equal(sandbox.validateAuthSession_('opaque-session-token-with-sufficient-length'), null);
 });
