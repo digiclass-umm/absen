@@ -106,13 +106,24 @@ function credentialConstantTimeEquals_(left, right) {
   return difference === 0;
 }
 
-function getCredentialPepperBytes_() {
+function ensureCredentialPepper_() {
   const props = PropertiesService.getScriptProperties();
   let pepper = props.getProperty(CREDENTIAL_PEPPER_PROPERTY_);
   if (!pepper) {
     pepper = [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid()].join("");
     props.setProperty(CREDENTIAL_PEPPER_PROPERTY_, pepper);
   }
-  if (Utilities.newBlob(pepper).getBytes().length < 64) throw new Error("AUTH_CREDENTIAL_PEPPER_INVALID");
-  return Utilities.newBlob(pepper).getBytes();
+  return validateCredentialPepper_(pepper);
+}
+
+function getCredentialPepperBytes_() {
+  const pepper = PropertiesService.getScriptProperties().getProperty(CREDENTIAL_PEPPER_PROPERTY_);
+  if (!pepper) throw new Error("AUTH_CREDENTIAL_PEPPER_MISSING");
+  return validateCredentialPepper_(pepper);
+}
+
+function validateCredentialPepper_(pepper) {
+  const bytes = Utilities.newBlob(String(pepper)).getBytes();
+  if (bytes.length < 64) throw new Error("AUTH_CREDENTIAL_PEPPER_INVALID");
+  return bytes;
 }
