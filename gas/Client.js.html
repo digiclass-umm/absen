@@ -1390,11 +1390,13 @@ const DigiClassApi = {
     SUPER_ADMIN:"Admin Utama",CLASS_ADMIN:"Admin Kelas",LECTURER:"Dosen",
     STUDENT:"Mahasiswa",DEAN:"Dekan",RECTORATE:"Rektorat"
   };
-  $("loginRoleChoices").addEventListener("click",function(event){
-    const option=event.target.closest("button[data-role]");
-    if(!option)return;
-    const role=option.getAttribute("data-role");
-    if(!Object.prototype.hasOwnProperty.call(ROLE_ENTRY_LABELS,role))return;
+  const LOGIN_ROLE_STORAGE_KEY = "digiclass.loginRole.v1";
+  function readSavedLoginRole(){
+    try{const role=window.localStorage.getItem(LOGIN_ROLE_STORAGE_KEY);return Object.prototype.hasOwnProperty.call(ROLE_ENTRY_LABELS,role)?role:"";}
+    catch(error){return "";}
+  }
+  function applyLoginRole(role, persist){
+    if(!Object.prototype.hasOwnProperty.call(ROLE_ENTRY_LABELS,role))return false;
     state.selectedLoginRole=role;
     $("selectedRole").value=role;
     Array.prototype.forEach.call($("loginRoleChoices").querySelectorAll("button[data-role]"),function(button){
@@ -1402,7 +1404,27 @@ const DigiClassApi = {
       button.setAttribute("aria-pressed",selected?"true":"false");
       button.classList.toggle("selected",selected);
     });
-    $("selectedRoleHint").textContent="Jalur dipilih: "+ROLE_ENTRY_LABELS[role]+". Backend tetap akan memverifikasi peran akun Anda.";
+    $("selectedRoleHint").textContent="Peran dipilih: "+ROLE_ENTRY_LABELS[role]+". Backend tetap memverifikasi peran akun Anda.";
+    if(persist){
+      try{window.localStorage.setItem(LOGIN_ROLE_STORAGE_KEY,role);}
+      catch(error){$("selectedRoleHint").textContent+=" Penyimpanan browser tidak tersedia; pilih kembali bila diperlukan.";}
+    }
+    $("loginRolePicker").hidden=true;
+    $("savedRoleSummary").hidden=false;
+    $("savedRoleText").textContent="Peran tersimpan pada gadget ini: "+ROLE_ENTRY_LABELS[role];
+    return true;
+  }
+  $("loginRoleChoices").addEventListener("click",function(event){
+    const option=event.target.closest("button[data-role]");
+    if(!option)return;
+    applyLoginRole(option.getAttribute("data-role"),true);
+  });
+  const savedLoginRole=readSavedLoginRole();
+  if(savedLoginRole){applyLoginRole(savedLoginRole,false);}
+  $("changeLoginRole").addEventListener("click",function(){
+    $("savedRoleSummary").hidden=true;
+    $("loginRolePicker").hidden=false;
+    $("selectedRoleHint").textContent="Pilih peran baru. Pilihan akan diperbarui pada browser ini.";
   });
   $("loginForm").addEventListener("submit",function(e){
     e.preventDefault();
