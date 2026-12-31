@@ -384,3 +384,14 @@ Tidak satu pun langkah tersebut mengizinkan aktivasi login, bootstrap, migrasi d
 - Release gate yang masih terbuka: benchmark KDF pada runtime GAS (hasil sebelumnya terlalu lambat), validasi session transport pada HTML Service, uji konkurensi ScriptLock nyata, serta pemeriksaan end-to-end sebelum router login boleh diaktifkan.
 
 - Konfigurasi runtime `DIGICLASS_CONFIG_.MAIN_SCHEMA_VERSION` kini selaras dengan skema Database Utama 1.3.0; pemeriksaan regresi versi turut lulus.
+
+## 2026-12-31 — Persistent browser session dan Logout
+
+- Pengalaman login sekali disiapkan pada client: token sesi opaque hanya disimpan di localStorage setelah endpoint `auth.me` berhasil memvalidasinya; PIN/kredensial tidak disimpan di browser.
+- Saat aplikasi dibuka kembali, client mencoba memulihkan sesi tersimpan. Role aktif diambil dari respons server yang sudah memvalidasi session binding, bukan dari preferensi role lokal.
+- `auth.me` kini mengembalikan role dan assignment yang terikat pada sesi untuk kebutuhan pemulihan UI.
+- Masa berlaku default sesi diubah menjadi 30 hari absolut (bukan sliding expiry), dengan batas maksimum 30 hari. Server tetap menyimpan HMAC token fingerprint dan memeriksa akun, credential, assignment, serta scope pada setiap request.
+- Tombol Logout dipindahkan ke samping username pada desktop dan mobile. Logout menghapus token lokal dan mengirim permintaan pencabutan sesi ke server.
+- Risiko Web Storage terhadap pencurian token melalui XSS didokumentasikan di `docs/PERSISTENT_SESSION_TRANSPORT_DESIGN.md`; audit XSS, browser refresh/reopen, dan uji runtime GAS masih wajib sebelum login diaktifkan.
+- Login publik tetap fail-closed (`AUTH_TRANSPORT_NOT_ENABLED`). Tidak ada deployment GAS, perubahan Spreadsheet/Script Properties, credential, atau sesi produksi.
+- Ditambahkan kontrak tes `tests/persistent-session-transport.test.mjs`; hasil GitHub Actions untuk commit perubahan ini masih perlu diverifikasi.
