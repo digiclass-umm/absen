@@ -176,3 +176,16 @@ function credentialSnapshotMatches_(current, expected) {
       String(expected[field] == null ? "" : expected[field]);
   });
 }
+
+function credentialSnapshotExpectedValues_(credential) {
+  if (!credential) throw new Error("AUTH_CREDENTIAL_VERIFIER_NOT_CONFIGURED");
+  return {
+    credential_id: credential.credential_id,
+    updated_at: credential.updated_at,
+    verifier: credential.verifier,
+    salt: credential.salt,
+    algorithm: credential.algorithm,
+    pepper_version: credential.pepper_version,
+    credential_status: credential.credential_status
+  };
+}
