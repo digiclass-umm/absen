@@ -183,7 +183,7 @@ Jangan membedakan pesan "akun tidak ada" dan "PIN salah" kepada publik. Batasi d
 ### 6.2 Password/PIN verifier
 - Jangan gunakan SHA-256 satu putaran atau HMAC sederhana sebagai password hashing.
 - Gunakan password KDF yang sesuai dan memiliki salt unik per credential, parameter biaya, versi algoritma, dan migrasi parameter.
-- KDF yang dipilih harus diuji pada runtime Apps Script dan dibandingkan terhadap batas eksekusi serta risiko brute force. Jika KDF memadai tidak dapat dijalankan, jangan menurunkan biaya sampai tidak aman; gunakan identity provider/komponen autentikasi yang sesuai.
+- KDF GAS-native yang dipilih adalah PBKDF2-HMAC-SHA256 dengan salt unik dan pepper Script Properties; implementasi serta parameter iterasi wajib diuji pada runtime GAS. Jika biaya yang layak tidak dapat dicapai, login tetap fail-closed dan keputusan arsitektur dibawa kembali kepada pemilik proyek; jangan menambahkan provider/layanan eksternal otomatis.
 - PIN 6 digit memiliki entropy rendah; wajib rate limit, lockout progresif, aktivasi aman, dan pemantauan.
 - Pepper jika dipakai harus terpisah dari database dan tidak boleh berada di source code.
 - Verifier tidak pernah dikirim ke klien atau masuk log.
@@ -191,9 +191,8 @@ Jangan membedakan pesan "akun tidak ada" dan "PIN salah" kepada publik. Batasi d
 ### 6.3 Rate limiting
 Terapkan limit berlapis:
 - identifier akun yang di-hash;
-- alamat jaringan/prefix yang diminimalkan bila tersedia;
-- perangkat/session signal yang tidak invasif;
 - endpoint dan jenis operasi;
+- account security state dan lockout progresif;
 - global emergency throttle.
 
 Aturan:
@@ -232,7 +231,7 @@ Karena itu:
 2. Hindari third-party scripts dan inline HTML tidak tepercaya; sanitasi output.
 3. Jangan simpan token pada localStorage jika dapat dihindari; token hanya di memori mengurangi persistensi tetapi refresh halaman memerlukan autentikasi ulang.
 4. Terapkan re-authentication untuk aksi sangat sensitif.
-5. Jika kebutuhan sesi/cookie/CSRF memerlukan kontrol browser yang lebih kuat, gunakan identity provider atau backend/proxy yang mendukung cookie aman; lakukan threat model ulang sebelum memutuskan GAS-only.
+5. Jika risiko transport sesi tidak dapat diterima dalam batas GAS HTML Service, login tetap dinonaktifkan dan keputusan dibawa kepada pemilik proyek. Jangan menambahkan identity provider, backend/proxy, atau aplikasi eksternal tanpa alasan teknis dan persetujuan terpisah.
 6. Keputusan transport final wajib menjadi gate sebelum implementasi autentikasi.
 
 ### 7.3 CSRF dan XSS
