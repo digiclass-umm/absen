@@ -37,3 +37,17 @@ Cabang fitur ini juga menambahkan halaman diagnostik internal GAS:
 Setelah file tersebut ditinjau dan disalin ke project GAS yang sudah ada, halaman dapat dibuka dengan menambahkan `?view=readiness` pada URL Web App yang sudah ada. Akses deployment wajib tetap dibatasi untuk pemilik script (**Only myself / MYSELF**). Jangan mengubah akses menjadi publik. Jika identitas pengguna tidak dapat diverifikasi oleh GAS, fungsi akan menolak permintaan.
 
 Halaman ini tidak mengaktifkan login dan tidak menjalankan bootstrap, provisioning, initializer, atau operasi tulis. Pengujian melalui URL tetap memerlukan deployment GAS; belum ada deployment yang dilakukan dari cabang ini.
+
+## Preview login enam role (uji tampilan)
+
+File `login.html` adalah halaman statis mandiri yang meniru layar login GAS untuk pengujian UI. Enam kartu role interaktif; form kredensial sengaja nonaktif. Halaman tidak mengakses GAS, Spreadsheet, atau akun.
+
+### Cara tercepat membuka melalui GitHub Pages tanpa merge ke main
+
+Pemilik repository dapat mengaktifkan preview dari branch fitur:
+1. Buka **Settings → Pages** pada repository.
+2. Pada **Build and deployment**, pilih **Deploy from a branch**.
+3. Pilih branch `feature/frontend-preview-console` dan folder `/preview`, lalu tekan **Save**.
+4. Tunggu GitHub menyelesaikan deployment Pages. URL umumnya `https://digiclass-umm.github.io/absen/login.html`; periksa URL aktual yang ditampilkan di Settings → Pages.
+
+Ini hanya menerbitkan file statis dalam folder `preview`. Tidak menerbitkan GAS, tidak mengaktifkan login, tidak menghubungkan database, dan tidak mengubah branch `main`. Untuk menghentikan preview, ubah atau nonaktifkan Pages melalui Settings → Pages.
