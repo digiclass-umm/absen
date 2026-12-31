@@ -24,9 +24,9 @@ test('only the validated opaque session bearer is persisted; PINs are never stor
   assert.match(client, /const state = \{ token: ""/);
   assert.match(client, /LOGIN_ROLE_STORAGE_KEY = "digiclass\.loginRole\.v1"/);
   assert.match(client, /localStorage\.setItem\(LOGIN_ROLE_STORAGE_KEY,role\)/);
-  assert.match(client, /PERSISTENT_SESSION_STORAGE_KEY = "digiclass\\.session\\.v1"/);
-  assert.match(client, /localStorage\\.setItem\\(PERSISTENT_SESSION_STORAGE_KEY,token\\)/);
-  assert.doesNotMatch(client, /sessionStorage|document\\.cookie|localStorage\\.setItem\\([^)]*(?:secret|pin|password)/i);
+  assert.match(client, /PERSISTENT_SESSION_STORAGE_KEY = "digiclass\.session\.v1"/);
+  assert.match(client, /localStorage\.setItem\(PERSISTENT_SESSION_STORAGE_KEY,token\)/);
+  assert.doesNotMatch(client, /sessionStorage|document\.cookie|localStorage\.setItem\([^)]*(?:secret|pin|password)/i);
   assert.match(script, /DigiClassWorkspace=\{startSession:startSession\}/);
 });
 
