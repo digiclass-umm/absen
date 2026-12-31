@@ -1407,7 +1407,7 @@ const DigiClassApi = {
   $("loginForm").addEventListener("submit",function(e){
     e.preventDefault();
     if(!state.selectedLoginRole){showNotice("Pilih jalur peran terlebih dahulu.","warning");return;}
-    showNotice("Jalur "+ROLE_ENTRY_LABELS[state.selectedLoginRole]+" telah dipilih. Login tetap dikunci sampai autentikasi dan verifikasi peran backend selesai diuji.","warning");
+    showNotice("Login belum diaktifkan oleh backend. Jalur "+ROLE_ENTRY_LABELS[state.selectedLoginRole]+" telah dipilih. Login tetap dikunci sampai autentikasi dan verifikasi peran backend selesai diuji.","warning");
   });
   $("logoutButton").addEventListener("click",function(){stopQrCamera();if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;const token=state.token;state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;DigiClassApi.call("auth.logout",{},token).catch(function(){});});
   window.DigiClassWorkspace={startSession:startSession};
