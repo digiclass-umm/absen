@@ -9,7 +9,7 @@ Status: **Blueprint implementasi aktif; diselaraskan dengan ADR GAS-native authe
 - Penyimpanan: Database Utama dan Database Kelas berbasis Google Spreadsheet dengan schema baru.
 - Source of truth: repository GitHub `digiclass-umm/absen`, branch `main`.
 - Tidak menggunakan Firebase, Cloud Run, Firestore, Secret Manager, database eksternal, atau layanan autentikasi eksternal.
-- Tidak membuat project GAS baru dan tidak memigrasikan schema Spreadsheet lama.
+- Tidak membuat project GAS baru. Spreadsheet lama dipertahankan sebagai referensi read-only; tidak dibaca untuk migrasi dan tidak diubah oleh initializer baru.
 
 ## 2. Prinsip struktur
 
@@ -79,7 +79,7 @@ Status: **Blueprint implementasi aktif; diselaraskan dengan ADR GAS-native authe
 ## 4. Pemetaan source saat ini
 
 File GAS yang sudah ada di repository dipertahankan sebagai titik awal refactor, bukan dianggap otomatis benar. Pemetaan:
-- `CredentialBrokerService.gs`: deprecated; fungsinya diganti `CredentialService.gs` GAS-native. Jangan dipanggil.
+- `CredentialBrokerService.gs`: telah dihapus dari source aktif; tidak boleh menjadi dependency runtime. `CredentialService.gs` adalah implementasi verifier GAS-native.
 - `AuthService.gs`: refactor agar tidak memanggil broker.
 - `SessionService.gs`: pertahankan lifecycle, hilangkan ketergantungan pada provider credential.
 - `AuthRateLimitService.gs`: pertahankan dan audit lock/race/retention.
@@ -89,11 +89,11 @@ File GAS yang sudah ada di repository dipertahankan sebagai titik awal refactor,
 - Repository/database/tenant provisioning: dipertahankan setelah kontrak schema final divalidasi.
 - Domain service dan template UI: dipertahankan setelah audit kontrak dan permission.
 
-File baru yang diperlukan: `ApiContract.gs`, `RequestValidation.gs`, `Config.gs`, dan `CredentialService.gs`. File baru dibuat hanya ketika kontraknya telah dikunci dan tanggung jawabnya tidak tercakup oleh modul yang ada.
+File `CredentialService.gs` sudah tersedia. File fondasi `ApiContract.gs`, `RequestValidation.gs`, dan `Config.gs` masih harus dibuat setelah kontrak payload dan envelope dikunci.
 
 ## 5. Urutan pembangunan yang mengurangi pengujian ulang
 
-1. **Bekukan kontrak data:** verifikasi spesifikasi 19 sheet Database Utama dan 26 sheet Database Kelas, schema version, header, key, enum, dan relasi.
+1. **Bekukan kontrak data:** verifikasi spesifikasi 19 sheet Database Utama dan 30 sheet Database Kelas (versi 1.4.0), schema version, header, key, enum, dan relasi.
 2. **Bekukan kontrak API:** daftar action, input/output, error, permission, scope, idempotensi, dan audit.
 3. **Bangun fondasi GAS:** Config, ApiContract, RequestValidation, RepositoryCore, repository Main/Class.
 4. **Bangun keamanan:** CredentialService GAS-native, AuthService, SessionService, AuthRateLimitService, AuthorizationService.
