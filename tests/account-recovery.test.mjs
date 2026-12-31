@@ -9,8 +9,8 @@ let denyPermission = false;
 const sandbox = {
   String, Date, Error,
   CREDENTIAL_KDF_ALGORITHM_: 'PBKDF2-HMAC-SHA256',
-  requireActorPermission_(_actor, permission, scope, scopeId) {
-    if (denyPermission || permission !== 'account.recover' || scope !== 'institution' || scopeId !== 'inst-one') throw new Error('ACCESS_DENIED');
+  authorizeAction_(_userId, permission, scope, scopeId) {
+    return !denyPermission && permission === 'account.recover' && scope === 'institution' && scopeId === 'inst-one';
   },
   mainRepositoryFind_() { return user; },
   mainRepositoryList_(sheet) { return sheet === 'UserIdentifiers' ? identifiers : sheet === 'Credentials' ? credentials : []; },
