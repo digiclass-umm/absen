@@ -30,7 +30,9 @@ test("session creation rechecks the verified credential under the write lock", (
   assert.match(auth, /function authenticateWithSecret_\(identifier, secret, selectedRole, context\)[\s\S]*?beginLoginPreAuth_\(/);
   assert.match(auth, /credential:\s*credentials\[0\]/);
   assert.match(session, /LockService\.getScriptLock\(\)/);
-  assert.match(session, /credentialSnapshotMatches_\(currentCredential, expectedCredential\)/);\n  assert.match(session, /assignment_id:assignment\.assignment_id/);\n  assert.match(session, /function validateAuthSession_\(token\)[\s\S]*?isAssignmentScopeActiveForSession_\(assignment\)/);
+  assert.match(session, /credentialSnapshotMatches_\(currentCredential, expectedCredential\)/);
+  assert.match(session, /assignment_id:assignment\.assignment_id/);
+  assert.match(session, /function validateAuthSession_\(token\)[\s\S]*?isAssignmentScopeActiveForSession_\(assignment\)/);
   assert.match(session, /repositoryAppend_\(getRequiredSheet_\(getMainDatabase_\(\), "AuthSessions"\)/);
   assert.match(repository, /function mainRepositoryUpdateIfUnchanged_/);
   assert.match(repository, /repositoryWithLock_\(function\(\)/);
