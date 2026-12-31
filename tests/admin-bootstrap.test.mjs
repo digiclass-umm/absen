@@ -32,5 +32,5 @@ test('bootstrap is private, absent from public API routing, and removes the one-
   assert.match(source, /function bootstrapSuperAdmin_\(\)/);
   assert.doesNotMatch(router, /bootstrapSuperAdmin_/);
   assert.match(source, /props\.deleteProperty\(keys\.pin\)/);
-  assert.match(source, /must_change_at_next_login: true/);
+  assert.match(source, /createCredentialRecord_\(user\.user_id, config\.pin, 'PIN', 'SYSTEM_BOOTSTRAP', true\)/);
 });
