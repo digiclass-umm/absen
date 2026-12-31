@@ -1243,9 +1243,23 @@ const DigiClassApi = {
   }
   function renderQrSvg(payload) {
     if(!window.qrgen || !window.qrgen.QrCode) throw new Error("QR_LIBRARY_UNAVAILABLE");
-    const qr=window.qrgen.QrCode.encodeText(payload,window.qrgen.QrCode.Ecc.MEDIUM),border=4,size=qr.size+8,paths=[];
+    const qr=window.qrgen.QrCode.encodeText(payload,window.qrgen.QrCode.Ecc.MEDIUM);
+    const size=qr.size+8,paths=[];
     for(let y=0;y<qr.size;y++)for(let x=0;x<qr.size;x++)if(qr.getModule(x,y))paths.push("M"+(x+4)+" "+(y+4)+"h1v1h-1z");
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+size+' '+size+'" role="img" aria-label="QR presensi"><rect width="100%" height="100%" fill="#fff"/><path d="'+paths.join("")+'" fill="#07111f"/></svg>';
+    const namespace="http://www.w3.org/2000/svg";
+    const svg=document.createElementNS(namespace,"svg");
+    svg.setAttribute("viewBox","0 0 "+size+" "+size);
+    svg.setAttribute("role","img");
+    svg.setAttribute("aria-label","QR presensi");
+    const background=document.createElementNS(namespace,"rect");
+    background.setAttribute("width","100%");
+    background.setAttribute("height","100%");
+    background.setAttribute("fill","#fff");
+    const modules=document.createElementNS(namespace,"path");
+    modules.setAttribute("d",paths.join(""));
+    modules.setAttribute("fill","#07111f");
+    svg.append(background,modules);
+    return svg;
   }
   function renderLecturerAttendance(host) {
     const card=document.createElement("section");card.className="content-card";const h=document.createElement("h2");h.textContent="Sesi perkuliahan";card.appendChild(h);
@@ -1295,7 +1309,7 @@ const DigiClassApi = {
     opened.then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"SESSION_OPEN_FAILED");return api("attendance.qrChallenge",{tenantId:state.tenantId,sessionId:session.session_id});})
     .then(function(r){if(!r||!r.success||!r.data)throw new Error(r&&r.error||"QR_ISSUE_FAILED");
       const payload=JSON.stringify({v:1,tenantId:state.tenantId,sessionId:session.session_id,qrToken:r.data.qrToken});card.replaceChildren();
-      const h=document.createElement("h2");h.textContent="QR presensi aktif";const qr=document.createElement("div");qr.className="qr-display";qr.innerHTML=renderQrSvg(payload);
+      const h=document.createElement("h2");h.textContent="QR presensi aktif";const qr=document.createElement("div");qr.className="qr-display";qr.appendChild(renderQrSvg(payload));
       const expiry=document.createElement("p");expiry.className="quick-action-hint";expiry.textContent="Berlaku sampai "+formatWitTime(r.data.expiresAt)+". Perbarui QR sebelum kedaluwarsa.";
       card.append(h,qr,expiry,actionButton("Perbarui QR",function(){startLecturerQr(Object.assign({},session,{session_status:"open"}));},"secondary-button"));
       state.qrRefreshTimer=setTimeout(function(){if(state.activePage==="attendance"&&activeRole()==="LECTURER")startLecturerQr(Object.assign({},session,{session_status:"open"}));},35000);
