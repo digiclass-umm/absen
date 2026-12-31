@@ -2,7 +2,8 @@
  * DigiClass UMM - Absen | Role-bound server-side session lifecycle.
  * Session records store only a hash of the bearer token and a verified assignment snapshot.
  */
-const AUTH_SESSION_DEFAULT_TTL_SECONDS = 60 * 60 * 8;
+const AUTH_SESSION_DEFAULT_TTL_SECONDS = 30 * 24 * 60 * 60;
+const AUTH_SESSION_MAX_TTL_SECONDS = 30 * 24 * 60 * 60;
 const AUTH_SESSION_SECRET_PROPERTY = "DIGICLASS_SESSION_PEPPER_V1";
 const AUTH_ROLE_SCOPE_TYPES_ = Object.freeze({
   SUPER_ADMIN:"institution",CLASS_ADMIN:"tenant",LECTURER:"tenant",
@@ -58,7 +59,7 @@ function createAuthSessionUnderLock_(userId, options, expectedCredential, expect
 
   const token = createSessionBearerToken_();
   const issuedAt = new Date();
-  const ttl = Math.max(300, Math.min(Number(options.ttlSeconds) || AUTH_SESSION_DEFAULT_TTL_SECONDS, 86400));
+  const ttl = Math.max(300, Math.min(Number(options.ttlSeconds) || AUTH_SESSION_DEFAULT_TTL_SECONDS, AUTH_SESSION_MAX_TTL_SECONDS));
   const expiresAt = new Date(issuedAt.getTime() + ttl * 1000);
   const sessionId = Utilities.getUuid();
   repositoryAppend_(getRequiredSheet_(getMainDatabase_(), "AuthSessions"), {
