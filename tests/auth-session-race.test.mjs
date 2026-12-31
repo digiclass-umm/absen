@@ -42,3 +42,69 @@ test("session creation rechecks the verified credential under the write lock", (
   assert.doesNotMatch(session, /function getOrCreateSessionPepper_/);
   assert.match(bootstrap, /ensureSessionPepper_\(\)/);
 });
+
+
+test("session creation rejects a credential rotated after password verification", () => {
+  const context = vm.createContext({
+    CREDENTIAL_KDF_ALGORITHM_: "PBKDF2-HMAC-SHA256",
+    LockService: { getScriptLock() { return { tryLock() { return true; }, releaseLock() {} }; } },
+    Utilities: { getUuid() { return "00000000-0000-4000-8000-000000000001"; } },
+    mainRepositoryFind_() { return { user_id: "user-one", account_status: "active" }; },
+    mainRepositoryList_() {
+      return [{ credential_id: "cred-one", updated_at: "2026-12-31T00:02:00.000Z",
+        verifier: "new-verifier", salt: "new-salt", algorithm: "PBKDF2-HMAC-SHA256",
+        pepper_version: "1", credential_status: "active" }];
+    },
+    credentialSnapshotMatches_(current, expected) {
+      return current.credential_id === expected.credential_id &&
+        current.updated_at === expected.updated_at && current.verifier === expected.verifier;
+    },
+    getRequiredSheet_() { return {}; },
+    getMainDatabase_() { return {}; },
+    hashSessionToken_() { return "token-hash"; },
+    repositoryAppend_() { throw new Error("SESSION_MUST_NOT_BE_WRITTEN"); }
+  });
+  const source = fs.readFileSync(path.join(gas, "SessionService.gs"), "utf8");
+  vm.runInContext(source, context);
+  const verifiedSnapshot = {
+    credential_id: "cred-one", updated_at: "2026-12-31T00:01:00.000Z",
+    verifier: "old-verifier", salt: "old-salt", algorithm: "PBKDF2-HMAC-SHA256",
+    pepper_version: "1", credential_status: "active"
+  };
+  assert.throws(
+    () => context.createAuthSession_("user-one", {}, verifiedSnapshot),
+    /AUTH_CREDENTIAL_CHANGED_RETRY/
+  );
+});
+
+test("session token hashing fails closed when the session pepper is absent", () => {
+  const context = vm.createContext({
+    PropertiesService: {
+      getScriptProperties() { return { getProperty() { return null; } }; }
+    }
+  });
+  const source = fs.readFileSync(path.join(gas, "SessionService.gs"), "utf8");
+  vm.runInContext(source, context);
+  assert.throws(() => context.hashSessionToken_("opaque-token"), /AUTH_SESSION_PEPPER_MISSING/);
+});
+
+test("main repository compare-and-update rejects stale credential snapshots", () => {
+  let updateCount = 0;
+  const stored = { credential_id: "cred-one", updated_at: "new-version", verifier: "new-verifier" };
+  const context = vm.createContext({
+    repositoryWithLock_(callback) { return callback(); },
+    getRequiredSheet_() { return {}; },
+    getMainDatabase_() { return {}; },
+    repositoryFindOne_() { return stored; },
+    repositoryUpdateByKey_(_sheet, _key, _value, patch) { updateCount++; Object.assign(stored, patch); return true; }
+  });
+  const source = fs.readFileSync(path.join(gas, "DatabaseMainRepository.gs"), "utf8");
+  vm.runInContext(source, context);
+  assert.throws(() => context.mainRepositoryUpdateIfUnchanged_(
+    "Credentials", "credential_id", "cred-one",
+    { credential_id: "cred-one", updated_at: "old-version", verifier: "old-verifier" },
+    { verifier: "replacement" }
+  ), /REPOSITORY_CONFLICT/);
+  assert.equal(updateCount, 0);
+  assert.equal(stored.verifier, "new-verifier");
+});
