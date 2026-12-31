@@ -2,56 +2,58 @@
 
 ## Tujuan dan batas
 
-Admin Utama (SUPER_ADMIN) tidak memiliki pendaftaran mandiri. Akun pertama hanya boleh dibuat melalui tindakan operator yang memiliki akses Editor ke proyek Google Apps Script. Tidak ada endpoint browser/API untuk bootstrap, dan fungsi bootstrap tidak boleh dipanggil otomatis oleh doGet, apiDispatch, trigger, atau halaman web.
+Admin Utama (SUPER_ADMIN) tidak memiliki pendaftaran mandiri. Akun pertama hanya boleh dibuat oleh operator yang memiliki akses Editor ke project Google Apps Script DigiClass–Absen yang sudah ada. Tidak ada endpoint browser/API untuk bootstrap; fungsi bootstrap tidak boleh dipanggil otomatis oleh doGet, apiDispatch, trigger, atau halaman web.
+
+Autentikasi memakai verifier GAS-native sesuai `docs/ADR_GAS_NATIVE_AUTHENTICATION.md`. Tidak ada Firebase, broker, Cloud Run, Firestore, atau layanan identitas eksternal.
 
 ## Prasyarat
 
-1. Database Utama telah dibuat dan lolos validasi skema.
-2. Baris institusi UMMALUKU sudah ada dan berstatus aktif.
-3. Broker Firebase Authentication sudah dikonfigurasi dan diuji pada lingkungan non-produksi.
-4. Secret broker disimpan pada Google Secret Manager dan Script Properties; tidak berada di source code.
-5. Operator telah menetapkan username dan PIN awal melalui Script Properties pada proyek GAS yang benar. Jangan memakai PIN contoh, PIN umum, atau nilai default yang tertanam di source.
-6. Akses Editor GAS dibatasi hanya untuk operator tepercaya.
+1. Project GAS target diverifikasi sebagai project DigiClass–Absen yang benar.
+2. Database Utama baru telah dibuat dan lolos validasi skema.
+3. Baris institusi UMMALUKU telah ada dan berstatus aktif.
+4. Script Properties pada project GAS yang benar berisi username, PIN bootstrap satu kali, nama Admin Utama, dan institution ID. Jangan memakai PIN contoh/default.
+5. Operator memiliki akses Editor terbatas; rahasia tidak dimasukkan ke GitHub, source code, Spreadsheet, atau chat.
+6. Modul CredentialService GAS-native tersedia. Login tetap terkunci sampai KDF dan transport sesi lulus uji runtime.
 
-## Urutan bootstrap yang diwajibkan
+## Urutan bootstrap
 
-1. Validasi username, PIN awal, nama Admin Utama, dan ID institusi.
-2. Cari identifier username secara global. Jika ambigu atau terkait institusi lain, hentikan proses.
-3. Buat atau lanjutkan satu identitas pengguna yang stabil; jangan menggandakan user ketika proses diulang.
-4. Buat satu assignment SUPER_ADMIN pada scope institusi yang ditetapkan. Tolak bila ada Admin Utama aktif lain yang tidak cocok.
-5. Buat reservasi credential eksternal sebelum memanggil broker. Jangan menyimpan PIN di Spreadsheet, log, atau respons API.
-6. Provision credential ke Firebase Authentication melalui broker bertanda tangan HMAC. Jika broker gagal, akun tetap nonaktif dan proses dapat direkonsiliasi.
-7. Aktifkan akun hanya setelah credential eksternal dan role assignment tervalidasi.
-8. Tulis audit event. Hapus properti PIN bootstrap setelah provisioning dan aktivasi berhasil; simpan hanya metadata penyelesaian dan user ID.
+1. Validasi konfigurasi bootstrap dan institusi target.
+2. Cari identifier username. Jika ambigu atau terkait institusi lain, hentikan.
+3. Buat atau lanjutkan satu identitas global; retry tidak boleh menggandakan user.
+4. Buat satu role assignment SUPER_ADMIN pada scope institusi yang benar.
+5. Buat verifier credential menggunakan PBKDF2-HMAC-SHA256 GAS-native dengan salt unik dan pepper dari Script Properties. PIN plaintext tidak boleh ditulis ke Spreadsheet atau log.
+6. Simpan credential dan metadata algoritma ke Database Utama. Jangan menyimpan PIN plaintext.
+7. Aktifkan akun hanya setelah credential dan role assignment valid.
+8. Tulis audit event, hapus properti PIN bootstrap setelah sukses, dan simpan metadata penyelesaian/user ID.
 9. Wajibkan perubahan PIN pada login pertama.
 
 ## Kondisi gagal
 
-- Broker tidak tersedia: hentikan; jangan membuat verifier lokal atau membuka login.
-- Identifier/role/credential ambigu: hentikan dan minta rekonsiliasi operator.
+- Database atau institusi tidak valid: hentikan tanpa membuat akun.
+- Identifier, role, atau credential ambigu: hentikan dan minta rekonsiliasi operator.
+- Verifier/KDF gagal: jangan aktifkan akun dan jangan membuka login.
 - Audit gagal: jangan menganggap bootstrap selesai.
-- PIN bootstrap telah dihapus: jangan mencoba membuat ulang credential melalui bootstrap; gunakan prosedur recovery terpisah.
-- Akun yang sudah aktif tidak boleh ditimpa PIN-nya oleh pengulangan bootstrap.
+- PIN bootstrap telah dihapus: jangan membuat ulang credential melalui bootstrap; gunakan prosedur recovery.
+- Akun aktif dengan credential valid tidak boleh ditimpa oleh retry bootstrap.
 
 ## Verifikasi pasca-bootstrap
 
 - Tepat satu akun Admin Utama aktif pada institusi.
-- Tepat satu credential aktif dengan verifier FIREBASE_AUTH.
+- Tepat satu credential aktif dengan algorithm `PBKDF2-HMAC-SHA256`, salt unik, pepper version, dan parameter KDF.
 - Tepat satu role assignment SUPER_ADMIN aktif dengan scope institution.
-- must_change_at_next_login bernilai true.
-- Tidak ada PIN, token, atau secret pada Database Utama, audit, source code, maupun respons API.
-- Login tetap terkunci sampai transport sesi browser disetujui dan diuji.
-
+- `must_change_at_next_login` bernilai true.
+- Tidak ada PIN, token sesi, atau secret pada Database Utama, audit, source code, atau respons API.
+- Login tetap terkunci sampai transport sesi dan benchmark KDF lulus pengujian runtime GAS.
 
 ## Pemulihan credential oleh Admin Utama
 
-- Hanya role SUPER_ADMIN dengan permission `account.recover` pada institusi yang sama yang dapat memulai pemulihan.
-- Admin Utama menetapkan PIN/password sementara yang sesuai kebijakan jenis credential, lalu mengirimkannya kepada pemilik akun melalui kanal tepercaya di luar DigiClass. Jangan mengirimkannya lewat catatan audit, grup publik, atau chat yang tidak terverifikasi.
-- Backend memeriksa satu identitas aktif dan tepat satu credential Firebase yang aktif. PIN/password sementara tidak dikembalikan dalam respons API dan tidak disimpan ke Spreadsheet.
-- Semua sesi DigiClass dicabut sebelum perubahan credential dikirim ke broker. Akun diwajibkan mengganti PIN/password pada autentikasi berikutnya.
-- Jika broker atau penyimpanan pusat gagal, proses berhenti dalam keadaan fail-closed. Admin harus mengulang atau merekonsiliasi proses; jangan mengaktifkan login melalui jalur alternatif.
-- Tindakan dicatat pada AuditLog sebagai `ACCOUNT_CREDENTIAL_RECOVERED`. Admin tidak boleh meminta atau mencatat credential lama milik pengguna.
+- Hanya SUPER_ADMIN dengan permission `account.recover` pada institusi yang sama.
+- Credential sementara harus sesuai kebijakan PIN/password dan tidak boleh dikembalikan dalam respons API.
+- Backend membuat salt/verifier baru secara lokal di GAS; tidak ada panggilan provider eksternal.
+- Semua sesi lama dicabut sebelum credential baru dinyatakan aktif.
+- Akun wajib mengganti credential sementara pada autentikasi berikutnya.
+- Tindakan dicatat sebagai `ACCOUNT_CREDENTIAL_RECOVERED`; secret tidak boleh masuk audit.
 
 ## Batas operasional
 
-Runbook ini tidak membuat Spreadsheet, mengubah proyek GAS aktif, membuat resource cloud, atau melakukan deployment. Semua konfigurasi dilakukan operator pada lingkungan yang dituju dan harus diuji lebih dahulu pada lingkungan non-produksi.
+Runbook ini tidak membuat project GAS, tidak mengubah deployment, dan tidak membuat Spreadsheet produksi. Semua tindakan bootstrap dilakukan operator pada lingkungan uji yang sudah diverifikasi. Jangan menjalankan bootstrap produksi tanpa gerbang persetujuan terpisah.
