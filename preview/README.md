@@ -51,3 +51,14 @@ Pemilik repository dapat mengaktifkan preview dari branch fitur:
 4. Tunggu GitHub menyelesaikan deployment Pages. URL umumnya `https://digiclass-umm.github.io/absen/login.html`; periksa URL aktual yang ditampilkan di Settings → Pages.
 
 Ini hanya menerbitkan file statis dalam folder `preview`. Tidak menerbitkan GAS, tidak mengaktifkan login, tidak menghubungkan database, dan tidak mengubah branch `main`. Untuk menghentikan preview, ubah atau nonaktifkan Pages melalui Settings → Pages.
+
+
+## Preview Database Admin Utama
+
+File `admin-database.html` menampilkan fixture identitas sintetis untuk enam role (Admin Utama, Admin Kelas, Dosen, Dekan, Rektorat, Mahasiswa) pada tabel Institutions, Users, UserIdentifiers, dan RoleAssignments.
+
+- Seluruh ID dan identifier menggunakan awalan `DEMO-` atau domain `.invalid`.
+- Tidak berisi kredensial, PIN, password, verifier, salt, pepper, atau token.
+- Tidak terhubung ke GAS/Spreadsheet dan tidak membuat akun.
+- Dipakai untuk pemeriksaan tampilan dan alur frontend saja; bukan database runtime dan bukan bootstrap Admin Utama produksi.
+- URL GitHub Pages setelah branch preview diterbitkan: `/admin-database.html`.
