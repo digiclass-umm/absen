@@ -53,6 +53,8 @@ function deriveCredentialVerifier_(secret, saltBase64, iterations) {
   const saltBytes = Utilities.base64DecodeWebSafe(String(saltBase64 || ""));
   const passwordBytes = Utilities.newBlob(String(secret)).getBytes();
   const rounds = Number(iterations);
+  // 10,000 is only a hard input floor for legacy/runtime experiments, not a security approval.
+  // Current OWASP guidance recommends 600,000 for PBKDF2-HMAC-SHA256; any lower setting needs explicit risk review.
   if (!isFinite(rounds) || Math.floor(rounds) !== rounds || rounds < 10000 || rounds > 1000000) {
     throw new Error("AUTH_CREDENTIAL_PARAMETERS_INVALID");
   }
