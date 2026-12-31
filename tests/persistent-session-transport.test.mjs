@@ -13,7 +13,8 @@ test("browser persists only a server-validated opaque session token, never a PIN
   assert.match(client, /PERSISTENT_SESSION_STORAGE_KEY\s*=\s*"digiclass\.session\.v1"/);
   assert.match(client, /function persistSessionToken\(token\)[\s\S]*?localStorage\.setItem\(PERSISTENT_SESSION_STORAGE_KEY,token\)/);
   assert.match(client, /if \(!result \|\| !result\.success \|\| !result\.data \|\| !result\.data\.authorization\) throw/);
-  assert.ok(client.indexOf('api("auth.me",{})') < client.indexOf("persistSessionToken(token)"));
+  const startBlock=client.slice(client.indexOf("function startSession"),client.indexOf("function restorePersistentSession"));
+  assert.ok(startBlock.indexOf('api("auth.me",{})') < startBlock.indexOf("persistSessionToken(token);"));
   assert.doesNotMatch(client, /localStorage\.setItem\([^\n]*(?:secret|pin|password)/i);
 });
 
