@@ -25,6 +25,7 @@ const sandbox = {
       return signed(crypto.createHmac('sha256', secret).update(data).digest());
     }
   },
+  LockService: { getScriptLock() { return { tryLock() { return true; }, releaseLock() {} }; } },
   PropertiesService: {
     getScriptProperties() {
       return {
