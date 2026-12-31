@@ -22,6 +22,8 @@ test("browser persists only a server-validated opaque session token, never a PIN
 test("session restoration uses the role verified by the server, not the saved UI preference", () => {
   assert.match(client, /function restorePersistentSession\(\)/);
   assert.match(client, /restorePersistentSession\(\);/);
+  assert.match(client, /window\.addEventListener\("storage",function\(event\)/);
+  assert.match(client, /if\(event\.key!==PERSISTENT_SESSION_STORAGE_KEY&&event\.key!==null\)return/);
   assert.match(client, /const verifiedRole=result\.data\.sessionRole/);
   assert.match(router, /sessionRole:session\.roleCode/);
   assert.match(router, /sessionAssignmentId:session\.assignmentId/);
