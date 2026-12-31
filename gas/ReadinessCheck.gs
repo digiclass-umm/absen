@@ -79,18 +79,3 @@ function runDigiClassReadinessCheck_(tenantId) {
     note: "Diagnostik read-only. Tidak mengaktifkan login dan tidak menjalankan initializer, bootstrap, provisioning, atau deployment."
   };
 }
-
-
-/**
- * Operator-only bridge for the internal HTML Service readiness page.
- * The deployed web app must remain restricted to the script owner.
- * This endpoint only returns the existing read-only diagnostic result.
- */
-function getDigiClassReadinessPreview() {
-  const activeEmail = String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
-  const effectiveEmail = String(Session.getEffectiveUser().getEmail() || "").trim().toLowerCase();
-  if (!activeEmail || !effectiveEmail || activeEmail !== effectiveEmail) {
-    throw new Error("OPERATOR_ACCESS_REQUIRED");
-  }
-  return runDigiClassReadinessCheck_();
-}
