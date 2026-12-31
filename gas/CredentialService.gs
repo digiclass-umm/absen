@@ -145,7 +145,7 @@ function runCredentialKdfRuntimeCheck_() {
   const vector = credentialPbkdf2Sha256_(vectorPassword, vectorSalt, 1, 32);
   const expectedHex = "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b";
   const actualHex = credentialBytesToHex_(vector);
-  if (actualHex !== expectedHex) throw new Error("CREDENTIAL_KDF_KNOWN_ANSWER_FAILED");
+  if (actualHex !== expectedHex) throw new Error("CREDENTIAL_KDF_KNOWN_ANSWER_FAILED: expected=" + expectedHex + "; actual=" + actualHex);
 
   // A stepped profile avoids a single 120k-call diagnostic that previously took
   // ~47.6 seconds in the user's GAS runtime. These are measurements only:
