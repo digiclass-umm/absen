@@ -18,6 +18,19 @@ const sandbox = {
     ));
   },
   mainRepositoryUpdate_(sheet, key, value, patch) { updates.push({ sheet, key, value, patch }); },
+  mainRepositoryUpdateIfUnchanged_(sheet, key, value, expected, patch) {
+    const current = credentials.find((item) => String(item[key]) === String(value));
+    if (!current || !Object.entries(expected || {}).every(([field, expectedValue]) =>
+      String(current[field] == null ? '' : current[field]) === String(expectedValue == null ? '' : expectedValue)
+    )) throw new Error('REPOSITORY_CONFLICT');
+    updates.push({ sheet, key, value, patch });
+    Object.assign(current, patch);
+  },
+  credentialSnapshotExpectedValues_(credential) {
+    return Object.fromEntries(['credential_id','updated_at','verifier','salt','algorithm','pepper_version','credential_status']
+      .map((field) => [field, credential[field]]));
+  },
+
   mainRepositoryFind_() { return { user_id: 'user-one' }; },
   verifyCredentialRecord_(credential, secret) { return secret === 'old-password' && credential.verifier === 'stored-verifier'; },
   createCredentialRecord_(userId, secret, type, actorId, mustChange) {
