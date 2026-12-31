@@ -1409,7 +1409,9 @@ const DigiClassApi = {
       try{window.localStorage.setItem(LOGIN_ROLE_STORAGE_KEY,role);}
       catch(error){$("selectedRoleHint").textContent+=" Penyimpanan browser tidak tersedia; pilih kembali bila diperlukan.";}
     }
-    $("loginRolePicker").hidden=true;
+    $("loginRolePicker").hidden=false;
+    $("loginRolePicker").querySelector(".role-picker-title").hidden=true;
+    $("loginRoleChoices").hidden=true;
     $("savedRoleSummary").hidden=false;
     $("savedRoleText").textContent="Peran tersimpan pada gadget ini: "+ROLE_ENTRY_LABELS[role];
     return true;
@@ -1423,6 +1425,8 @@ const DigiClassApi = {
   if(savedLoginRole){applyLoginRole(savedLoginRole,false);}
   $("changeLoginRole").addEventListener("click",function(){
     $("savedRoleSummary").hidden=true;
+    $("loginRolePicker").querySelector(".role-picker-title").hidden=false;
+    $("loginRoleChoices").hidden=false;
     $("loginRolePicker").hidden=false;
     $("selectedRoleHint").textContent="Pilih peran baru. Pilihan akan diperbarui pada browser ini.";
   });
