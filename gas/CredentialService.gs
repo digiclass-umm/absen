@@ -147,21 +147,31 @@ function runCredentialKdfRuntimeCheck_() {
   const actualHex = credentialBytesToHex_(vector);
   if (actualHex !== expectedHex) throw new Error("CREDENTIAL_KDF_KNOWN_ANSWER_FAILED");
 
+  // A stepped profile avoids a single 120k-call diagnostic that previously took
+  // ~47.6 seconds in the user's GAS runtime. These are measurements only:
+  // they do NOT change the stored credential parameters or release policy.
   const benchmarkSalt = Utilities.newBlob("DIGICLASS_NONPRODUCTION_KDF_BENCHMARK").getBytes();
   const benchmarkPassword = Utilities.newBlob("non-production-benchmark-only").getBytes();
-  const startedAt = Date.now();
-  const derived = credentialPbkdf2Sha256_(
-    benchmarkPassword, benchmarkSalt, CREDENTIAL_KDF_ITERATIONS_, CREDENTIAL_KDF_KEY_LENGTH_
-  );
-  const durationMs = Date.now() - startedAt;
-  if (!derived || derived.length !== CREDENTIAL_KDF_KEY_LENGTH_) throw new Error("CREDENTIAL_KDF_RUNTIME_FAILED");
+  const profiles = [1000, 2500, 5000, 10000];
+  const measurements = profiles.map(function(iterations) {
+    const startedAt = Date.now();
+    const derived = credentialPbkdf2Sha256_(
+      benchmarkPassword, benchmarkSalt, iterations, CREDENTIAL_KDF_KEY_LENGTH_
+    );
+    const durationMs = Date.now() - startedAt;
+    if (!derived || derived.length !== CREDENTIAL_KDF_KEY_LENGTH_) {
+      throw new Error("CREDENTIAL_KDF_RUNTIME_FAILED");
+    }
+    return { iterations: iterations, durationMs: durationMs };
+  });
   return {
     algorithm: CREDENTIAL_KDF_ALGORITHM_,
-    iterations: CREDENTIAL_KDF_ITERATIONS_,
+    configuredIterations: CREDENTIAL_KDF_ITERATIONS_,
     keyLength: CREDENTIAL_KDF_KEY_LENGTH_,
     knownAnswerPassed: true,
-    benchmarkDurationMs: durationMs,
+    measurements: measurements,
     benchmarkTarget: "non-production only",
+    note: "Measurements do not authorize changing credential parameters or enabling login.",
     loginEnabled: false
   };
 }
