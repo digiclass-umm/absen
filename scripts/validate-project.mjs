@@ -95,7 +95,7 @@ assert(/function verifyCredentialSecret_\([\s\S]*?throw new Error\("AUTH_CREDENT
 assert(/AUTH_TRANSPORT_NOT_ENABLED/.test(router), "Login API tetap terkunci sampai transport autentikasi disiapkan");
 assert(/id="loginButton"[^>]*disabled/.test(index), "Tombol login UI tidak aktif sebelum autentikasi siap");
 const clientExecutable = client.split("\n").filter((line) => !line.trim().startsWith("//") && !line.trim().startsWith("/*") && !line.trim().startsWith("*")).join("\n");
-assert(!/sessionStorage|document\\.cookie|localStorage\\.(?:setItem|getItem)\\([^)]*(?:token|session)/i.test(clientExecutable), "Token sesi tidak disimpan di Web Storage browser");
+assert(!/sessionStorage|document\.cookie|localStorage\.(?:setItem|getItem)\([^)]*(?:token|session)/i.test(clientExecutable), "Token sesi tidak disimpan di Web Storage browser");
 assert(/\.apiDispatch\(/.test(client), "Client hanya menggunakan dispatcher API terpusat");
 
 const credentialService = sources.get("CredentialService.gs") || "";
