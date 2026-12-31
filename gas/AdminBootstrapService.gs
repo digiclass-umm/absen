@@ -95,11 +95,13 @@ function bootstrapSuperAdmin_() {
   const credentials = mainRepositoryList_('Credentials', { user_id: user.user_id }, 2);
   if (credentials.length > 1) throw new Error('CREDENTIAL_CONFIGURATION_INVALID');
   if (credentials.length === 1) {
+    getCredentialPepperBytes_();
     if (credentials[0].credential_status !== 'active' ||
         credentials[0].algorithm !== CREDENTIAL_KDF_ALGORITHM_ || !credentials[0].verifier) {
       throw new Error('CREDENTIAL_CONFIGURATION_INVALID');
     }
   } else {
+    ensureCredentialPepper_();
     const credential = createCredentialRecord_(user.user_id, config.pin, 'PIN', 'SYSTEM_BOOTSTRAP', true);
     const inserted = mainRepositoryInsertBatchIfUnique_('Credentials', { user_id: user.user_id },
       [{ sheetName: 'Credentials', record: credential }]);
