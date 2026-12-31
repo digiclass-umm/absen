@@ -107,13 +107,19 @@ function credentialConstantTimeEquals_(left, right) {
 }
 
 function ensureCredentialPepper_() {
-  const props = PropertiesService.getScriptProperties();
-  let pepper = props.getProperty(CREDENTIAL_PEPPER_PROPERTY_);
-  if (!pepper) {
-    pepper = [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid()].join("");
-    props.setProperty(CREDENTIAL_PEPPER_PROPERTY_, pepper);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new Error("RATE_LIMIT_BUSY");
+  try {
+    const props = PropertiesService.getScriptProperties();
+    let pepper = props.getProperty(CREDENTIAL_PEPPER_PROPERTY_);
+    if (!pepper) {
+      pepper = [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid()].join("");
+      props.setProperty(CREDENTIAL_PEPPER_PROPERTY_, pepper);
+    }
+    return validateCredentialPepper_(pepper);
+  } finally {
+    lock.releaseLock();
   }
-  return validateCredentialPepper_(pepper);
 }
 
 function getCredentialPepperBytes_() {
