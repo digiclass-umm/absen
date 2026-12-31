@@ -50,7 +50,7 @@ function reset(type = 'pin') {
 
 test('Admin Utama recovery replaces local verifier, forces change, revokes sessions and audits', () => {
   reset();
-  const result = sandbox.recoverManagedAccountCredential_('user-one', '839174', { userId: 'admin-one' }, 'inst-one');
+  const result = sandbox.recoverManagedAccountCredential_('user-one', '839174', { userId: 'admin-one', assignmentId: 'assignment-one' }, 'inst-one');
   assert.equal(result.success, true);
   assert.equal(result.mustChangeAtNextLogin, true);
   assert.equal(updates.length, 1);
@@ -63,21 +63,21 @@ test('Admin Utama recovery replaces local verifier, forces change, revokes sessi
 
 test('recovery denies actors without account.recover permission', () => {
   reset(); denyPermission = true;
-  assert.throws(() => sandbox.recoverManagedAccountCredential_('user-one', '839174', { userId: 'staff' }, 'inst-one'), /ACCESS_DENIED/);
+  assert.throws(() => sandbox.recoverManagedAccountCredential_('user-one', '839174', { userId: 'staff', assignmentId: 'assignment-one' }, 'inst-one'), /ACCESS_DENIED/);
   assert.equal(updates.length, 0);
 });
 
 test('recovery rejects ambiguous identities and credentials', () => {
   reset(); identifiers.push({ user_id: 'user-one', institution_id: 'inst-one', status: 'active' });
-  assert.throws(() => sandbox.recoverManagedAccountCredential_('user-one', '839174', { userId: 'admin-one' }, 'inst-one'), /USER_NOT_IN_INSTITUTION/);
+  assert.throws(() => sandbox.recoverManagedAccountCredential_('user-one', '839174', { userId: 'admin-one', assignmentId: 'assignment-one' }, 'inst-one'), /USER_NOT_IN_INSTITUTION/);
   reset(); credentials.push({ ...credentials[0], credential_id: 'cred-two' });
-  assert.throws(() => sandbox.recoverManagedAccountCredential_('user-one', '839174', { userId: 'admin-one' }, 'inst-one'), /CREDENTIAL_CONFIGURATION_INVALID/);
+  assert.throws(() => sandbox.recoverManagedAccountCredential_('user-one', '839174', { userId: 'admin-one', assignmentId: 'assignment-one' }, 'inst-one'), /CREDENTIAL_CONFIGURATION_INVALID/);
 });
 
 test('recovery validates temporary PIN/password policy before changing verifier', () => {
   reset();
-  assert.throws(() => sandbox.recoverManagedAccountCredential_('user-one', 'badpin', { userId: 'admin-one' }, 'inst-one'), /VALIDATION_CREDENTIAL_SECRET/);
+  assert.throws(() => sandbox.recoverManagedAccountCredential_('user-one', 'badpin', { userId: 'admin-one', assignmentId: 'assignment-one' }, 'inst-one'), /VALIDATION_CREDENTIAL_SECRET/);
   reset('password');
-  assert.throws(() => sandbox.recoverManagedAccountCredential_('user-one', 'short', { userId: 'admin-one' }, 'inst-one'), /VALIDATION_CREDENTIAL_SECRET/);
+  assert.throws(() => sandbox.recoverManagedAccountCredential_('user-one', 'short', { userId: 'admin-one', assignmentId: 'assignment-one' }, 'inst-one'), /VALIDATION_CREDENTIAL_SECRET/);
   assert.equal(updates.length, 0);
 });
