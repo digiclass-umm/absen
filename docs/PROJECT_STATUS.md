@@ -57,8 +57,7 @@ Tanggal pencatatan: 31 Desember 2026
 - Provisioning credential dilakukan secara lokal di GAS: verifier PBKDF2 dihitung sebelum critical section, lalu keunikan credential diperiksa ulang di dalam LockService sebelum ditulis. Recovery mengganti salt/verifier dan mencabut sesi lama. Aktivasi akun menolak jika credential GAS-native aktif atau role assignment yang masih berlaku belum tersedia.
 - Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
-- Full CI yang terkonfirmasi sebelumnya berhasil pada commit `d05bf52291bcbb49af8f0c2b4c392e30be6dceb7` (run [52868173657](https://github.com/digiclass-umm/absen/actions/runs/52868173657)): 162/162 unit/contract tests dan 53/53 pemeriksaan statis lulus. Pemeriksaan statis dokumentasi pada commit `46fd3a43ea83fde2cafb456ef55209ef280b1f6a` juga berhasil (run [52868190733](https://github.com/digiclass-umm/absen/actions/runs/52868190733)).
-- Perubahan kode setelah commit `46fd3a43...`—fondasi API baru, validator Database Kelas, compare-and-update credential, pengikatan pembuatan sesi pada versi credential yang diverifikasi, dan fail-closed session pepper—belum memiliki workflow run/status yang terkonfirmasi. CI terbaru untuk kode tersebut berstatus **menunggu verifikasi**, bukan diasumsikan lulus.
+- CI terbaru berhasil pada commit `1a71f849183b6e3bd99cec24db4770fa8596ed6c` (run [52910800799](https://github.com/digiclass-umm/absen/actions/runs/52910800799)): **174/174 unit/contract tests lulus** dan **62/62 pemeriksaan statis lulus**. Pemeriksaan mencakup sintaks seluruh file GAS, batas fungsi publik, resolusi helper, schema 19/30 sheet, validasi request API, serta pengikatan sesi pada versi credential yang diverifikasi.
 
 ## Hardening fondasi API dan autentikasi — 31 Desember 2026
 
@@ -68,7 +67,7 @@ Tanggal pencatatan: 31 Desember 2026
 - Login mengikat pembuatan sesi pada snapshot credential yang benar-benar diverifikasi; versi credential diperiksa ulang di dalam lock sebelum sesi ditulis.
 - Perubahan credential mandiri dan recovery menggunakan compare-and-update atomik agar dua proses bersamaan tidak saling menimpa verifier secara diam-diam.
 - Pepper sesi hanya dibuat pada bootstrap Admin Utama; request runtime gagal tertutup jika properti pepper hilang atau tidak valid, tanpa membuat pepper pengganti secara otomatis.
-- Tes kontrak tambahan dibuat untuk validasi request, envelope API, validator schema tenant, dan race condition credential. Pengujian lokal awal untuk tiga kontrak fondasi API lulus; suite repository lengkap dan CI untuk perubahan terbaru masih menunggu verifikasi.
+- Tes kontrak tambahan dibuat untuk validasi request, envelope API, validator schema tenant, dan race condition credential. CI terbaru mengonfirmasi 174/174 unit/contract tests dan 62/62 pemeriksaan statis lulus (run `52910800799`).
 
 ## Autentikasi GAS-native
 
