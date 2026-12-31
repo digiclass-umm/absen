@@ -47,13 +47,14 @@ Jangan gunakan Spreadsheet produksi atau data pribadi mahasiswa/dosen nyata untu
 
 1. Kunci spesifikasi schema dan manifest seluruh sheet/header.
 2. Kunci peta modul GAS dan kontrak API.
-3. Selesaikan autentikasi GAS-native: verifier, rate-limit, session, dan transport.
-4. Selesaikan repository layer dan provisioning idempoten.
-5. Selesaikan layanan akun/role/scope dan seluruh domain akademik.
-6. Jalankan unit, contract, schema, authorization, tenant-isolation, QR, dan regression tests di GitHub.
-7. Setelah source stabil, lakukan satu putaran runtime pada project GAS non-produksi dan Spreadsheet uji baru.
-8. Catat hasil runtime; perbaiki temuan secara terkelompok dan ulangi hanya tes terdampak beserta regression suite.
-9. Jangan deploy ke pengguna atau mengaktifkan database produksi sebelum seluruh acceptance criteria disetujui.
+3. Jalankan fungsi read-only `runCredentialKdfRuntimeCheck_()` dari Apps Script Editor pada project uji; fungsi memeriksa vektor PBKDF2 dan mengukur waktu 120.000 iterasi tanpa membaca/menulis data pengguna. Simpan hasil durasi dan jangan aktifkan login jika waktu eksekusi tidak layak.
+4. Selesaikan autentikasi GAS-native: verifier, rate-limit, session, dan transport.
+5. Selesaikan repository layer dan provisioning idempoten.
+6. Selesaikan layanan akun/role/scope dan seluruh domain akademik.
+7. Jalankan unit, contract, schema, authorization, tenant-isolation, QR, dan regression tests di GitHub.
+8. Setelah source stabil, lakukan satu putaran runtime pada project GAS non-produksi dan Spreadsheet uji baru.
+9. Catat hasil runtime; perbaiki temuan secara terkelompok dan ulangi hanya tes terdampak beserta regression suite.
+10. Jangan deploy ke pengguna atau mengaktifkan database produksi sebelum seluruh acceptance criteria disetujui.
 
 ## 6. Pemeriksaan runtime GAS yang direncanakan
 
