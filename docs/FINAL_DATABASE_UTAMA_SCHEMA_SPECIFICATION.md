@@ -567,7 +567,7 @@ Tujuan: data pendukung pembatasan percobaan autentikasi dan aktivitas sensitif. 
 | Kolom | Tipe | Wajib | Aturan |
 |---|---|---:|---|
 | event_id | ID | Ya | Primary key |
-| event_type | ENUM | Ya | login_failed, login_succeeded, reset_requested, challenge_failed, registration_attempt |
+| event_type | ENUM | Ya | login_attempt_reserved, login_attempt_throttled, login_failed, login_succeeded, reset_requested, challenge_failed, registration_attempt |
 | user_id | ID | Tidak | FK Users bila teridentifikasi |
 | identifier_fingerprint | HASH | Tidak | HMAC/fingerprint identifier; bukan identifier mentah |
 | source_fingerprint | HASH | Tidak | Fingerprint sumber yang diminimalkan |
