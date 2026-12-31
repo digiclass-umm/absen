@@ -5,28 +5,42 @@
 const AUTH_SESSION_DEFAULT_TTL_SECONDS = 60 * 60 * 8;
 const AUTH_SESSION_SECRET_PROPERTY = "DIGICLASS_SESSION_PEPPER_V1";
 
-function createAuthSession_(userId, options) {
+function createAuthSession_(userId, options, expectedCredential) {
   options = options || {};
   if (!userId) throw new Error("AUTH_INVALID_USER");
-  const user = mainRepositoryFind_("Users", "user_id", userId);
-  if (!user || user.account_status !== "active") throw new Error("AUTH_ACCOUNT_UNAVAILABLE");
-  const credentials = mainRepositoryList_("Credentials", { user_id: userId, credential_status: "active" }, 2);
-  if (credentials.length !== 1 || credentials[0].algorithm !== CREDENTIAL_KDF_ALGORITHM_ || !credentials[0].verifier) {
-    throw new Error("AUTH_CREDENTIAL_VERIFIER_NOT_CONFIGURED");
+
+  // Serialize the final credential-version check with session creation.
+  // Expensive password KDF work has already completed before this lock is acquired.
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new Error("RATE_LIMIT_BUSY");
+  try {
+    const user = mainRepositoryFind_("Users", "user_id", userId);
+    if (!user || user.account_status !== "active") throw new Error("AUTH_ACCOUNT_UNAVAILABLE");
+    const credentials = mainRepositoryList_("Credentials", { user_id: userId, credential_status: "active" }, 2);
+    if (credentials.length !== 1 || credentials[0].algorithm !== CREDENTIAL_KDF_ALGORITHM_ || !credentials[0].verifier) {
+      throw new Error("AUTH_CREDENTIAL_VERIFIER_NOT_CONFIGURED");
+    }
+    const currentCredential = credentials[0];
+    if (expectedCredential && !credentialSnapshotMatches_(currentCredential, expectedCredential)) {
+      throw new Error("AUTH_CREDENTIAL_CHANGED_RETRY");
+    }
+
+    const token = createSessionBearerToken_();
+    const issuedAt = new Date();
+    const ttl = Math.max(300, Math.min(Number(options.ttlSeconds) || AUTH_SESSION_DEFAULT_TTL_SECONDS, 86400));
+    const expiresAt = new Date(issuedAt.getTime() + ttl * 1000);
+    const sessionId = Utilities.getUuid();
+    repositoryAppend_(getRequiredSheet_(getMainDatabase_(), "AuthSessions"), {
+      session_id: sessionId, user_id: userId, session_token_hash: hashSessionToken_(token),
+      token_version: 1, session_status: "active", issued_at: issuedAt.toISOString(),
+      expires_at: expiresAt.toISOString(), last_seen_at: issuedAt.toISOString(),
+      revoked_at: "", revoked_reason: "", device_label: String(options.deviceLabel || "").slice(0, 120),
+      client_context_hash: "", created_at: issuedAt.toISOString()
+    });
+    return { sessionId: sessionId, sessionToken: token, expiresAt: expiresAt.toISOString() };
+  } finally {
+    lock.releaseLock();
   }
-  const token = createSessionBearerToken_();
-  const issuedAt = new Date();
-  const ttl = Math.max(300, Math.min(Number(options.ttlSeconds) || AUTH_SESSION_DEFAULT_TTL_SECONDS, 86400));
-  const expiresAt = new Date(issuedAt.getTime() + ttl * 1000);
-  const sessionId = Utilities.getUuid();
-  mainRepositoryInsert_("AuthSessions", {
-    session_id: sessionId, user_id: userId, session_token_hash: hashSessionToken_(token),
-    token_version: 1, session_status: "active", issued_at: issuedAt.toISOString(),
-    expires_at: expiresAt.toISOString(), last_seen_at: issuedAt.toISOString(),
-    revoked_at: "", revoked_reason: "", device_label: String(options.deviceLabel || "").slice(0, 120),
-    client_context_hash: "", created_at: issuedAt.toISOString()
-  });
-  return { sessionId: sessionId, sessionToken: token, expiresAt: expiresAt.toISOString() };
 }
 
 function validateAuthSession_(token) {
