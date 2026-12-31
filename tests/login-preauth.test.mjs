@@ -4,6 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("../gas/LoginPreAuthService.gs", import.meta.url), "utf8");
+const routerSource = fs.readFileSync(new URL("../gas/Router.gs", import.meta.url), "utf8");
 const now = Date.now();
 const issuedAt = new Date(now - 30_000).toISOString();
 const assignment = {
@@ -166,4 +167,9 @@ test("pre-auth challenge issuance revokes an older pending challenge for the sam
   assert.equal(runtime.challenges[0].challenge_status,"revoked");
   assert.equal(runtime.challenges.length,2);
   assert.equal(runtime.challenges[1].challenge_status,"pending");
+});
+
+test("both public login stages remain disabled until runtime release gates pass", () => {
+  assert.match(routerSource, /action==="auth\.login" \|\| action==="auth\.completePreAuth"/);
+  assert.match(routerSource, /AUTH_TRANSPORT_NOT_ENABLED/);
 });
