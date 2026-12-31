@@ -12,7 +12,7 @@ Database Kelas is the isolated academic workspace (tenant data plane) created fo
 
 The Database Utama remains authoritative for global user identity, credentials, account status, role assignments, authorization scope, tenant directory, and the tenant Spreadsheet ID. This database stores academic transactions and tenant membership.
 
-Two previous spreadsheets have been deleted. This schema is designed from scratch and does not depend on their contents or old sheet names.
+Spreadsheet lama tetap dipertahankan sebagai referensi read-only. Schema ini dirancang dari awal dan tidak bergantung pada isi, header, atau nama sheet lama; tidak ada migrasi otomatis maupun perubahan terhadap Spreadsheet lama.
 
 ## 2. Common data conventions
 
