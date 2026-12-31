@@ -19,7 +19,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia project GAS non-produ
 - [ ] Uji transport sesi GAS HTML Service, expiry, replay, logout, revocation, dan mitigasi XSS sebelum mengaktifkan login.
 - [ ] Siapkan akun uji Admin Utama, Admin Kelas, Dosen, Mahasiswa, Rektorat, dan Dekan dengan scope terpisah.
 
-## 2. Administrasi akun dan direktori
+## 3. Administrasi akun dan direktori
 - [ ] Admin Utama membuat akun Dosen dan Admin Kelas pada tenant aktif.
 - [ ] Identifier duplikat ditolak tanpa membuat profil kedua.
 - [ ] Penetapan role dapat diulang tanpa menghasilkan role ganda.
@@ -31,7 +31,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia project GAS non-produ
 - [ ] Pastikan PIN/password, token, hash, dan parameter verifier tidak muncul pada direktori atau respons API.
 - [ ] Admin Kelas mencari mahasiswa dan dosen berdasarkan nama/NIM/NIDN; data hanya berasal dari tenant terkait.
 
-## 3. Data akademik dan penugasan
+## 4. Data akademik dan penugasan
 - [ ] Buat periode akademik, rombongan belajar, mata kuliah, ruang, penawaran, jadwal, dan sesi.
 - [ ] Field relasi memakai pilihan data tenant, bukan ID Spreadsheet dari browser.
 - [ ] Penetapan Dosen membuat record Lecturers dan LecturerAffiliations secara idempotent.
@@ -39,7 +39,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia project GAS non-produ
 - [ ] Penugasan aktif ganda pada offering yang sama ditolak.
 - [ ] Mahasiswa/Dosen hanya melihat workspace sesuai haknya.
 
-## 4. Keanggotaan mahasiswa
+## 5. Keanggotaan mahasiswa
 - [ ] Mahasiswa mengajukan keanggotaan.
 - [ ] Admin Kelas melihat permohonan dalam tenant yang benar.
 - [ ] Approval membuat Membership dan Students satu kali.
@@ -47,7 +47,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia project GAS non-produ
 - [ ] Penolakan memperbarui status dan mencatat audit.
 - [ ] Akun/tenant lain tidak dapat membaca atau memutus permohonan di luar scope.
 
-## 5. Presensi QR tanpa geofence
+## 6. Presensi QR tanpa geofence
 - [ ] Dosen membuka sesi yang menjadi penugasannya.
 - [ ] QR dinamis diterbitkan hanya untuk sesi aktif dan dosen yang ditugaskan; masa berlaku 45 detik, batas penggunaan 9.999 pertukaran, penghitung penggunaan diperbarui atomik, dan QR dapat diperbarui.
 - [ ] Mahasiswa memindai QR pada tenant dan sesi yang sesuai.
@@ -61,7 +61,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia project GAS non-produ
 - [ ] Kolom lokasi pada AttendanceRecords tetap kosong/tidak digunakan oleh metode QR.
 - [ ] Dosen hanya melihat laporan sesi pada offering yang ditugaskan.
 
-## 6. Materi, tugas, dan kuis
+## 7. Materi, tugas, dan kuis
 - [ ] Dosen yang ditugaskan membuat dan memublikasikan materi/tugas/kuis.
 - [ ] Dosen yang tidak ditugaskan ditolak saat mengelola konten offering tersebut.
 - [ ] Mahasiswa hanya melihat konten yang dipublikasikan untuk offering yang diikutinya.
@@ -72,7 +72,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia project GAS non-produ
 - [ ] Skor objektif dihitung otomatis, esai menunggu pemeriksaan dosen, hasil dirilis setelah grading.
 - [ ] Attempt ganda, jawaban ganda, deadline terlewati, dan jumlah attempt maksimum diuji.
 
-## 7. Laporan akademik
+## 8. Laporan akademik
 - [ ] Admin Kelas memfilter ringkasan menurut periode dan kelas.
 - [ ] Periksa jumlah mahasiswa aktif, dosen pada offering, mata kuliah, penawaran, sesi, dan catatan presensi.
 - [ ] Periksa rekap hadir/terlambat/izin dan rincian per sesi.
@@ -80,14 +80,14 @@ Status dokumen: checklist untuk digunakan setelah tersedia project GAS non-produ
 - [ ] Dekan hanya melihat tenant fakultasnya; Rektorat/Admin Utama hanya pada institusinya.
 - [ ] Data kosong tidak dihitung sebagai ketidakhadiran; angka berasal dari record yang tersedia.
 
-## 8. Antarmuka dan aksesibilitas
+## 9. Antarmuka dan aksesibilitas
 - [ ] Uji layout mobile 360–430 px dan desktop.
 - [ ] Uji navigasi per role, bottom navigation, tombol aksi utama, form, pesan error, dan keadaan data kosong.
 - [ ] Uji pencarian direktori dan filter laporan.
 - [ ] Uji refresh halaman, logout, sesi kedaluwarsa, dan credential-change-required.
 - [ ] Tombol tidak menampilkan status berhasil sebelum server mengonfirmasi.
 
-## 9. Kriteria lulus
+## 10. Kriteria lulus
 - Semua tes otomatis repository lulus.
 - Tidak ada akses lintas tenant/institusi/fakultas di luar scope.
 - Operasi sensitif memiliki audit dan aman terhadap retry.
@@ -95,7 +95,7 @@ Status dokumen: checklist untuk digunakan setelah tersedia project GAS non-produ
 - Alur akun, akademik, presensi, pembelajaran, kuis, dan laporan berhasil dari ujung ke ujung di lingkungan GAS non-produksi.
 - Kegagalan tidak meninggalkan data ganda atau status setengah jadi yang tidak dapat direkonsiliasi.
 
-## 10. Batas saat ini
+## 11. Batas saat ini
 Login masih fail-closed sampai PBKDF2 GAS-native dibenchmark pada runtime GAS dan transport sesi disetujui melalui threat-model. Kode belum dijalankan pada runtime Google Apps Script dan belum dideploy. GitHub Actions menjalankan unit/contract tests dan static validation pada source GAS; simulasi penyimpanan tiruan bukan pengganti pengujian runtime GAS.
 
 
