@@ -67,17 +67,18 @@ Nama sheet menggunakan PascalCase tanpa spasi. Nama kolom menggunakan snake_case
 | 7 | RoleCatalog | Katalog role resmi |
 | 8 | RoleAssignments | Penugasan role dengan scope |
 | 9 | TenantRequests | Pengajuan pembuatan Database Kelas |
-| 10 | TenantDirectory | Direktori Database Kelas |
-| 11 | TenantOperations | Riwayat provisioning dan operasi lintas database |
-| 12 | LecturerAffiliations | Afiliasi dosen dengan unit/tenant |
-| 13 | AuthSessions | Sesi autentikasi aktif/revoked |
-| 14 | SecurityChallenges | Aktivasi, reset, dan verifikasi sekali pakai |
-| 15 | GlobalSettings | Konfigurasi pusat non-rahasia |
-| 16 | AuditLog | Jejak tindakan pusat |
-| 17 | AuthRateEvents | Peristiwa pembatasan autentikasi |
-| 18 | SchemaMigrations | Versi dan riwayat migrasi skema |
+| 10 | MembershipRequests | Antrean pendaftaran mahasiswa ke tenant |
+| 11 | TenantDirectory | Direktori Database Kelas |
+| 12 | TenantOperations | Riwayat provisioning dan operasi lintas database |
+| 13 | LecturerAffiliations | Afiliasi dosen dengan unit/tenant |
+| 14 | AuthSessions | Sesi autentikasi aktif/revoked |
+| 15 | SecurityChallenges | Aktivasi, reset, dan verifikasi sekali pakai |
+| 16 | GlobalSettings | Konfigurasi pusat non-rahasia |
+| 17 | AuditLog | Jejak tindakan pusat |
+| 18 | AuthRateEvents | Peristiwa pembatasan autentikasi |
+| 19 | SchemaMigrations | Versi dan riwayat migrasi skema |
 
-Jumlah rancangan: 19 sheet. Sheet katalog dan operasional dipisahkan agar domain identitas, keamanan, tenant, dan audit tidak bercampur.
+Jumlah rancangan: 19 sheet. MembershipRequests dipisahkan dari TenantRequests karena pendaftaran mahasiswa dan provisioning tenant merupakan dua alur berbeda.
 
 ## 4. Spesifikasi setiap sheet
 
