@@ -83,5 +83,10 @@ test('GAS KDF diagnostic uses stepped profiles without changing configured crede
   assert.equal(result.configuredIterations, 500);
   assert.equal(result.loginEnabled, false);
   assert.deepEqual(Array.from(result.measurements, (item) => item.iterations), [100, 250, 500, 1000]);
-  assert.ok(result.measurements.every((item) => Number.isFinite(item.durationMs) && item.durationMs >= 0));
+  assert.ok(result.measurements.every((item) =>
+    Number.isFinite(item.durationMs) && item.durationMs >= 0 &&
+    item.sampleCount === 7 && item.samplesMs.length === 7 &&
+    item.minMs <= item.medianMs && item.medianMs <= item.maxMs &&
+    item.p95Ms >= item.medianMs
+  ));
 });
