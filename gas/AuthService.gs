@@ -100,21 +100,29 @@ function changeOwnCredentialSecret_(currentSecret, newSecret, actor) {
   if (!verifyCredentialRecord_(current, currentSecret)) throw new Error("AUTH_INVALID_CREDENTIALS");
   const replacement = createCredentialRecord_(actor.userId, newSecret, current.credential_type, actor.userId, false);
   const now = new Date().toISOString();
-  mainRepositoryUpdate_("Credentials", "credential_id", current.credential_id, {
-    verifier: replacement.verifier,
-    salt: replacement.salt,
-    algorithm: replacement.algorithm,
-    parameters_json: replacement.parameters_json,
-    pepper_version: replacement.pepper_version,
-    must_change_at_next_login: false,
-    updated_at: now
-  });
+  // Revoke existing sessions before the compare-and-update. A concurrent login
+  // using the old verifier is rejected by createAuthSession_ after this update.
+  revokeAllUserSessions_(actor.userId, "credential_changed");
+  try {
+    mainRepositoryUpdateIfUnchanged_("Credentials", "credential_id", current.credential_id,
+      credentialSnapshotExpectedValues_(current), {
+        verifier: replacement.verifier,
+        salt: replacement.salt,
+        algorithm: replacement.algorithm,
+        parameters_json: replacement.parameters_json,
+        pepper_version: replacement.pepper_version,
+        must_change_at_next_login: false,
+        updated_at: now
+      });
+  } catch (error) {
+    if (String(error && error.message) === "REPOSITORY_CONFLICT") throw new Error("AUTH_CREDENTIAL_CHANGED_RETRY");
+    throw error;
+  }
   const security = mainRepositoryFind_("AccountSecurity", "user_id", actor.userId);
   if (security) mainRepositoryUpdate_("AccountSecurity", "user_id", actor.userId, {
     last_password_change_at: now,
     updated_at: now
   });
-  revokeAllUserSessions_(actor.userId, "credential_changed");
   writeAuditEvent_({
     actorUserId: actor.userId,
     actionCode: "CREDENTIAL_CHANGED",
