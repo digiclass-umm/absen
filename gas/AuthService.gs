@@ -1,6 +1,6 @@
 /**
- * DigiClass UMM - Absen | Authentication orchestration.
- * Credential verification deliberately fails closed until a production-grade verifier/IdP is configured.
+ * DigiClass UMM - Absen | GAS-native authentication orchestration.
+ * Login remains disabled at the public router until verifier/runtime and session transport gates pass.
  */
 function normalizeLoginIdentifier_(value) {
   const normalized = String(value || "").trim().toLowerCase();
@@ -18,15 +18,12 @@ function resolveLoginIdentity_(identifier) {
 }
 
 function authenticateWithSecret_(identifier, secret, context) {
-  // This endpoint is not wired to the public router yet. Do not accept plaintext credentials
-  // until a reviewed KDF or trusted identity-provider adapter is implemented.
   if (typeof secret !== "string" || !secret || secret.length > 512) {
     return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
   }
   let normalizedIdentifier;
-  try { normalizedIdentifier = normalizeLoginIdentifier_(identifier); } catch (error) {
-    return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
-  }
+  try { normalizedIdentifier = normalizeLoginIdentifier_(identifier); }
+  catch (_error) { return { success: false, error: "AUTH_INVALID_CREDENTIALS" }; }
   if (isAuthIdentifierRateLimited_(normalizedIdentifier)) {
     return { success: false, error: "AUTH_TEMPORARILY_UNAVAILABLE" };
   }
@@ -63,12 +60,11 @@ function verifyCredentialSecret_(userId, secret) {
     user_id: userId,
     credential_status: "active"
   }, 2);
-  if (credentials.length !== 1 || credentials[0].verifier !== "FIREBASE_AUTH") {
+  if (credentials.length !== 1 || credentials[0].algorithm !== CREDENTIAL_KDF_ALGORITHM_) {
     throw new Error("AUTH_CREDENTIAL_VERIFIER_NOT_CONFIGURED");
   }
-  const providerResult = callCredentialBroker_("verify", { uid: userId, secret: secret });
   return {
-    verified: providerResult.verified === true && providerResult.uid === userId,
+    verified: verifyCredentialRecord_(credentials[0], secret),
     mustChangeAtNextLogin: String(credentials[0].must_change_at_next_login).toLowerCase() === "true"
   };
 }
@@ -85,7 +81,8 @@ function isCredentialChangeRequired_(userId) {
     user_id: userId,
     credential_status: "active"
   }, 2);
-  if (credentials.length !== 1 || credentials[0].verifier !== "FIREBASE_AUTH") return true;
+  if (credentials.length !== 1 || credentials[0].algorithm !== CREDENTIAL_KDF_ALGORITHM_ ||
+      !credentials[0].verifier) return true;
   return String(credentials[0].must_change_at_next_login).toLowerCase() === "true";
 }
 
@@ -95,29 +92,19 @@ function changeOwnCredentialSecret_(currentSecret, newSecret, actor) {
     user_id: actor.userId,
     credential_status: "active"
   }, 2);
-  if (credentials.length !== 1 || credentials[0].verifier !== "FIREBASE_AUTH") {
+  if (credentials.length !== 1 || credentials[0].algorithm !== CREDENTIAL_KDF_ALGORITHM_) {
     throw new Error("AUTH_CREDENTIAL_VERIFIER_NOT_CONFIGURED");
   }
-  const type = String(credentials[0].credential_type || "password").toLowerCase();
-  if (typeof currentSecret !== "string" || currentSecret.length < 6 || currentSecret.length > 512) {
-    throw new Error("AUTH_INVALID_CREDENTIALS");
-  }
-  if (typeof newSecret !== "string" || newSecret.length > 128 || newSecret === currentSecret) throw new Error("VALIDATION_CREDENTIAL_SECRET");
-  if (type === "pin") {
-    if (!/^\d{6,12}$/.test(newSecret)) throw new Error("VALIDATION_CREDENTIAL_SECRET");
-  } else if (newSecret.length < 12) {
-    throw new Error("VALIDATION_CREDENTIAL_SECRET");
-  }
-
-  const result = callCredentialBroker_("rotate", {
-    uid: actor.userId,
-    currentSecret: currentSecret,
-    newSecret: newSecret
-  });
-  if (result.rotated !== true || result.uid !== actor.userId) throw new Error("AUTH_PROVIDER_UNAVAILABLE");
-
+  const current = credentials[0];
+  if (!verifyCredentialRecord_(current, currentSecret)) throw new Error("AUTH_INVALID_CREDENTIALS");
+  const replacement = createCredentialRecord_(actor.userId, newSecret, current.credential_type, actor.userId, false);
   const now = new Date().toISOString();
-  mainRepositoryUpdate_("Credentials", "credential_id", credentials[0].credential_id, {
+  mainRepositoryUpdate_("Credentials", "credential_id", current.credential_id, {
+    verifier: replacement.verifier,
+    salt: replacement.salt,
+    algorithm: replacement.algorithm,
+    parameters_json: replacement.parameters_json,
+    pepper_version: replacement.pepper_version,
     must_change_at_next_login: false,
     updated_at: now
   });
@@ -133,7 +120,7 @@ function changeOwnCredentialSecret_(currentSecret, newSecret, actor) {
     targetType: "user",
     targetId: actor.userId,
     outcome: "success",
-    detail: { credentialType: type, provider: "firebase_auth" }
+    detail: { credentialType: current.credential_type, verifier: CREDENTIAL_KDF_ALGORITHM_ }
   });
   return { success: true, reauthenticate: true };
 }
