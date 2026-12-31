@@ -164,16 +164,50 @@ function runCredentialKdfRuntimeCheck_() {
   const benchmarkSalt = Utilities.newBlob("DIGICLASS_NONPRODUCTION_KDF_BENCHMARK").getBytes();
   const benchmarkPassword = Utilities.newBlob("non-production-benchmark-only").getBytes();
   const profiles = [100, 250, 500, 1000];
+  const sampleCount = 7;
   const measurements = profiles.map(function(iterations) {
-    const startedAt = Date.now();
-    const derived = credentialPbkdf2Sha256_(
+    // Warm up once so first-call initialization does not dominate the measured samples.
+    const warmup = credentialPbkdf2Sha256_(
       benchmarkPassword, benchmarkSalt, iterations, CREDENTIAL_KDF_KEY_LENGTH_
     );
-    const durationMs = Date.now() - startedAt;
-    if (!derived || derived.length !== CREDENTIAL_KDF_KEY_LENGTH_) {
+    if (!warmup || warmup.length !== CREDENTIAL_KDF_KEY_LENGTH_) {
       throw new Error("CREDENTIAL_KDF_RUNTIME_FAILED");
     }
-    return { iterations: iterations, durationMs: durationMs };
+
+    const samplesMs = [];
+    for (let sample = 0; sample < sampleCount; sample++) {
+      const startedAt = Date.now();
+      const derived = credentialPbkdf2Sha256_(
+        benchmarkPassword, benchmarkSalt, iterations, CREDENTIAL_KDF_KEY_LENGTH_
+      );
+      const durationMs = Date.now() - startedAt;
+      if (!derived || derived.length !== CREDENTIAL_KDF_KEY_LENGTH_) {
+        throw new Error("CREDENTIAL_KDF_RUNTIME_FAILED");
+      }
+      samplesMs.push(durationMs);
+    }
+
+    const sorted = samplesMs.slice().sort(function(a, b) { return a - b; });
+    const medianIndex = (sorted.length - 1) / 2;
+    const lower = Math.floor(medianIndex);
+    const upper = Math.ceil(medianIndex);
+    const medianMs = (sorted[lower] + sorted[upper]) / 2;
+    const p95Position = (sorted.length - 1) * 0.95;
+    const p95Lower = Math.floor(p95Position);
+    const p95Upper = Math.ceil(p95Position);
+    const p95Ms = sorted[p95Lower] +
+      (sorted[p95Upper] - sorted[p95Lower]) * (p95Position - p95Lower);
+
+    return {
+      iterations: iterations,
+      sampleCount: sampleCount,
+      durationMs: medianMs,
+      medianMs: medianMs,
+      p95Ms: p95Ms,
+      minMs: sorted[0],
+      maxMs: sorted[sorted.length - 1],
+      samplesMs: samplesMs
+    };
   });
   return {
     algorithm: CREDENTIAL_KDF_ALGORITHM_,
@@ -182,7 +216,7 @@ function runCredentialKdfRuntimeCheck_() {
     knownAnswerPassed: true,
     measurements: measurements,
     benchmarkTarget: "non-production only",
-    note: "Measurements do not authorize changing credential parameters or enabling login.",
+    note: "Each profile includes one warm-up and seven measured samples; statistics do not authorize changing credential parameters or enabling login.",
     loginEnabled: false
   };
 }
