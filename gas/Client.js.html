@@ -1456,6 +1456,24 @@ const DigiClassApi = {
     showNotice("Login belum diaktifkan oleh backend. Jalur "+ROLE_ENTRY_LABELS[state.selectedLoginRole]+" telah dipilih. Login tetap dikunci sampai autentikasi dan verifikasi peran backend selesai diuji.","warning");
   });
   $("logoutButton").addEventListener("click",function(){stopQrCamera();if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;const token=state.token;clearPersistentSession();state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;if(token)DigiClassApi.call("auth.logout",{},token).catch(function(){});});
+  window.addEventListener("storage",function(event){
+    if(event.key!==PERSISTENT_SESSION_STORAGE_KEY&&event.key!==null)return;
+    const nextToken=typeof event.newValue==="string"&&/^[a-f0-9]{80,256}$/i.test(event.newValue)?event.newValue:"";
+    if(nextToken===state.token)return;
+    stopQrCamera();
+    if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);
+    state.qrRefreshTimer=null;state.token="";state.profile=null;state.tenantId="";
+    $("appView").hidden=true;$("loginView").hidden=false;
+    if(nextToken){
+      startSession(nextToken).catch(function(error){
+        const code=String(error&&error.message||"");
+        if(code==="AUTH_REQUIRED"||code==="AUTH_ROLE_INVALID")clearPersistentSession();
+        showNotice("Sesi pada tab ini berubah. Silakan verifikasi kembali jika diperlukan.","warning");
+      });
+    }else{
+      showNotice("Sesi telah ditutup dari tab lain.","warning");
+    }
+  });
   window.DigiClassWorkspace={startSession:startSession};
   restorePersistentSession();
 })();
