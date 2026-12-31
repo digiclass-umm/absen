@@ -127,3 +127,41 @@ function validateCredentialPepper_(pepper) {
   if (bytes.length < 64) throw new Error("AUTH_CREDENTIAL_PEPPER_INVALID");
   return bytes;
 }
+
+
+/**
+ * Operator-only, read-only KDF self-test and runtime benchmark.
+ * Run only in a non-production GAS project; it does not read or write user/database records.
+ */
+function runCredentialKdfRuntimeCheck_() {
+  const vectorSalt = Utilities.newBlob("salt").getBytes();
+  const vectorPassword = Utilities.newBlob("password").getBytes();
+  const vector = credentialPbkdf2Sha256_(vectorPassword, vectorSalt, 1, 32);
+  const expectedHex = "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17";
+  const actualHex = credentialBytesToHex_(vector);
+  if (actualHex !== expectedHex) throw new Error("CREDENTIAL_KDF_KNOWN_ANSWER_FAILED");
+
+  const benchmarkSalt = Utilities.newBlob("DIGICLASS_NONPRODUCTION_KDF_BENCHMARK").getBytes();
+  const benchmarkPassword = Utilities.newBlob("non-production-benchmark-only").getBytes();
+  const startedAt = Date.now();
+  const derived = credentialPbkdf2Sha256_(
+    benchmarkPassword, benchmarkSalt, CREDENTIAL_KDF_ITERATIONS_, CREDENTIAL_KDF_KEY_LENGTH_
+  );
+  const durationMs = Date.now() - startedAt;
+  if (!derived || derived.length !== CREDENTIAL_KDF_KEY_LENGTH_) throw new Error("CREDENTIAL_KDF_RUNTIME_FAILED");
+  return {
+    algorithm: CREDENTIAL_KDF_ALGORITHM_,
+    iterations: CREDENTIAL_KDF_ITERATIONS_,
+    keyLength: CREDENTIAL_KDF_KEY_LENGTH_,
+    knownAnswerPassed: true,
+    benchmarkDurationMs: durationMs,
+    benchmarkTarget: "non-production only",
+    loginEnabled: false
+  };
+}
+
+function credentialBytesToHex_(bytes) {
+  return bytes.map(function(byte) {
+    return ("0" + (((byte + 256) % 256).toString(16))).slice(-2);
+  }).join("");
+}
