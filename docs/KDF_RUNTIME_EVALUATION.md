@@ -10,6 +10,23 @@ Status: pemilik proyek memilih **500 iterasi PBKDF2-HMAC-SHA256** untuk credenti
 - Pemilik proyek meminta pilihan 500 atau 100 iterasi. Konfigurasi ditetapkan ke **500 iterasi**, pilihan yang lebih konservatif di antara keduanya.
 - Perkiraan kasar berdasarkan hasil pengukuran sebelumnya bukan jaminan waktu: 500 iterasi dapat tetap memerlukan waktu ratusan milidetik, bergantung pada beban runtime GAS dan overhead setiap pemanggilan HMAC. Ukur kembali di project non-produksi.
 
+## Hasil benchmark GAS non-produksi — 31 Desember 2026
+
+Benchmark aktual setelah konfigurasi 500 iterasi diterapkan:
+
+| Iterasi | Durasi terukur |
+|---:|---:|
+| 100 | 163 ms |
+| 250 | 299 ms |
+| 500 | 407 ms |
+| 1.000 | 462 ms |
+
+- `configuredIterations = 500`; known-answer test lulus.
+- Pengukuran ini merupakan satu rangkaian sampel pada runtime non-produksi, bukan median/p95.
+- Durasi tidak meningkat secara proporsional; kemungkinan ada pengaruh warm-up, overhead runtime, dan variasi beban. Jangan mengekstrapolasi durasi secara linear.
+- Lakukan beberapa putaran pengukuran berulang, dengan urutan profil yang bervariasi, lalu hitung median dan p95 sebelum membuat keputusan performa final.
+- Hasil ini tidak mengubah keputusan parameter 500 dan tidak mengaktifkan login.
+
 ## Risiko keamanan yang diterima
 
 - OWASP Password Storage Cheat Sheet merekomendasikan PBKDF2-HMAC-SHA256 **600.000 iterasi**. Konfigurasi DIGICLASS **500 iterasi** adalah 1.200 kali lebih rendah daripada rekomendasi tersebut.
