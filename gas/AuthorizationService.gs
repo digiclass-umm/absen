@@ -1,4 +1,20 @@
 /** Server-side authorization. Never accept this service result from browser input. */
+const LOGIN_IDENTIFIER_TYPES_BY_ROLE_ = {
+  SUPER_ADMIN: ["USERNAME"],
+  CLASS_ADMIN: ["USERNAME"],
+  LECTURER: ["NIDN"],
+  STUDENT: ["NIM", "EMAIL"],
+  DEAN: ["USERNAME"],
+  RECTORATE: ["USERNAME"]
+};
+
+function isLoginIdentifierTypeAllowedForRole_(roleCode, identifierType) {
+  const role = String(roleCode || "").trim().toUpperCase();
+  const type = String(identifierType || "").trim().toUpperCase();
+  const allowed = LOGIN_IDENTIFIER_TYPES_BY_ROLE_[role];
+  return Array.isArray(allowed) && allowed.indexOf(type) >= 0;
+}
+
 const ROLE_PERMISSION_MAP_ = {
   SUPER_ADMIN: [
     "institution.read","institution.update","department.read","department.create","department.update",
