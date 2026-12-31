@@ -24,9 +24,16 @@ test("credential snapshot comparison rejects a credential changed after verifica
 test("session creation rechecks the verified credential under the write lock", () => {
   const auth = fs.readFileSync(path.join(gas, "AuthService.gs"), "utf8");
   const session = fs.readFileSync(path.join(gas, "SessionService.gs"), "utf8");
+  const repository = fs.readFileSync(path.join(gas, "DatabaseMainRepository.gs"), "utf8");
+  const recovery = fs.readFileSync(path.join(gas, "AccountManagementService.gs"), "utf8");
   assert.match(auth, /createAuthSession_\(identity\.user\.user_id, context \|\| \{\}, verification\.credential\)/);
   assert.match(auth, /credential:\s*credentials\[0\]/);
   assert.match(session, /LockService\.getScriptLock\(\)/);
   assert.match(session, /credentialSnapshotMatches_\(currentCredential, expectedCredential\)/);
   assert.match(session, /repositoryAppend_\(getRequiredSheet_\(getMainDatabase_\(\), "AuthSessions"\)/);
+  assert.match(repository, /function mainRepositoryUpdateIfUnchanged_/);
+  assert.match(repository, /repositoryWithLock_\(function\(\)/);
+  assert.match(auth, /mainRepositoryUpdateIfUnchanged_\("Credentials"/);
+  assert.match(recovery, /mainRepositoryUpdateIfUnchanged_\("Credentials"/);
+  assert.match(recovery, /credentialSnapshotExpectedValues_\(current\)/);
 });
