@@ -52,11 +52,12 @@ test('credential verifier matches PBKDF2 output protected by Script Properties p
   assert.equal(sandbox.deriveCredentialVerifier_('correct horse battery staple', salt, 12000), expected);
 });
 
-test('credential records use unique salts and store no plaintext secret', () => {
+test('new credential records use the accepted 10000 PBKDF2 iterations, unique salts, and store no plaintext secret', () => {
   const first = sandbox.createCredentialRecord_('user-1', 'a-secure-password-123', 'PASSWORD', 'admin-1', true);
   const second = sandbox.createCredentialRecord_('user-2', 'a-secure-password-123', 'PASSWORD', 'admin-1', true);
   assert.notEqual(first.salt, second.salt);
   assert.equal(first.algorithm, 'PBKDF2-HMAC-SHA256');
+  assert.equal(JSON.parse(first.parameters_json).iterations, 10000);
   assert.equal(first.credential_status, 'active');
   assert.equal(first.must_change_at_next_login, true);
   assert.equal(Object.values(first).includes('a-secure-password-123'), false);
@@ -79,7 +80,7 @@ test('invalid KDF iteration parameters fail closed', () => {
 test('GAS KDF diagnostic uses stepped profiles without changing configured credential iterations', () => {
   const result = sandbox.runCredentialKdfRuntimeCheck_();
   assert.equal(result.knownAnswerPassed, true);
-  assert.equal(result.configuredIterations, 120000);
+  assert.equal(result.configuredIterations, 10000);
   assert.equal(result.loginEnabled, false);
   assert.deepEqual(Array.from(result.measurements, (item) => item.iterations), [1000, 2500, 5000, 10000]);
   assert.ok(result.measurements.every((item) => Number.isFinite(item.durationMs) && item.durationMs >= 0));
