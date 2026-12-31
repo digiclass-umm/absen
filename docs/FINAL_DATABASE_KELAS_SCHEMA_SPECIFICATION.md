@@ -637,6 +637,82 @@ Constraints: append-only through application; never log credentials, tokens, ans
 
 Constraints: migration is ordered, guarded, idempotent where possible, and verified after execution. Destructive migration requires verified backup and separate authorization.
 
+
+### 4.27 AcademicEvents
+
+Tenant academic event calendar, including academic activities, institutional events, and class events.
+
+| Column | Type | Required | Rule |
+|---|---|---:|---|
+| event_id | ID | Yes | Primary key |
+| title | TEXT | Yes | 2–160 characters |
+| description | TEXT | No | Plain text; bounded length |
+| event_type | ENUM | Yes | Institution-defined event category |
+| start_date | DATE | Yes | Local academic date |
+| end_date | DATE | Yes | Must be same as or after start_date |
+| all_day | BOOLEAN | Yes | If false, local start/end time is required |
+| start_time_local | TIME | Conditional | Required when all_day=false |
+| end_time_local | TIME | Conditional | Must be after start_time_local |
+| target_type | ENUM | Yes | institution, faculty, tenant, course, or class_group per service policy |
+| target_id | ID | Conditional | Must resolve within tenant scope |
+| publication_status | ENUM | Yes | draft, published, archived |
+| created_by | ID | Yes | Authorized actor |
+| created_at | TIMESTAMP | Yes | Server generated |
+| updated_at | TIMESTAMP | Yes | Server generated |
+
+### 4.28 AcademicHolidays
+
+Tenant holiday and non-teaching-day calendar.
+
+| Column | Type | Required | Rule |
+|---|---|---:|---|
+| holiday_id | ID | Yes | Primary key |
+| name | TEXT | Yes | Holiday name |
+| description | TEXT | No | Plain text |
+| start_date | DATE | Yes | Local academic date |
+| end_date | DATE | Yes | Must be same as or after start_date |
+| holiday_type | ENUM | Yes | national, institutional, academic, or other configured type |
+| applies_to | ENUM/TEXT | Yes | Tenant-defined audience/scope |
+| publication_status | ENUM | Yes | draft, published, archived |
+| created_by | ID | Yes | Authorized actor |
+| created_at | TIMESTAMP | Yes | Server generated |
+| updated_at | TIMESTAMP | Yes | Server generated |
+
+### 4.29 AcademicEventReminders
+
+Idempotent delivery ledger for scheduled reminders.
+
+| Column | Type | Required | Rule |
+|---|---|---:|---|
+| reminder_id | ID | Yes | Primary key |
+| record_type | ENUM | Yes | academic_event or academic_holiday |
+| record_id | ID | Yes | References the source calendar record |
+| user_id | ID | Yes | Intended recipient |
+| reminder_date | TIMESTAMP | Yes | Scheduled local event reminder instant, stored ISO UTC |
+| sent_at | TIMESTAMP | No | Set after successful delivery |
+| delivery_status | ENUM | Yes | pending, sent, failed, skipped |
+
+Unique logical key: record_type + record_id + user_id + reminder_date. Trigger retries must not create duplicate reminder deliveries.
+
+### 4.30 Notifications
+
+In-app notification inbox; it does not imply email, SMS, or external push delivery.
+
+| Column | Type | Required | Rule |
+|---|---|---:|---|
+| notification_id | ID | Yes | Primary key |
+| user_id | ID | Yes | Recipient global user ID |
+| notification_type | ENUM | Yes | Registered notification type |
+| title | TEXT | Yes | Bounded plain text |
+| message | TEXT | Yes | Bounded plain text |
+| entity_type | TEXT | No | Related entity type |
+| entity_id | ID | No | Related entity ID |
+| created_at | TIMESTAMP | Yes | Server generated |
+| read_at | TIMESTAMP | No | Set by recipient |
+| expires_at | TIMESTAMP | No | Optional retention/visibility expiry |
+
+Only the recipient and authorized administrators under an explicit policy may read the notification. Notification content is plain text and must not contain secrets or credential material.
+
 ## 5. Core relationships
 
 - TenantMetadata 1—N Memberships.
@@ -757,7 +833,7 @@ All permissions are enforced server-side using central RoleAssignments, tenant m
 ## 9. Data integrity and lifecycle validation
 
 Before tenant activation, validate:
-1. All 26 sheets exist exactly once.
+1. All 30 sheets exist exactly once.
 2. Headers and order match this specification.
 3. TenantMetadata matches central TenantDirectory.
 4. All IDs are present and unique.
@@ -808,7 +884,7 @@ A critical integrity failure blocks activation or the affected operation. Do not
 ## 13. Acceptance criteria
 
 The Database Kelas schema is ready for implementation planning when:
-- all 26 sheets and columns are fixed;
+- all 30 sheets and columns are fixed;
 - required/optional fields and logical types are defined;
 - tenant-local and central references are explicit;
 - authorization matrix is consistent with central identity model;
