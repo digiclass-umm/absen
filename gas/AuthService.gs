@@ -17,6 +17,28 @@ function resolveLoginIdentity_(identifier) {
   return { user: user, identifier: candidates[0] };
 }
 
+/**
+ * Resolve the requested login path against the actual identifier type and
+ * currently valid role assignments. This does not create a session.
+ */
+function resolveLoginIdentityForRole_(identifier, selectedRole) {
+  const roleCode = String(selectedRole || "").trim().toUpperCase();
+  if (!LOGIN_IDENTIFIER_TYPES_BY_ROLE_[roleCode]) return null;
+  const identity = resolveLoginIdentity_(identifier);
+  if (!identity || !isLoginIdentifierTypeAllowedForRole_(roleCode, identity.identifier.identifier_type)) return null;
+  const assignments = mainRepositoryList_("RoleAssignments", {
+    user_id: identity.user.user_id,
+    role_code: roleCode,
+    assignment_status: "active"
+  }, 5000);
+  const now = Date.now();
+  const activeAssignments = assignments.filter(function(item) {
+    return isRoleAssignmentCurrentlyActive_(item, now);
+  });
+  if (!activeAssignments.length) return null;
+  return { identity: identity, roleCode: roleCode, assignments: activeAssignments };
+}
+
 function authenticateWithSecret_(identifier, secret, context) {
   if (typeof secret !== "string" || !secret || secret.length > 512) {
     return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
