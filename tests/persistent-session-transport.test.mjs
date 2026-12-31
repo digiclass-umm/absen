@@ -11,7 +11,7 @@ const design = read("../docs/PERSISTENT_SESSION_TRANSPORT_DESIGN.md");
 
 test("browser persists only a server-validated opaque session token, never a PIN", () => {
   assert.match(client, /PERSISTENT_SESSION_STORAGE_KEY\s*=\s*"digiclass\.session\.v1"/);
-  assert.match(client, /if\(!\/\^\[a-f0-9\]\{80,256\}\$\/i\.test\(token\)\)\{window\.localStorage\.removeItem\(PERSISTENT_SESSION_STORAGE_KEY\)/);
+  assert.match(client, /if\(!\/\^\[a-f0-9\]\{128\}\$\/i\.test\(token\)\)\{window\.localStorage\.removeItem\(PERSISTENT_SESSION_STORAGE_KEY\)/);
   assert.match(client, /function persistSessionToken\(token\)[\s\S]*?localStorage\.setItem\(PERSISTENT_SESSION_STORAGE_KEY,token\)/);
   assert.match(client, /if \(!result \|\| !result\.success \|\| !result\.data \|\| !result\.data\.authorization\) throw/);
   const startBlock=client.slice(client.indexOf("function startSession"),client.indexOf("function restorePersistentSession"));
