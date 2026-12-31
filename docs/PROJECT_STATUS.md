@@ -354,3 +354,13 @@ Tidak satu pun langkah tersebut mengizinkan aktivasi login, bootstrap, migrasi d
 - Ditambahkan migrasi append-only `migrateMainDatabaseAuthBinding_1_2_0_to_1_3_0_`. Migrasi memverifikasi seluruh 19 nama sheet dan header baseline 1.2.0; hanya menambahkan kolom di ujung dua sheet terkait; tidak menulis ulang sel lama; memvalidasi hasil dan mencatat `SchemaMigrations`.
 - Migrasi dipanggil hanya dari initializer operator yang dilindungi ScriptLock. Belum ada Spreadsheet yang diinisialisasi atau dimigrasikan oleh pekerjaan ini.
 - Login tetap fail-closed. Runtime autentikasi belum memakai binding baru sampai alur pre-auth dan pengujian race/concurrency selesai.
+
+
+## Rate-limit autentikasi sebelum KDF
+
+- `AuthRateLimitService.gs` kini membuat reservasi percobaan secara append-only di bawah ScriptLock sebelum pencarian identitas dan KDF. Delapan percobaan gagal atau masih pending dalam jendela 15 menit menyebabkan penolakan sementara.
+- Setiap reservasi memakai HMAC identifier fingerprint dan correlation ID; hasil akhir dicatat sebagai `login_failed` atau `login_succeeded`. Event lama `login/failure` tetap dihitung selama masa kompatibilitas.
+- Kegagalan lock, pepper, penyimpanan, atau kapasitas event menyebabkan fail-closed. Jika pencatatan hasil sukses gagal setelah sesi dibuat, sesi tersebut langsung dicabut.
+- Karena GAS HTML Service tidak memberikan alamat IP sumber yang dapat dipercaya ke `google.script.run`, `source_fingerprint` tidak diisi dari user-agent palsu. Pembatasan sumber yang kuat memerlukan mekanisme yang tersedia pada runtime/arsitektur yang disetujui; tidak mengarang fingerprint IP.
+- Ditambahkan lima pengujian reservasi, batas delapan attempt, hasil sukses/gagal, idempotensi finalisasi, kompatibilitas event lama, dan lock timeout.
+- Login tetap terkunci sampai pre-auth role-bound session, KDF runtime, transport sesi, serta uji konkurensi nyata GAS lulus.
