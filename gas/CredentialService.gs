@@ -143,7 +143,7 @@ function runCredentialKdfRuntimeCheck_() {
   const vectorSalt = Utilities.newBlob("salt").getBytes();
   const vectorPassword = Utilities.newBlob("password").getBytes();
   const vector = credentialPbkdf2Sha256_(vectorPassword, vectorSalt, 1, 32);
-  const expectedHex = "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17";
+  const expectedHex = "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b";
   const actualHex = credentialBytesToHex_(vector);
   if (actualHex !== expectedHex) throw new Error("CREDENTIAL_KDF_KNOWN_ANSWER_FAILED");
 
