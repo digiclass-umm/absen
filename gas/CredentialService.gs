@@ -141,6 +141,16 @@ function validateCredentialPepper_(pepper) {
  * Operator-only, read-only KDF self-test and runtime benchmark.
  * Run only in a non-production GAS project; it does not read or write user/database records.
  */
+/**
+ * Public Apps Script editor entry point for the non-production KDF benchmark.
+ * Select this function from the Run menu; the underscored implementation stays internal.
+ */
+function runCredentialKdfRuntimeCheck() {
+  const result = runCredentialKdfRuntimeCheck_();
+  Logger.log(JSON.stringify(result, null, 2));
+  return result;
+}
+
 function runCredentialKdfRuntimeCheck_() {
   const vectorSalt = Utilities.newBlob("salt").getBytes();
   const vectorPassword = Utilities.newBlob("password").getBytes();
