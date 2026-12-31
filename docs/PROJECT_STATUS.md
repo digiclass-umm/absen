@@ -306,3 +306,29 @@ Tanggal pencatatan: 31 Desember 2026
 - Rotasi QR diperketat: penerbitan QR baru langsung mengonsumsi seluruh QR bersama aktif sebelumnya pada sesi itu; pertukaran QR baru juga mengonsumsi challenge individual aktif sebelumnya milik mahasiswa. Ini mencegah token lama tetap berlaku dan mencegah penumpukan challenge aktif.
 - Tes runtime QR mencakup rotasi QR bersama, penggantian challenge individual, dan isolasi token lintas-tenant (token tenant A ditolak saat ditukar atau dikirim pada tenant B). CI pada commit `c2df8696` mengonfirmasi 158/158 tes lulus dan 55/55 pemeriksaan validasi GAS lulus (run `52865714860`).
 - Tidak ada deployment GAS atau perubahan data produksi.
+
+## 2026-12-31 — Audit autentikasi role-aware dan gerbang login
+
+- Enam jalur login pada UI preview telah diuji pengguna; pengujian ini hanya membuktikan interaksi kartu peran, bukan autentikasi.
+- Audit source mengonfirmasi apiDispatch masih menolak auth.login dengan AUTH_TRANSPORT_NOT_ENABLED. Status fail-closed dipertahankan.
+- Temuan role binding: authenticateWithSecret_ saat ini belum memeriksa context.selectedRole terhadap RoleAssignments aktif sebelum membuat sesi. createAuthSession_ dan validateAuthSession_ belum mengikat serta memvalidasi assignment/scope terpilih. Implementasi tahap pre-auth dan role-bound session belum boleh dibuka tanpa perubahan schema yang ditinjau.
+- Rancangan tahap pre-auth dan sesi terikat assignment dicatat pada docs/PREAUTH_ROLE_BOUND_SESSION_DESIGN.md; audit kontrak login dicatat pada docs/LOGIN_FLOW_CONTRACT_AUDIT.md. Keduanya merupakan spesifikasi kerja, bukan klaim bahwa kode runtime sudah menerapkannya.
+- Benchmark aktual GAS yang dilaporkan pada pemeriksaan pengguna: PBKDF2-HMAC-SHA256 120.000 iterasi membutuhkan sekitar 47.607 ms. Vektor known-answer lulus, tetapi waktu tersebut belum layak untuk login interaktif. Parameter iterasi tetap provisional; jangan menurunkannya tanpa evaluasi keamanan, kuota, dan uji beban.
+- Pemeriksaan pengguna sebelumnya menunjukkan credential pepper dan session pepper belum tersedia. Tidak dilakukan inisialisasi atau pengubahan Script Properties. Pepper hanya boleh dibuat melalui prosedur bootstrap operator yang sah setelah target Database Utama diverifikasi.
+- Pemeriksaan Database Utama sebelumnya membaca delapan sheet legacy berbahasa Indonesia, bukan 19 sheet target versi 1.2.0. Ini belum membuktikan desain schema baru salah: Spreadsheet ID yang dibaca GAS harus diverifikasi lebih dahulu. Pemeriksaan Database Kelas belum berjalan karena tenant aktif belum tersedia.
+- Audit rate limit menemukan pemeriksaan jumlah kegagalan identifier berjalan sebelum KDF, tetapi belum ada reservasi percobaan atomik sebelum KDF; source_fingerprint masih kosong. Perlu hardening terhadap request paralel, sumber permintaan, kegagalan storage/pepper, dan pertumbuhan event sebelum login diaktifkan.
+- GitHub Actions pada head branch 5b6632d7fd221255c765879aea4348b98a3a7a1d (run 52932381328, Static validation #619) berhasil. Ini adalah validasi otomatis repository, bukan pengujian runtime GAS atau browser.
+- Pull request #1 tetap draft, terbuka, dan belum digabung ke main. Tidak ada deployment GAS, inisialisasi/migrasi Spreadsheet, perubahan akun, credential, sesi, atau Script Properties.
+
+### Urutan pekerjaan teknis berikutnya
+
+1. Selesaikan evaluasi KDF GAS dengan target waktu/keamanan yang terukur; pertahankan fail-closed sampai ada pilihan yang dapat dipertanggungjawabkan.
+2. Bekukan pemetaan identifier untuk keenam role dan aturan validasi identifier (status verifikasi serta masa berlaku).
+3. Bekukan perubahan schema versi baru untuk pre-auth challenge dan role-bound session; siapkan migrasi non-destruktif yang hanya diuji pada salinan database.
+4. Hardening rate-limit dengan reservasi attempt atomik dan pengujian konkurensi.
+5. Implementasikan serta uji pre-auth, pemilihan assignment/scope, dan pemeriksaan ulang assignment pada setiap request.
+6. Lakukan proof-of-concept transport sesi pada GAS HTML Service, termasuk pengujian XSS dan siklus refresh/logout.
+7. Jalankan satu putaran integrasi terpadu pada lingkungan GAS dan Spreadsheet non-produksi setelah prasyarat di atas siap.
+
+Tidak satu pun langkah tersebut mengizinkan aktivasi login, bootstrap, migrasi database, atau deployment produksi secara otomatis.
+
