@@ -47,7 +47,7 @@ test("test database accessor never falls back to production ID", () => {
     source.indexOf("function getNonProductionMainDatabase_"),
     source.indexOf("function seedNonProductionMainDatabaseDemoData_")
   );
-  assert.match(accessor, /DIGICLASS_NONPROD_MAIN_DATABASE_ID/);
+  assert.match(source, /NONPROD_MAIN_DATABASE_PROPERTY_KEY_ = "DIGICLASS_NONPROD_MAIN_DATABASE_ID"/);\n  assert.match(accessor, /getProperty\(NONPROD_MAIN_DATABASE_PROPERTY_KEY_\)/);
   assert.match(accessor, /NONPROD_MAIN_DATABASE_NOT_INITIALIZED/);
   assert.match(accessor, /SpreadsheetApp\.openById\(testId\)/);
   assert.doesNotMatch(accessor, /openById\(productionId\)/);
