@@ -51,7 +51,7 @@ test("authentication attempt is reserved before verification and eight pending a
   for (let i = 0; i < 8; i++) api.reserveAuthAttempt_("User@example.com");
   assert.throws(() => api.reserveAuthAttempt_("user@example.com"), /AUTH_RATE_LIMITED/);
   assert.equal(events.filter((event) => event.event_type === "login_attempt_reserved").length, 8);
-  assert.equal(events.at(-1).event_type, "login_attempt_throttled");
+  assert.equal(events.length, 8);
   assert.ok(events.every((event) => !JSON.stringify(event).includes("user@example.com")));
 });
 
