@@ -3,7 +3,7 @@
  * Schema 1.2.0 (19 sheets). Run initializeMainDatabase_() manually from the Apps Script editor once.
  * Safe retry: stored Spreadsheet ID is reused; mismatched headers are never overwritten.
  */
-const MAIN_DATABASE_SCHEMA_VERSION = "1.2.0";
+const MAIN_DATABASE_SCHEMA_VERSION = "1.3.0";
 const MAIN_DATABASE_PROPERTY_KEY = "DIGICLASS_MAIN_DATABASE_ID";
 const MAIN_DATABASE_NAME = "DIGICLASS UMM - DATABASE UTAMA";
 const MAIN_DATABASE_SCHEMA = [
@@ -254,7 +254,15 @@ const MAIN_DATABASE_SCHEMA = [
       "revoked_reason",
       "device_label",
       "client_context_hash",
-      "created_at"
+      "created_at",
+      "assignment_id",
+      "role_code",
+      "scope_type",
+      "scope_id",
+      "institution_id",
+      "assignment_updated_at",
+      "credential_id",
+      "credential_updated_at"
     ]
   },
   {
@@ -273,7 +281,14 @@ const MAIN_DATABASE_SCHEMA = [
       "verified_at",
       "consumed_at",
       "revoked_at",
-      "created_by"
+      "created_by",
+      "purpose",
+      "role_code",
+      "assignment_ids_json",
+      "selected_assignment_id",
+      "credential_id",
+      "credential_updated_at",
+      "context_fingerprint"
     ]
   },
   {
@@ -354,13 +369,81 @@ function initializeMainDatabase_() {
       id = ss.getId();
       props.setProperty(MAIN_DATABASE_PROPERTY_KEY, id);
     }
+    if (id) migrateMainDatabaseAuthBinding_1_2_0_to_1_3_0_(ss);
     const result = ensureSchemaSheets_(ss, MAIN_DATABASE_SCHEMA);
+    props.setProperty("DIGICLASS_MAIN_DATABASE_SCHEMA_VERSION", MAIN_DATABASE_SCHEMA_VERSION);
     return {success:true, database:"main", spreadsheetName:ss.getName(),
       spreadsheetId:id, schemaVersion:MAIN_DATABASE_SCHEMA_VERSION,
       sheetCount:result.sheetCount, createdSheets:result.createdSheets};
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Non-destructive upgrade from Main Database schema 1.2.0 to 1.3.0.
+ * Only appends role/assignment/credential binding columns required by
+ * pre-authentication and role-bound sessions. Existing cells are never rewritten.
+ * Called only by the operator-controlled initializer while its ScriptLock is held.
+ */
+function migrateMainDatabaseAuthBinding_1_2_0_to_1_3_0_(spreadsheet) {
+  const migrationId = "MAIN_AUTH_BINDING_1_2_0_TO_1_3_0";
+  const sessionsLegacy = ["session_id","user_id","session_token_hash","token_version","session_status","issued_at","expires_at","last_seen_at","revoked_at","revoked_reason","device_label","client_context_hash","created_at"];
+  const sessionsAdded = ["assignment_id","role_code","scope_type","scope_id","institution_id","assignment_updated_at","credential_id","credential_updated_at"];
+  const challengesLegacy = ["challenge_id","user_id","identifier_id","challenge_type","challenge_hash","challenge_status","expires_at","attempt_count","max_attempts","issued_at","verified_at","consumed_at","revoked_at","created_by"];
+  const challengesAdded = ["purpose","role_code","assignment_ids_json","selected_assignment_id","credential_id","credential_updated_at","context_fingerprint"];
+  const expectedNames = MAIN_DATABASE_SCHEMA.map(function(def){return def.name;});
+  const actualNames = spreadsheet.getSheets().map(function(sheet){return sheet.getName();});
+  if (actualNames.length !== expectedNames.length ||
+      expectedNames.some(function(name){return actualNames.indexOf(name)<0;}) ||
+      actualNames.some(function(name){return expectedNames.indexOf(name)<0;})) {
+    throw new Error("MAIN_SCHEMA_MIGRATION_REQUIRES_EXACT_1_2_0_BASELINE");
+  }
+  const targets = [
+    {name:"AuthSessions",legacy:sessionsLegacy,added:sessionsAdded},
+    {name:"SecurityChallenges",legacy:challengesLegacy,added:challengesAdded}
+  ];
+  targets.forEach(function(target){
+    const sheet = spreadsheet.getSheetByName(target.name);
+    if (!sheet || sheet.getLastRow() < 1) throw new Error("MAIN_SCHEMA_MIGRATION_HEADER_MISSING:" + target.name);
+    const lastColumn = sheet.getLastColumn();
+    const actual = sheet.getRange(1,1,1,lastColumn).getDisplayValues()[0];
+    if (actual.join("|") !== target.legacy.concat(target.added).join("|") &&
+        (actual.join("|") !== target.legacy.join("|") || lastColumn !== target.legacy.length)) {
+      throw new Error("MAIN_SCHEMA_MIGRATION_HEADER_DRIFT:" + target.name);
+    }
+  });
+  MAIN_DATABASE_SCHEMA.forEach(function(def){
+    if (def.name === "AuthSessions" || def.name === "SecurityChallenges") return;
+    const sheet = spreadsheet.getSheetByName(def.name);
+    if (!sheet || sheet.getLastRow() < 1 || sheet.getLastColumn() !== def.headers.length) {
+      throw new Error("MAIN_SCHEMA_MIGRATION_UNEXPECTED_SHEET:" + def.name);
+    }
+    const actual = sheet.getRange(1,1,1,def.headers.length).getDisplayValues()[0];
+    if (actual.join("|") !== def.headers.join("|")) throw new Error("MAIN_SCHEMA_MIGRATION_HEADER_DRIFT:" + def.name);
+  });
+  targets.forEach(function(target){
+    const sheet = spreadsheet.getSheetByName(target.name);
+    if (sheet.getLastColumn() === target.legacy.length) {
+      const startColumn = target.legacy.length + 1;
+      sheet.getRange(1,startColumn,1,target.added.length).setValues([target.added]);
+      sheet.getRange(1,startColumn,1,target.added.length).setFontWeight("bold")
+        .setBackground("#17365D").setFontColor("#FFFFFF").setWrap(true);
+    }
+  });
+  const validation = validateSchemaSheets_(spreadsheet, MAIN_DATABASE_SCHEMA);
+  if (!validation.valid) throw new Error("MAIN_SCHEMA_MIGRATION_VALIDATION_FAILED:" + validation.errors.join(";"));
+  const migrationSheet = spreadsheet.getSheetByName("SchemaMigrations");
+  const migrationRows = migrationSheet.getLastRow() > 1
+    ? migrationSheet.getRange(2,1,migrationSheet.getLastRow()-1,11).getDisplayValues() : [];
+  const completed = migrationRows.some(function(row){return row[0] === migrationId && row[4] === "completed";});
+  if (!completed) {
+    const now = new Date().toISOString();
+    migrationSheet.appendRow([migrationId,"MainDatabase","1.2.0","1.3.0","completed",now,now,
+      "append-only-auth-binding-columns-v1","operator_initializer",
+      "AuthSessions and SecurityChallenges extended; existing cells preserved.",now]);
+  }
+  return {success:true,migrationId:migrationId,fromVersion:"1.2.0",toVersion:"1.3.0"};
 }
 
 function getMainDatabase_() {
