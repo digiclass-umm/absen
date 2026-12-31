@@ -87,8 +87,8 @@ test("Main Database 1.2.0 migration appends only auth-binding headers and preser
   assert.equal(result.success, true);
   assert.equal(result.fromVersion, "1.2.0");
   assert.equal(result.toVersion, "1.3.0");
-  assert.deepEqual(sessions.values[0], runtime.__schema.find((item) => item.name === "AuthSessions").headers);
-  assert.deepEqual(challenges.values[0], runtime.__schema.find((item) => item.name === "SecurityChallenges").headers);
+  assert.equal(sessions.values[0].join("|"), Array.from(runtime.__schema.find((item) => item.name === "AuthSessions").headers).join("|"));
+  assert.equal(challenges.values[0].join("|"), Array.from(runtime.__schema.find((item) => item.name === "SecurityChallenges").headers).join("|"));
   assert.deepEqual(sessions.values[1].slice(0, 13), sessionBefore);
   assert.deepEqual(challenges.values[1].slice(0, 14), challengeBefore);
   assert.equal(sessions.values[1].length, 13);
