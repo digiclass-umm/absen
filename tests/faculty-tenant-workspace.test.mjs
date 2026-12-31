@@ -8,7 +8,7 @@ const client = readFileSync(new URL("../gas/Client.js.html", import.meta.url), "
 
 test("accessible tenant list is filtered by server-side academic permission", () => {
   const body = provisioning.slice(provisioning.indexOf("function listAccessibleTenants_"));
-  assert.match(body, /authorizeTenantAction_\(userId,"course\.read",tenant\.tenant_id\)/);
+  assert.match(body, /authorizeTenantAction_\(userId,"course\.read",tenant\.tenant_id,actor\.assignmentId\)/);
   assert.match(body, /tenant_status:"active"/);
   assert.doesNotMatch(body, /spreadsheet_id/);
   assert.match(router, /case "tenant\.accessible":/);
