@@ -24,7 +24,7 @@ test("all HTML include_ references resolve to packaged templates", () => {
 });
 
 test("GAS package contains the required entry points and all runtime file types", () => {
-  for (const file of ["EntryPoint.gs", "Router.gs", "MainDatabase.gs", "ClassDatabase.gs", "Index.html", "Styles.html", "Client.js.html", "QRCode.html", "appsscript.json", ".claspignore"]) {
+  for (const file of ["EntryPoint.gs", "Router.gs", "MainDatabase.gs", "ClassDatabase.gs", "Index.html", "Styles.html", "Client.js.html", "QRCode.html", "appsscript.json"]) {
     assert.ok(fs.existsSync(path.join(gasDir, file)), "Missing package file: " + file);
   }
   const files = fs.readdirSync(gasDir);
@@ -32,10 +32,10 @@ test("GAS package contains the required entry points and all runtime file types"
   assert.ok(files.some((name) => name.endsWith(".html")));
 });
 
-test("clasp package excludes documentation and license text from runtime upload", () => {
-  const ignore = fs.readFileSync(path.join(gasDir, ".claspignore"), "utf8");
-  assert.match(ignore, /\*\.md/);
-  assert.match(ignore, /\*\.txt/);
-  assert.match(ignore, /\.claspignore/);
-  assert.equal(fs.existsSync(path.join(gasDir, ".clasp.json")), false, "Script ID must not be committed");
+test("GAS package does not require an external CLI configuration", () => {
+  const files = fs.readdirSync(gasDir);
+  assert.equal(files.includes(".claspignore"), false);
+  assert.equal(files.includes(".clasp.json"), false, "Script ID must not be committed");
+  assert.ok(files.every((name) => name.endsWith(".gs") || name.endsWith(".html") ||
+    name === "appsscript.json" || name === "QRGEN_LICENSE.txt"));
 });
