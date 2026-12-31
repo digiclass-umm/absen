@@ -343,15 +343,22 @@ function recoverManagedAccountCredential_(userId, temporarySecret, actor, instit
   const current = credentials[0];
   const replacement = createCredentialRecord_(userId, temporarySecret, current.credential_type, actor.userId || actor.user_id, true);
 
-  // Revoke first: a later write failure leaves the account safely signed out.
+  // Revoke first, then compare-and-update so concurrent recovery attempts cannot
+  // silently overwrite one another. A failed compare leaves the account signed out.
   revokeAllUserSessions_(userId, "credential_recovery_started");
   const now = new Date().toISOString();
-  mainRepositoryUpdate_("Credentials", "credential_id", current.credential_id, {
-    verifier: replacement.verifier, salt: replacement.salt,
-    algorithm: replacement.algorithm, parameters_json: replacement.parameters_json,
-    pepper_version: replacement.pepper_version, must_change_at_next_login: true,
-    updated_at: now
-  });
+  try {
+    mainRepositoryUpdateIfUnchanged_("Credentials", "credential_id", current.credential_id,
+      credentialSnapshotExpectedValues_(current), {
+        verifier: replacement.verifier, salt: replacement.salt,
+        algorithm: replacement.algorithm, parameters_json: replacement.parameters_json,
+        pepper_version: replacement.pepper_version, must_change_at_next_login: true,
+        updated_at: now
+      });
+  } catch (error) {
+    if (String(error && error.message) === "REPOSITORY_CONFLICT") throw new Error("AUTH_CREDENTIAL_CHANGED_RETRY");
+    throw error;
+  }
   writeAuditEvent_({
     actorUserId: actor.userId || actor.user_id, actionCode: "ACCOUNT_CREDENTIAL_RECOVERED",
     targetType: "user", targetId: userId, outcome: "success",
