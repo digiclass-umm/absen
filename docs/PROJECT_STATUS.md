@@ -13,7 +13,7 @@ Tanggal pencatatan: 31 Desember 2026
 - Database Utama: 19 sheet, skema versi 1.2.0 (ID user/membership/student dicadangkan untuk retry approval). Penambahan `MembershipRequests` memisahkan pendaftaran mahasiswa dari `TenantRequests` yang khusus provisioning tenant.
 - Database Kelas: 30 sheet, skema versi 1.4.0 (challenge presensi ditambah student_user_id).
 - Tenant Spreadsheet ID hanya di-resolve dari `TenantDirectory`.
-- Spreadsheet lama telah dihapus pengguna; tidak ada migrasi data lama yang diasumsikan.
+- Spreadsheet lama tetap dipertahankan sebagai referensi read-only; schema baru tidak membaca atau mengubah data lama dan tidak menjalankan migrasi otomatis.
 
 ## Modul GAS tersedia di repository
 - Fondasi skema dan provisioning: `MainDatabase.gs`, `ClassDatabase.gs`, `TenantProvisioningService.gs`.
@@ -24,7 +24,8 @@ Tanggal pencatatan: 31 Desember 2026
 - Presensi QR tanpa geofence: `AttendanceService.gs` (QR dinamis, challenge individual, autentikasi, masa berlaku, dan anti-duplikasi).
 - Materi, tugas, dan kuis: `LearningService.gs`.
 - Audit dan laporan: `AuditService.gs`, `ReportService.gs`.
-- API dan antarmuka awal: `Router.gs`, `EntryPoint.gs`, `Index.html`, `Styles.html`, `Client.js.html`.
+- Fondasi API: `Config.gs`, `ApiContract.gs`, `RequestValidation.gs`, `Router.gs`, `EntryPoint.gs`.
+- Antarmuka awal: `Index.html`, `Styles.html`, `Client.js.html`.
 
 ## Perbaikan integrasi terakhir
 - Pemeriksaan izin diselaraskan dengan hasil boolean `authorizeAction_`.
@@ -43,7 +44,7 @@ Tanggal pencatatan: 31 Desember 2026
 - Provisioning tenant memiliki adapter API yang membangun scope institusi dari request server-side.
 
 - Permukaan fungsi publik GAS dibatasi pada `doGet` dan `apiDispatch`; helper, initializer, dan validator memakai suffix underscore.
-- Review statis terakhir: 21 file GAS; permukaan fungsi publik tetap hanya `doGet` dan `apiDispatch`; tidak ada helper internal yang belum terdefinisi; 19 sheet Database Utama dan 30 sheet Database Kelas.
+- Batas fungsi publik yang disepakati tetap hanya `doGet` dan `apiDispatch`; helper, initializer, validator, dan service internal memakai suffix underscore. Static validation perlu dijalankan ulang setelah penambahan modul fondasi API dan hardening sesi terbaru.
 
 ## Validasi otomatis
 - Ditambahkan `scripts/validate-project.mjs` untuk memeriksa sintaks file GAS, permukaan fungsi publik, resolusi helper, jumlah/keunikan skema, target router, dan penguncian autentikasi.
@@ -57,7 +58,18 @@ Tanggal pencatatan: 31 Desember 2026
 - Provisioning credential dilakukan secara lokal di GAS: verifier PBKDF2 dihitung sebelum critical section, lalu keunikan credential diperiksa ulang di dalam LockService sebelum ditulis. Recovery mengganti salt/verifier dan mencabut sesi lama. Aktivasi akun menolak jika credential GAS-native aktif atau role assignment yang masih berlaku belum tersedia.
 - Ditambahkan GitHub Actions `.github/workflows/static-validation.yml` untuk menjalankan pemeriksaan pada push dan pull request.
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
-- GitHub Actions terakhir berhasil pada commit `cb4a07e15510a8acbca198ac349aab8c8d3d0994` (run [52867925587](https://github.com/digiclass-umm/absen/actions/runs/52867925587)): 162/162 unit/contract tests lulus dan 53/53 pemeriksaan statis lulus. Pemeriksaan mencakup sintaks seluruh file GAS, struktur schema 19/30 sheet, serta tidak adanya dependensi autentikasi eksternal.
+- Full CI yang terkonfirmasi sebelumnya berhasil pada commit `d05bf52291bcbb49af8f0c2b4c392e30be6dceb7` (run [52868173657](https://github.com/digiclass-umm/absen/actions/runs/52868173657)): 162/162 unit/contract tests dan 53/53 pemeriksaan statis lulus. Pemeriksaan statis dokumentasi pada commit `46fd3a43ea83fde2cafb456ef55209ef280b1f6a` juga berhasil (run [52868190733](https://github.com/digiclass-umm/absen/actions/runs/52868190733)).
+- Perubahan kode setelah commit `46fd3a43...`—fondasi API baru, validator Database Kelas, compare-and-update credential, pengikatan pembuatan sesi pada versi credential yang diverifikasi, dan fail-closed session pepper—belum memiliki workflow run/status yang terkonfirmasi. CI terbaru untuk kode tersebut berstatus **menunggu verifikasi**, bukan diasumsikan lulus.
+
+## Hardening fondasi API dan autentikasi — 31 Desember 2026
+
+- Ditambahkan `Config.gs`, `ApiContract.gs`, dan `RequestValidation.gs`; Router memvalidasi bentuk request RPC dan batas payload sebelum dispatch.
+- Envelope respons API diberi versi `1.0.0` dan mempertahankan payload valid bernilai `false` atau `0` tanpa mengubahnya menjadi `null`.
+- Ditambahkan validator read-only `validateClassDatabaseSchemaForTenant_` untuk memeriksa schema tenant aktif tanpa membuat atau mengubah Spreadsheet.
+- Login mengikat pembuatan sesi pada snapshot credential yang benar-benar diverifikasi; versi credential diperiksa ulang di dalam lock sebelum sesi ditulis.
+- Perubahan credential mandiri dan recovery menggunakan compare-and-update atomik agar dua proses bersamaan tidak saling menimpa verifier secara diam-diam.
+- Pepper sesi hanya dibuat pada bootstrap Admin Utama; request runtime gagal tertutup jika properti pepper hilang atau tidak valid, tanpa membuat pepper pengganti secara otomatis.
+- Tes kontrak tambahan dibuat untuk validasi request, envelope API, validator schema tenant, dan race condition credential. Pengujian lokal awal untuk tiga kontrak fondasi API lulus; suite repository lengkap dan CI untuk perubahan terbaru masih menunggu verifikasi.
 
 ## Autentikasi GAS-native
 
