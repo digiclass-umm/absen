@@ -117,3 +117,22 @@ function isAuthIdentifierRateLimited_(identifier) {
   const fingerprint = createAuthIdentifierFingerprint_(identifier);
   return getRecentAuthFailureCount_(fingerprint, new Date()) >= AUTH_RATE_MAX_FAILURES_;
 }
+
+/** Public student-registration limiter. Stores only keyed fingerprints in Script Cache. */
+function enforceStudentRegistrationRateLimit_(tenantId, identifier) {
+  const normalized = normalizeLoginIdentifier_(identifier);
+  const secret = getSessionPepper_();
+  const raw = "registration:" + String(tenantId) + ":" + normalized;
+  const digest = Utilities.computeHmacSha256Signature(raw, secret, Utilities.Charset.UTF_8);
+  const key = "reg_" + Utilities.base64EncodeWebSafe(digest).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) throw new Error("RATE_LIMIT_BUSY");
+  try {
+    const cache = CacheService.getScriptCache();
+    const count = Number(cache.get(key) || 0);
+    if (count >= 5) throw new Error("REGISTRATION_RATE_LIMITED");
+    cache.put(key, String(count + 1), 900);
+  } finally {
+    lock.releaseLock();
+  }
+}
