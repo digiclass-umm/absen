@@ -373,3 +373,12 @@ Tidak satu pun langkah tersebut mengizinkan aktivasi login, bootstrap, migrasi d
 - `SessionService.gs` kini menolak sesi tanpa binding role/assignment/scope/institusi/credential. Setiap request memeriksa ulang assignment, versi assignment, status scope, akun, dan credential aktif.
 - Router meneruskan assignment terpilih ke layanan backend. Pemeriksaan izin tenant dan akun mulai dibatasi pada assignment yang melekat pada sesi, bukan semua role yang kebetulan dimiliki akun.
 - Ditambahkan pengujian kontrak pre-auth dan session binding; login publik tetap terkunci sampai semua tes, benchmark KDF, transport HTML Service, dan uji konkurensi GAS nyata lulus.
+
+
+## Verifikasi source branch terakhir
+
+- Commit branch terakhir pada pembaruan ini: `71ff3a731c310264b2025c479daec5c41f197d0f`.
+- Static validation GitHub Actions: **205/205 unit tests lulus** dan **64/64 pemeriksaan statis lulus**.
+- Pull Request #1 tetap draft dan belum digabung ke `main`.
+- Deployment GitHub Pages untuk perubahan terakhir masih antre/berjalan; ini hanya preview statis. Tidak ada deployment GAS atau perubahan Spreadsheet produksi.
+- Release gate yang masih terbuka: benchmark KDF pada runtime GAS (hasil sebelumnya terlalu lambat), validasi session transport pada HTML Service, uji konkurensi ScriptLock nyata, serta pemeriksaan end-to-end sebelum router login boleh diaktifkan.
