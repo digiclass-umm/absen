@@ -1460,6 +1460,8 @@ const DigiClassApi = {
     if(event.key!==PERSISTENT_SESSION_STORAGE_KEY&&event.key!==null)return;
     const nextToken=typeof event.newValue==="string"&&/^[a-f0-9]{80,256}$/i.test(event.newValue)?event.newValue:"";
     if(nextToken===state.token)return;
+    const previousToken=state.token;
+    if(previousToken)DigiClassApi.call("auth.logout",{},previousToken).catch(function(){});
     stopQrCamera();
     if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);
     state.qrRefreshTimer=null;state.token="";state.profile=null;state.tenantId="";
