@@ -95,7 +95,12 @@ assert(/function verifyCredentialSecret_\([\s\S]*?throw new Error\("AUTH_CREDENT
 assert(/AUTH_TRANSPORT_NOT_ENABLED/.test(router), "Login API tetap terkunci sampai transport autentikasi disiapkan");
 assert(/id="loginButton"[^>]*disabled/.test(index), "Tombol login UI tidak aktif sebelum autentikasi siap");
 const clientExecutable = client.split("\n").filter((line) => !line.trim().startsWith("//") && !line.trim().startsWith("/*") && !line.trim().startsWith("*")).join("\n");
-assert(!/sessionStorage|document\.cookie|localStorage\.(?:setItem|getItem)\([^)]*(?:token|session)/i.test(clientExecutable), "Token sesi tidak disimpan di Web Storage browser");
+assert(!/sessionStorage|document\.cookie/i.test(clientExecutable), "Client tidak menggunakan sessionStorage atau cookie yang tidak dikelola");
+assert(/PERSISTENT_SESSION_STORAGE_KEY\s*=\s*"digiclass\.session\.v1"/.test(clientExecutable), "Penyimpanan sesi memiliki namespace versi khusus");
+assert(/localStorage\.setItem\(PERSISTENT_SESSION_STORAGE_KEY,token\)/.test(clientExecutable), "Token sesi opaque dapat disimpan untuk pemulihan sesi");
+assert(!/localStorage\.setItem\([^\n]*(?:secret|pin|password)/i.test(clientExecutable), "PIN dan rahasia autentikasi tidak disimpan di Web Storage");
+const sessionStart = clientExecutable.slice(clientExecutable.indexOf("function startSession"), clientExecutable.indexOf("function restorePersistentSession"));
+assert(sessionStart.indexOf('api("auth.me",{})') >= 0 && sessionStart.indexOf('api("auth.me",{})') < sessionStart.indexOf("persistSessionToken(token);"), "Token hanya disimpan setelah validasi server auth.me");
 assert(/\.apiDispatch\(/.test(client), "Client hanya menggunakan dispatcher API terpusat");
 
 const credentialService = sources.get("CredentialService.gs") || "";
