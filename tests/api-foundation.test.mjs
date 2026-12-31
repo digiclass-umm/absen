@@ -11,12 +11,14 @@ test("GAS foundation modules define the agreed timezone and schema versions", ()
   assert.match(config, /TIME_ZONE:\s*"Asia\/Jayapura"/);
   assert.match(config, /MAIN_SCHEMA_VERSION:\s*"1\.2\.0"/);
   assert.match(config, /CLASS_SCHEMA_VERSION:\s*"1\.4\.0"/);
+  assert.match(config, /API_VERSION:\s*"1\.0\.0"/);
 });
 
 test("API response envelope preserves valid falsey data values", () => {
   const contract = fs.readFileSync(path.join(gas, "ApiContract.gs"), "utf8");
   assert.match(contract, /data:\s*data\s*===\s*undefined\s*\?\s*null\s*:\s*data/);
   assert.match(contract, /success:\s*success\s*===\s*true/);
+  assert.match(contract, /apiVersion:\s*DIGICLASS_CONFIG_\.API_VERSION/);
 });
 
 test("request validator checks RPC shape, payload size, and session token type", () => {
