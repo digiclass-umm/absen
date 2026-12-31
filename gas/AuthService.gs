@@ -41,8 +41,8 @@ function authenticateWithSecret_(identifier, secret, context) {
     recordAuthRateEvent_(normalizedIdentifier, "failure", "LOGIN_INVALID");
     return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
   }
+  const session = createAuthSession_(identity.user.user_id, context || {}, verification.credential);
   recordAuthRateEvent_(normalizedIdentifier, "success", "LOGIN_SUCCESS");
-  const session = createAuthSession_(identity.user.user_id, context || {});
   return {
     success: true,
     session: session,
@@ -65,7 +65,8 @@ function verifyCredentialSecret_(userId, secret) {
   }
   return {
     verified: verifyCredentialRecord_(credentials[0], secret),
-    mustChangeAtNextLogin: String(credentials[0].must_change_at_next_login).toLowerCase() === "true"
+    mustChangeAtNextLogin: String(credentials[0].must_change_at_next_login).toLowerCase() === "true",
+    credential: credentials[0]
   };
 }
 
