@@ -119,14 +119,14 @@ Perlu uji batas konkurensi dan pemulihan bila penulisan sebagian terjadi. Jika o
 
 ## Rate-limit dan lockout — pekerjaan wajib paralel
 
-Implementasi saat ini menghitung event kegagalan dari log, tetapi jalur login perlu diperkuat sebelum dibuka:
-- reservasi attempt secara atomik sebelum KDF, bukan hanya menghitung setelah KDF;
-- batasi identifier fingerprint dan sumber permintaan dengan HMAC; jangan simpan IP mentah;
-- pastikan kegagalan rate-limit storage/pepper/lock harus menolak login;
+Implementasi rate-limit kini memakai reservasi attempt append-only di bawah ScriptLock sebelum lookup identitas/KDF. Event memakai HMAC identifier fingerprint, correlation ID, dan hasil terminal terpisah. Login tetap perlu pengujian runtime GAS dan penguatan lanjutan sebelum dibuka:
+- [x] reservasi attempt atomik sebelum KDF; delapan attempt gagal/masih pending dalam jendela 15 menit memblokir attempt berikutnya;
+- [x] fingerprint identifier menggunakan HMAC; source fingerprint tetap kosong karena GAS HTML Service tidak menyediakan alamat IP tepercaya kepada `google.script.run`; jangan menganggap user-agent browser sebagai identitas sumber yang kuat;
+- [x] kegagalan pepper, storage, kapasitas log, atau ScriptLock menyebabkan login ditolak (fail closed);
 - definisikan backoff dan lockout akun dengan batas maksimum yang tidak memungkinkan denial-of-service permanen oleh pihak luar;
 - sukses tidak menghapus riwayat kegagalan secara sembarang; kebijakan reset harus eksplisit;
 - batasi jumlah pencarian baris dan ukuran log agar tidak tumbuh tanpa batas;
-- uji banyak request serentak untuk identifier yang sama.
+- [x] uji reservasi paralel secara serialisasi lock melalui simulasi kontrak; [ ] uji beban konkurensi pada GAS runtime nyata.
 
 ## Uji keamanan wajib
 
@@ -143,7 +143,7 @@ Implementasi saat ini menghitung event kegagalan dari log, tetapi jalur login pe
 11. akun suspended/disabled/pending_activation mencoba login.
 12. identifier duplikat, expired, unverified, atau tidak lagi menjadi login identifier.
 
-## Keputusan yang belum boleh diasumsikan
+## Keputusan operasional yang sudah ditetapkan dan parameter yang masih provisional
 
 - Tipe identifier yang diizinkan untuk masing-masing dari enam role.
 - Apakah Admin Utama memakai identifier khusus yang berbeda dari EMAIL/USERNAME.
@@ -153,4 +153,4 @@ Implementasi saat ini menghitung event kegagalan dari log, tetapi jalur login pe
 
 ## Batas implementasi
 
-Dokumen ini tidak mengubah source runtime, skema, Spreadsheet, Script Properties, akun, credential, atau sesi. Tidak mengaktifkan login dan tidak melakukan deployment. Implementasi baru boleh dimulai setelah kontrak identifier per role dan perubahan skema disepakati serta rencana migrasi non-destruktif tersedia.
+Skema Database Utama 1.3.0 dan reservasi rate-limit telah disiapkan pada branch fitur. Perubahan source belum diterapkan pada Spreadsheet, Script Properties, akun, credential, atau sesi. Login tetap fail-closed dan belum di-deploy. Implementasi pre-auth finalisasi sesi berikutnya harus menggunakan kolom binding v1.3.0 serta lulus pengujian GAS runtime.
