@@ -32,7 +32,7 @@ Status: **Blueprint implementasi aktif; diselaraskan dengan ADR GAS-native authe
 | EntryPoint.gs | doGet dan apiDispatch sebagai pintu masuk publik tunggal |
 | Router.gs | registry action, autentikasi route, dispatch |
 | ApiContract.gs | envelope response, error code, API version |
-| RequestValidation.gs | validasi payload, tipe, ukuran, field allowlist |
+| RequestValidation.gs | validasi envelope RPC, tipe dasar, ukuran, dan bentuk payload |
 | Config.gs | nama Script Properties, schema version, timezone, konfigurasi non-secret |
 
 ### B. Identitas dan keamanan
@@ -89,7 +89,7 @@ File GAS yang sudah ada di repository dipertahankan sebagai titik awal refactor,
 - Repository/database/tenant provisioning: dipertahankan setelah kontrak schema final divalidasi.
 - Domain service dan template UI: dipertahankan setelah audit kontrak dan permission.
 
-File `CredentialService.gs` sudah tersedia. File fondasi `ApiContract.gs`, `RequestValidation.gs`, dan `Config.gs` masih harus dibuat setelah kontrak payload dan envelope dikunci.
+File `CredentialService.gs`, `ApiContract.gs`, `RequestValidation.gs`, dan `Config.gs` sudah tersedia. RequestValidation saat ini memvalidasi envelope RPC dan batas payload; validasi field bisnis tetap menjadi tanggung jawab service domain.
 
 ## 5. Urutan pembangunan yang mengurangi pengujian ulang
 
