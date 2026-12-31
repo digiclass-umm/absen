@@ -53,11 +53,8 @@ function reserveAuthAttempt_(identifier) {
     const current = listRecentAuthAttemptGroups_(fingerprint, now);
     const correlationId = Utilities.getUuid();
     if (current.count >= AUTH_RATE_MAX_FAILURES_) {
-      repositoryAppend_(getRequiredSheet_(getMainDatabase_(), "AuthRateEvents"), {
-        event_id:Utilities.getUuid(), event_type:"login_attempt_throttled", user_id:"",
-        identifier_fingerprint:fingerprint, source_fingerprint:"", occurred_at:now.toISOString(),
-        outcome:"throttled", policy_code:"LOGIN_IDENTIFIER_15M_8", correlation_id:correlationId
-      });
+      // Do not append one log row per blocked request: that would let an attacker
+      // exhaust the central event sheet while already rate-limited.
       throw new Error("AUTH_RATE_LIMITED");
     }
     repositoryAppend_(getRequiredSheet_(getMainDatabase_(), "AuthRateEvents"), {
