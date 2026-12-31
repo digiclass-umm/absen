@@ -58,11 +58,12 @@ function authorizeAction_(userId, permissionCode, targetScopeType, targetScopeId
 }
 
 /** Build a trusted short-lived authorization context for an internal service call. */
-function createAuthorizedActorContext_(userId, permissionCode, targetScopeType, targetScopeId) {
-  if (!authorizeAction_(userId, permissionCode, targetScopeType, targetScopeId)) {
+function createAuthorizedActorContext_(userId, permissionCode, targetScopeType, targetScopeId, assignmentId) {
+  if (!assignmentId || !authorizeAction_(userId, permissionCode, targetScopeType, targetScopeId, assignmentId)) {
     throw new Error("FORBIDDEN");
   }
-  return {user_id:userId, permissions:[permissionCode], scope_type:targetScopeType, scope_id:targetScopeId};
+  return {user_id:userId, assignment_id:assignmentId, permissions:[permissionCode],
+    scope_type:targetScopeType, scope_id:targetScopeId};
 }
 
 /** Resolve all active roles/assignments for a user; callers must still request a scoped permission. */
@@ -77,7 +78,7 @@ function getUserAuthorizationSnapshot_(userId, assignmentId) {
       isRoleAssignmentCurrentlyActive_(item, now);
   });
   return {user_id:userId, full_name:user.data.full_name, account_status:user.data.account_status,
-    assignments:active.map(function(item) { return {role_code:item.role_code,scope_type:item.scope_type,scope_id:item.scope_id,institution_id:item.institution_id}; })};
+    assignments:active.map(function(item) { return {assignment_id:item.assignment_id,role_code:item.role_code,scope_type:item.scope_type,scope_id:item.scope_id,institution_id:item.institution_id}; })};
 }
 
 /**
