@@ -56,7 +56,16 @@ Jangan gunakan Spreadsheet produksi atau data pribadi mahasiswa/dosen nyata untu
 9. Catat hasil runtime; perbaiki temuan secara terkelompok dan ulangi hanya tes terdampak beserta regression suite.
 10. Jangan deploy ke pengguna atau mengaktifkan database produksi sebelum seluruh acceptance criteria disetujui.
 
-## 6. Pemeriksaan runtime GAS yang direncanakan
+## 6. Pemeriksaan runtime GAS terpadu (satu pintu)
+
+Setelah semua file `gas/` dari commit yang sama disalin ke project GAS non-produksi:
+1. Jalankan `runDigiClassReadinessCheck_()` dari editor GAS. Fungsi ini read-only: menguji vektor dan benchmark PBKDF2, memeriksa credential/session pepper, serta memvalidasi Database Utama bila Script Property ID sudah ada.
+2. Setelah tenant uji aktif, jalankan `runDigiClassReadinessCheck_("TENANT_ID_UJI")` untuk memvalidasi Database Kelas juga.
+3. Simpan output ringkasan tanpa menyalin ID Spreadsheet atau secret ke GitHub/chat. Catat durasi benchmark KDF.
+4. Jika ada status `BLOCKED`, perbaiki semua temuan dalam satu kelompok; jalankan ulang diagnostik yang sama, bukan checklist terpisah yang mengulang langkah lulus.
+5. Diagnostik selalu mengembalikan `productionReady: false` dan tidak membuka login. Login hanya dapat dibuka setelah tes transport sesi/XSS dan keputusan keamanan disetujui secara terpisah.
+
+## 7. Pemeriksaan runtime GAS yang direncanakan
 
 - Semua file GAS tersimpan dan seluruh include/template terhubung.
 - `doGet` menampilkan aplikasi dalam mode privat.
@@ -69,10 +78,10 @@ Jangan gunakan Spreadsheet produksi atau data pribadi mahasiswa/dosen nyata untu
 - Tidak ada permintaan geolocation/GPS sebagai syarat presensi QR.
 - Pengujian peran meliputi enam role dan batas scope institusi/fakultas/tenant/kelas.
 
-## 7. Pemulihan
+## 8. Pemulihan
 
 Jika source bermasalah, hentikan pengujian dan pulihkan versi source melalui riwayat Apps Script Editor setelah memverifikasi project yang benar. Jangan menghapus Spreadsheet, project, deployment, atau versi lama sebagai langkah pemulihan otomatis.
 
-## 8. Batas status
+## 9. Batas status
 
 CI GitHub dan unit test tidak membuktikan runtime GAS. Sampai pengujian runtime selesai, jangan menyatakan aplikasi siap produksi. Tidak ada pembuatan akun, Spreadsheet, secret, resource eksternal, atau deployment produksi melalui runbook ini.
