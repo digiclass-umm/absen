@@ -35,7 +35,7 @@ function createCredentialRecord_(userId, secret, credentialType, actorId, mustCh
     credential_id: Utilities.getUuid(),
     user_id: userId,
     credential_type: policy.type,
-    verifier: CREDENTIAL_VERIFIER_NAME_,
+    verifier: verifier,
     salt: salt,
     algorithm: CREDENTIAL_KDF_ALGORITHM_,
     parameters_json: JSON.stringify(parameters),
@@ -83,8 +83,7 @@ function credentialPbkdf2Sha256_(passwordBytes, saltBytes, iterations, keyLength
 
 function verifyCredentialRecord_(credential, secret) {
   if (!credential || credential.credential_status !== "active" ||
-      credential.verifier !== CREDENTIAL_VERIFIER_NAME_ ||
-      credential.algorithm !== CREDENTIAL_KDF_ALGORITHM_ ||
+      !credential.verifier || credential.algorithm !== CREDENTIAL_KDF_ALGORITHM_ ||
       String(credential.pepper_version) !== "1") return false;
   let parameters;
   try { parameters = JSON.parse(String(credential.parameters_json || "{}")); }
@@ -93,11 +92,7 @@ function verifyCredentialRecord_(credential, secret) {
   let expected;
   try { expected = deriveCredentialVerifier_(secret, credential.salt, parameters.iterations); }
   catch (_error) { return false; }
-  return credentialConstantTimeEquals_(expected, String(credential.verifier_hash || credentialHashFromRecord_(credential)));
-}
-
-function credentialHashFromRecord_(credential) {
-  return String(credential.derived_key || credential.password_verifier || "");
+  return credentialConstantTimeEquals_(expected, String(credential.verifier));
 }
 
 function credentialConstantTimeEquals_(left, right) {
@@ -106,8 +101,8 @@ function credentialConstantTimeEquals_(left, right) {
   const length = Math.max(left.length, right.length);
   let difference = left.length ^ right.length;
   for (let i = 0; i < length; i++) {
-    difference |= (left.charCodeAt(i % (left.length || 1)) || 0) ^
-      (right.charCodeAt(i % (right.length || 1)) || 0);
+    difference |= (left.charCodeAt(i) || 0) ^
+      (right.charCodeAt(i) || 0);
   }
   return difference === 0;
 }
