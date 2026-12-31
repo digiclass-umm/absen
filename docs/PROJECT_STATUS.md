@@ -59,22 +59,23 @@ Tanggal pencatatan: 31 Desember 2026
 - Panduan penggunaan: `docs/STATIC_VALIDATION.md`.
 - GitHub Actions terakhir berhasil pada commit `f83e3f54d1d69f2da643c41850dc6ceea0215b52` (run 112): instalasi 231 dependency broker berhasil, 37 unit test lulus, 53 pemeriksaan statis lulus, 0 gagal. Pemeriksaan sintaks mencakup seluruh file GAS dan JavaScript broker.
 
-## Autentikasi eksternal
-- Keputusan arsitektur tercatat pada `docs/ADR_EXTERNAL_AUTH_BROKER.md`: Firebase Authentication sebagai verifier, melalui broker Cloud Run yang hanya menerima permintaan HMAC bertimestamp dan nonce unik.
-- Sumber broker tersedia pada `services/auth-broker/`; mencakup verifikasi, provisioning, rotasi secret setelah verifikasi secret lama, disable akun, dan penolakan replay menggunakan nonce Firestore. Gangguan Firestore dibedakan dari replay dan tetap fail-closed.
-- Adapter server-side GAS tersedia pada `gas/CredentialBrokerService.gs`. Kredensial awal disimpan di provider, bukan Spreadsheet; row Credentials dibuat dengan status reservasi agar provisioning dapat dipulihkan saat jaringan gagal.
-- Perubahan secret wajib memverifikasi secret lama, menolak secret baru yang sama, menandai credential tidak lagi wajib diganti, dan mencabut seluruh sesi DigiClass. SessionService juga membandingkan versi waktu credential dengan waktu penerbitan sesi sehingga sesi lama tetap ditolak meski proses pencabutan sesi parsial. API membatasi pengguna yang wajib mengganti secret hanya pada auth.me, auth.logout, dan auth.changeSecret.
-- Aktivasi akun terkelola mensyaratkan tepat satu credential aktif dan minimal satu role assignment aktif.
-- Panduan konfigurasi/deployment broker: `services/auth-broker/README.md`.
+## Autentikasi GAS-native
 
+- Keputusan aktif: `docs/ADR_GAS_NATIVE_AUTHENTICATION.md`.
+- Credential verifier dibangun dalam modul `gas/CredentialService.gs` memakai PBKDF2-HMAC-SHA256, salt unik, dan pepper Script Properties.
+- Parameter iterasi 120.000 saat ini bersifat **provisional**; login tetap fail-closed sampai benchmark runtime GAS dan review keamanan lulus.
+- `AuthService.gs`, `SessionService.gs`, `AccountManagementService.gs`, dan `AdminBootstrapService.gs` telah diarahkan ke verifier GAS-native.
+- Source broker eksternal dan adapter GAS broker telah dihapus dari repository. Tidak ada dependensi Firebase Authentication, Cloud Run, Firestore, atau Secret Manager.
+- Transport sesi browser masih menunggu threat-model dan uji runtime HTML Service/google.script.run.
 
 ## Admin Utama bootstrap
-- Ditambahkan `gas/AdminBootstrapService.gs` sebagai operasi bootstrap manual yang hanya dijalankan operator dari editor GAS; tidak ada route API/browser untuk membuat Admin Utama.
-- Username, PIN awal satu kali, nama, dan institusi dibaca dari Script Properties. PIN diteruskan ke Firebase Auth melalui broker, tidak ditulis ke Spreadsheet/log, dan dihapus dari Script Properties setelah aktivasi berhasil.
-- Proses membuat/melanjutkan identitas, role SUPER_ADMIN pada scope institusi, reservasi credential, dan aktivasi akun secara fail-closed; akun wajib mengganti PIN pada login pertama.
-- Runbook operator: `docs/ADMIN_BOOTSTRAP_RUNBOOK.md`. Tes validasi input dan batas privat: `tests/admin-bootstrap.test.mjs`.
-- Bootstrap belum dijalankan; tidak ada akun, credential, resource cloud, Spreadsheet, atau deployment yang dibuat/diubah pada lingkungan aktif.
 
+- `gas/AdminBootstrapService.gs` hanya dijalankan operator dari Apps Script Editor; tidak ada route browser/API.
+- Username, PIN bootstrap satu kali, nama, dan institusi dibaca dari Script Properties.
+- PIN diproses menjadi verifier GAS-native, tidak ditulis ke Spreadsheet/log, dan properti PIN dihapus setelah bootstrap berhasil.
+- Akun wajib mengganti PIN pada login pertama.
+- Bootstrap belum dijalankan; tidak ada akun, credential, Spreadsheet, atau deployment produksi yang dibuat/diubah.
+- Runbook: `docs/ADMIN_BOOTSTRAP_RUNBOOK.md`.
 
 ## Pemulihan akun
 - Ditambahkan aksi API `account.recoverCredential`, hanya tersedia bagi SUPER_ADMIN melalui permission `account.recover` pada scope institusi yang sama.
