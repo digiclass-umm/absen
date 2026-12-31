@@ -19,7 +19,7 @@ test("tenant provisioning route derives actor scope from the approved request", 
   assert.match(router, /case "tenant\.listRequests":/);
   assert.match(router, /case "tenant\.review":/);
   assert.match(router, /case "tenant\.provision":/);
-  assert.match(service, /createAuthorizedActorContext_\(userId,TENANT_PROVISIONING_PERMISSION,"institution",request\.institution_id\)/);
+  assert.match(service, /createAuthorizedActorContext_\(userId,TENANT_PROVISIONING_PERMISSION,"institution",request\.institution_id,actor\.assignmentId\)/);
 });
 
 test("Admin Utama can review pending requests and provision approved tenant requests", () => {
