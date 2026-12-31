@@ -4,7 +4,7 @@
  * benchmarking and security acceptance are completed.
  */
 const CREDENTIAL_KDF_ALGORITHM_ = "PBKDF2-HMAC-SHA256";
-const CREDENTIAL_KDF_ITERATIONS_ = 120000; // provisional; runtime benchmark is a release gate
+const CREDENTIAL_KDF_ITERATIONS_ = 10000; // accepted performance/security trade-off; new credentials use 10k rounds
 const CREDENTIAL_KDF_KEY_LENGTH_ = 32;
 const CREDENTIAL_PEPPER_PROPERTY_ = "DIGICLASS_CREDENTIAL_PEPPER_V1";
 
@@ -53,8 +53,8 @@ function deriveCredentialVerifier_(secret, saltBase64, iterations) {
   const saltBytes = Utilities.base64DecodeWebSafe(String(saltBase64 || ""));
   const passwordBytes = Utilities.newBlob(String(secret)).getBytes();
   const rounds = Number(iterations);
-  // 10,000 is only a hard input floor for legacy/runtime experiments, not a security approval.
-  // Current OWASP guidance recommends 600,000 for PBKDF2-HMAC-SHA256; any lower setting needs explicit risk review.
+  // Project owner explicitly accepted 10,000 iterations as a performance/security trade-off.
+  // This is below current OWASP guidance and increases offline-guessing risk, especially for PINs.
   if (!isFinite(rounds) || Math.floor(rounds) !== rounds || rounds < 10000 || rounds > 1000000) {
     throw new Error("AUTH_CREDENTIAL_PARAMETERS_INVALID");
   }
@@ -149,9 +149,8 @@ function runCredentialKdfRuntimeCheck_() {
   const actualHex = credentialBytesToHex_(vector);
   if (actualHex !== expectedHex) throw new Error("CREDENTIAL_KDF_KNOWN_ANSWER_FAILED: expected=" + expectedHex + "; actual=" + actualHex);
 
-  // A stepped profile avoids a single 120k-call diagnostic that previously took
-  // ~47.6 seconds in the user's GAS runtime. These are measurements only:
-  // they do NOT change the stored credential parameters or release policy.
+  // Measure stepped profiles around the accepted 10k setting. These measurements
+  // do NOT change stored credential parameters or enable the login route.
   const benchmarkSalt = Utilities.newBlob("DIGICLASS_NONPRODUCTION_KDF_BENCHMARK").getBytes();
   const benchmarkPassword = Utilities.newBlob("non-production-benchmark-only").getBytes();
   const profiles = [1000, 2500, 5000, 10000];
