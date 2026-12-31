@@ -52,7 +52,7 @@ test("authentication attempt is reserved before verification and eight pending a
   assert.throws(() => api.reserveAuthAttempt_("user@example.com"), /AUTH_RATE_LIMITED/);
   assert.equal(events.filter((event) => event.event_type === "login_attempt_reserved").length, 8);
   assert.equal(events.at(-1).event_type, "login_attempt_throttled");
-  assert.ok(events.every((event) => !JSON.stringify(event).includes("User@example.com")));
+  assert.ok(events.every((event) => !JSON.stringify(event).includes("user@example.com")));
 });
 
 test("failed attempts count while successful attempts do not erase failure history", () => {
