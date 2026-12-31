@@ -10,7 +10,7 @@ const gas = path.join(root, "gas");
 test("GAS foundation modules define the agreed timezone and schema versions", () => {
   const config = fs.readFileSync(path.join(gas, "Config.gs"), "utf8");
   assert.match(config, /TIME_ZONE:\s*"Asia\/Jayapura"/);
-  assert.match(config, /MAIN_SCHEMA_VERSION:\s*"1\.2\.0"/);
+  assert.match(config, /MAIN_SCHEMA_VERSION:\s*"1\.3\.0"/);
   assert.match(config, /CLASS_SCHEMA_VERSION:\s*"1\.4\.0"/);
   assert.match(config, /API_VERSION:\s*"1\.0\.0"/);
 });
