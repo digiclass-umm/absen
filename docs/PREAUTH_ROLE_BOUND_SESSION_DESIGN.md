@@ -85,9 +85,9 @@ Pencabutan assignment harus langsung menolak request berikutnya meskipun sesi be
 
 ## Perubahan skema yang diperlukan
 
-Skema saat ini belum cukup untuk menyimpan binding ini secara eksplisit. Usulan versi berikutnya (nama dan tipe final harus dibekukan sebelum migrasi):
+Skema Database Utama v1.3.0 kini menyediakan kolom binding eksplisit berikut. Migrasi append-only telah disiapkan pada `gas/MainDatabase.gs`; migrasi hanya dijalankan melalui initializer operator dan belum dijalankan pada Spreadsheet mana pun:
 
-### SecurityChallenges — tambahan kolom
+### SecurityChallenges — kolom v1.3.0
 
 - `purpose`: enum terbatas, misalnya `LOGIN_PREAUTH`;
 - `role_code`: role yang telah diverifikasi server;
@@ -99,7 +99,7 @@ Skema saat ini belum cukup untuk menyimpan binding ini secara eksplisit. Usulan 
 
 Jangan menyimpan secret, raw bearer token, pepper, atau raw fingerprint yang dapat mengidentifikasi perangkat.
 
-### AuthSessions — tambahan kolom
+### AuthSessions — kolom v1.3.0
 
 - `assignment_id`;
 - `role_code`;
