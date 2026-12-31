@@ -75,3 +75,12 @@ test('invalid KDF iteration parameters fail closed', () => {
   assert.throws(() => sandbox.deriveCredentialVerifier_('password', salt, 1), /AUTH_CREDENTIAL_PARAMETERS_INVALID/);
   assert.throws(() => sandbox.deriveCredentialVerifier_('password', salt, 1000001), /AUTH_CREDENTIAL_PARAMETERS_INVALID/);
 });
+
+test('GAS KDF diagnostic uses stepped profiles without changing configured credential iterations', () => {
+  const result = sandbox.runCredentialKdfRuntimeCheck_();
+  assert.equal(result.knownAnswerPassed, true);
+  assert.equal(result.configuredIterations, 120000);
+  assert.equal(result.loginEnabled, false);
+  assert.deepEqual(Array.from(result.measurements, (item) => item.iterations), [1000, 2500, 5000, 10000]);
+  assert.ok(result.measurements.every((item) => Number.isFinite(item.durationMs) && item.durationMs >= 0));
+});
