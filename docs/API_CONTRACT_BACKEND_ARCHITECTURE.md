@@ -26,15 +26,11 @@ Batas saat ini:
 7. Operasi lintas Spreadsheet adalah proses bertahap yang dapat dipulihkan, bukan transaksi atomik.
 8. Respons konsisten dan tidak membocorkan stack trace, secret, atau detail infrastruktur.
 
-## 3. Keputusan transport autentikasi yang wajib
+## 3. Keputusan transport autentikasi — GAS-native
 
-GAS HTML Service dan google.script.run tidak menyediakan kontrol penuh atas header Authorization maupun cookie HttpOnly/SameSite seperti backend HTTP konvensional. Menyimpan bearer token di localStorage/sessionStorage meningkatkan dampak XSS. Sebelum implementasi login, lakukan proof-of-concept untuk membandingkan:
+Keputusan aktif mengikuti `docs/ADR_GAS_NATIVE_AUTHENTICATION.md`. Transport awal menggunakan GAS HTML Service dan `google.script.run`; autentikasi dan sesi tetap dikelola GAS. Identity provider, backend, atau broker eksternal tidak menjadi dependensi.
 
-- A. HTML Service + google.script.run dengan sesi server-side dan transport yang dapat dipertanggungjawabkan.
-- B. GAS Web App sebagai backend JSON dengan strategi token/cookie yang diuji pada browser dan deployment aktual.
-- C. Identity provider/backend eksternal untuk autentikasi, sementara GAS menjadi service integrasi data.
-
-Kriteria wajib: TLS, token tidak masuk log, mitigasi XSS/CSRF, logout/revocation, rotasi sesi, perilaku lintas tab, kompatibilitas deployment, dan uji akses tanpa sesi. Jangan menganggap A/B aman hanya karena HTTPS. Keputusan final harus dicatat sebelum login dibangun.
+GAS HTML Service tidak menyediakan cookie HttpOnly/SameSite untuk token kustom. Karena itu token tidak boleh disimpan pada localStorage, URL, atau log. Penggunaan token di memori halaman/sessionStorage harus melalui threat-model dan uji XSS, replay, expiry, revocation, serta lintas-tab. Login tetap fail-closed sampai verifier GAS-native dan transport sesi lulus pengujian runtime. Bila risikonya tidak dapat diterima, hentikan aktivasi login dan ajukan keputusan arsitektur baru; jangan menambahkan layanan eksternal secara otomatis.
 
 ## 4. Struktur backend yang direkomendasikan
 
