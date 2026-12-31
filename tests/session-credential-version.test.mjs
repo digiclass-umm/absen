@@ -39,7 +39,7 @@ const sandbox = {
 vm.runInNewContext(source, sandbox, { filename: 'SessionService.gs' });
 sandbox.hashSessionToken_ = () => 'fixed-token-hash';
 
-function resetCredential(updatedAt) {
+function resetCredential(updatedAt, sessionCredentialUpdatedAt = new Date(now - 120_000).toISOString()) {
   sessions = [{
     session_id: 'session-one',
     user_id: 'user-one',
@@ -51,7 +51,7 @@ function resetCredential(updatedAt) {
     assignment_id:'assignment-one', role_code:'STUDENT', scope_type:'tenant',
     scope_id:'tenant-one', institution_id:'institution-one',
     assignment_updated_at:issuedAt, credential_id:'credential-one',
-    credential_updated_at:updatedAt
+    credential_updated_at:sessionCredentialUpdatedAt
   }];
   credentials = [{
     credential_id:'credential-one',
