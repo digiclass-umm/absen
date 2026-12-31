@@ -18,12 +18,14 @@ Membuktikan bahwa login pertama menghasilkan sesi yang dapat dipulihkan saat bro
 ## A. KDF runtime benchmark (read-only)
 
 1. Buka Apps Script editor project non-produksi.
-2. Jalankan fungsi `runCredentialKdfRuntimeCheck_()`.
-3. Pastikan known-answer test lulus.
-4. Catat waktu setiap profil 1.000, 2.500, 5.000, dan 10.000 iterasi pada beberapa eksekusi terpisah.
-5. Jangan mengubah `CREDENTIAL_KDF_ITERATIONS_`, parameter credential, pepper, atau akun berdasarkan satu hasil benchmark.
-6. Bandingkan median dan p95; catat pula timeout/exception serta waktu respons saat beberapa browser menguji login bersamaan.
-7. Profil di bawah 10.000 hanya pengukuran diagnostik; `deriveCredentialVerifier_()` tetap menolak konfigurasi di bawah 10.000. Benchmark tidak membuktikan bahwa 10.000 aman untuk PIN enam digit.
+2. Jalankan fungsi publik `runCredentialKdfRuntimeCheck()` dari menu Run.
+3. Pastikan `knownAnswerPassed = true` dan `configuredIterations = 500).
+4. Catat seluruh sampel untuk profil 100, 250, 500, dan 1.000 iterasi; fungsi melakukan satu warm-up dan tujuh sampel per profil.
+5. Ulangi fungsi beberapa kali pada waktu berbeda. Bandingkan median, P95, minimum, maksimum, dan sampel mentah. Tujuh sampel belum cukup untuk menetapkan SLA atau P95 yang stabil.
+6. Hasil benchmark terbaru yang dilaporkan: 500 iterasi median 180 ms, P95 667,7 ms, rentang 156–773 ms. Lonjakan sampel menunjukkan variasi runtime; jangan hanya menggunakan median untuk memperkirakan beban puncak.
+7. Jangan mengubah `CREDENTIAL_KDF_ITERATIONS_`, parameter credential, pepper, akun, atau status login berdasarkan benchmark. Profil di bawah 500 hanya diagnostik; verifier tetap menolak iterasi di bawah 500.
+8. Uji konkurensi login secara terpisah menggunakan akun dan Spreadsheet uji. Catat jumlah request bersamaan, durasi, timeout, error ScriptLock, hasil reservasi rate limit, dan jumlah sesi yang terbentuk.
+9. Benchmark tidak membuktikan ketahanan PIN terhadap tebakan offline dan tidak mengizinkan aktivasi login. Konfigurasi 500 iterasi merupakan penerimaan risiko eksplisit pemilik proyek, jauh di bawah rekomendasi OWASP.
 
 ## B. Pemulihan sesi browser
 
