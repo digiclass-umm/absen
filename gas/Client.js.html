@@ -1,5 +1,5 @@
 <script>
-/* Session bearer stays in memory only. */
+/* Persist only server-issued session tokens after validation; never store PINs or secrets. */
 const DigiClassApi = {
   call: function(action, payload, sessionToken) {
     return new Promise(function(resolve, reject) {
@@ -12,6 +12,10 @@ const DigiClassApi = {
 (function () {
   "use strict";
   const state = { token: "", profile: null, selectedLoginRole: "", activePage: "home", tenantId: "", mustChange: false, qrRefreshTimer: null, qrCameraStream: null, qrCameraFrame: 0, qrCameraVideo: null, qrCameraScanning: false };
+  const PERSISTENT_SESSION_STORAGE_KEY = "digiclass.session.v1";
+  function readPersistentSessionToken(){try{const token=window.localStorage.getItem(PERSISTENT_SESSION_STORAGE_KEY)||"";return /^[a-f0-9]{80,256}$/i.test(token)?token:"";}catch(error){return "";}}
+  function persistSessionToken(token){try{window.localStorage.setItem(PERSISTENT_SESSION_STORAGE_KEY,token);return true;}catch(error){return false;}}
+  function clearPersistentSession(){try{window.localStorage.removeItem(PERSISTENT_SESSION_STORAGE_KEY);}catch(error){}}
   const $ = function (id) { return document.getElementById(id); };
   const ROLE_LABELS = {
     SUPER_ADMIN: "Admin Utama", CLASS_ADMIN: "Admin Kelas", LECTURER: "Dosen",
@@ -1380,10 +1384,26 @@ const DigiClassApi = {
   }
 
   function startSession(token) {
+    if(typeof token!=="string"||!/^[a-f0-9]{80,256}$/i.test(token))return Promise.reject(new Error("AUTH_REQUIRED"));
     state.token=token;
     return api("auth.me",{}).then(function (result) {
       if (!result || !result.success || !result.data || !result.data.authorization) throw new Error((result && result.error) || "AUTH_REQUIRED");
+      const verifiedRole=result.data.sessionRole;
+      if(!Object.prototype.hasOwnProperty.call(ROLE_ENTRY_LABELS,verifiedRole))throw new Error("AUTH_ROLE_INVALID");
+      state.selectedLoginRole=verifiedRole;
+      persistSessionToken(token);
+      try{window.localStorage.setItem(LOGIN_ROLE_STORAGE_KEY,verifiedRole);}catch(error){}
       state.profile=result.data;state.mustChange=result.data.mustChangeCredential===true;state.tenantId=selectedTenant();renderApp();
+      return true;
+    }).catch(function(error){state.token="";throw error;});
+  }
+  function restorePersistentSession(){
+    const token=readPersistentSessionToken();
+    if(!token)return;
+    startSession(token).catch(function(error){
+      const code=String(error&&error.message||"");
+      if(code==="AUTH_REQUIRED"||code==="AUTH_ROLE_INVALID")clearPersistentSession();
+      showNotice(code==="AUTH_REQUIRED"?"Sesi telah berakhir atau dicabut. Silakan masuk kembali.":"Sesi tersimpan belum dapat diverifikasi. Periksa koneksi lalu muat ulang halaman.", "warning");
     });
   }
   const ROLE_ENTRY_LABELS = {
@@ -1435,7 +1455,8 @@ const DigiClassApi = {
     if(!state.selectedLoginRole){showNotice("Pilih jalur peran terlebih dahulu.","warning");return;}
     showNotice("Login belum diaktifkan oleh backend. Jalur "+ROLE_ENTRY_LABELS[state.selectedLoginRole]+" telah dipilih. Login tetap dikunci sampai autentikasi dan verifikasi peran backend selesai diuji.","warning");
   });
-  $("logoutButton").addEventListener("click",function(){stopQrCamera();if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;const token=state.token;state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;DigiClassApi.call("auth.logout",{},token).catch(function(){});});
+  $("logoutButton").addEventListener("click",function(){stopQrCamera();if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;const token=state.token;clearPersistentSession();state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;if(token)DigiClassApi.call("auth.logout",{},token).catch(function(){});});
   window.DigiClassWorkspace={startSession:startSession};
+  restorePersistentSession();
 })();
 </script>
