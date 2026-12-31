@@ -21,3 +21,9 @@ test("faculty workspace can select an authorized tenant and return to faculty li
   assert.match(client, /Kembali ke daftar fakultas/);
   assert.doesNotMatch(client, /\["Sesi","Aktif"\]/);
 });
+
+test("tenant provisioning uses the selected session assignment", () => {
+  assert.match(provisioning, /function provisionTenantForUser_\(requestId,actor\)/);
+  assert.match(provisioning, /createAuthorizedActorContext_\(userId,TENANT_PROVISIONING_PERMISSION,"institution",request\.institution_id,actor\.assignmentId\)/);
+  assert.match(router, /provisionTenantForUser_\(payload\.requestId,actor\)/);
+});
