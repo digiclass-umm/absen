@@ -173,7 +173,7 @@ Tanggal pencatatan: 31 Desember 2026
 
 ## Paket GAS non-produksi dan persiapan pengujian terpadu
 - Ditambahkan manifest `gas/appsscript.json` dengan runtime V8, timezone Asia/Jayapura (WIT/UTC+9), eksekusi sebagai pemilik deployment, dan akses web app `MYSELF` agar pengujian awal tetap privat.
-- Ditambahkan `gas/.claspignore` untuk membatasi paket ke file runtime GAS/HTML; Script ID dan file `.clasp.json` tidak disimpan di repository.
+- Paket runtime GAS/HTML disimpan di folder `gas/`; tidak ada konfigurasi CLI tambahan yang diperlukan untuk penggunaan manual melalui Apps Script Editor.
 - Ditambahkan `docs/GAS_SETUP_RUNBOOK.md` berisi langkah Windows PowerShell untuk menghubungkan paket ke project GAS yang sudah ada, memeriksa target, push source tanpa force, dan gerbang pengujian runtime.
 - Ditambahkan `tests/gas-package.test.mjs` yang memvalidasi manifest, seluruh referensi include HTML, file entry point, dan batas isi paket.
 - GitHub Actions berhasil pada commit `173bf6ccbfbd19d394ab87cf62b4122056eb0362`: 96 unit test lulus, 0 gagal, dan 54 pemeriksaan statis lulus, 0 gagal. Pembaruan README pada commit `6ef01b71b65b9f3907411f70b3252813ac03674a` juga lulus.
