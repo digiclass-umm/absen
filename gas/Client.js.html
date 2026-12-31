@@ -11,7 +11,7 @@ const DigiClassApi = {
 
 (function () {
   "use strict";
-  const state = { token: "", profile: null, activePage: "home", tenantId: "", mustChange: false, qrRefreshTimer: null, qrCameraStream: null, qrCameraFrame: 0, qrCameraVideo: null, qrCameraScanning: false };
+  const state = { token: "", profile: null, selectedLoginRole: "", activePage: "home", tenantId: "", mustChange: false, qrRefreshTimer: null, qrCameraStream: null, qrCameraFrame: 0, qrCameraVideo: null, qrCameraScanning: false };
   const $ = function (id) { return document.getElementById(id); };
   const ROLE_LABELS = {
     SUPER_ADMIN: "Admin Utama", CLASS_ADMIN: "Ketua Kelas/Jurusan", LECTURER: "Dosen",
@@ -1384,7 +1384,29 @@ const DigiClassApi = {
       state.profile=result.data;state.mustChange=result.data.mustChangeCredential===true;state.tenantId=selectedTenant();renderApp();
     });
   }
-  $("loginForm").addEventListener("submit",function(e){e.preventDefault();showNotice("Login belum diaktifkan oleh backend. Silakan tunggu konfigurasi keamanan selesai.","warning");});
+  const ROLE_ENTRY_LABELS = {
+    SUPER_ADMIN:"Admin Utama",CLASS_ADMIN:"Admin Kelas",LECTURER:"Dosen",
+    STUDENT:"Mahasiswa",DEAN:"Dekan",RECTORATE:"Rektorat"
+  };
+  $("loginRoleChoices").addEventListener("click",function(event){
+    const option=event.target.closest("button[data-role]");
+    if(!option)return;
+    const role=option.getAttribute("data-role");
+    if(!Object.prototype.hasOwnProperty.call(ROLE_ENTRY_LABELS,role))return;
+    state.selectedLoginRole=role;
+    $("selectedRole").value=role;
+    Array.prototype.forEach.call($("loginRoleChoices").querySelectorAll("button[data-role]"),function(button){
+      const selected=button.getAttribute("data-role")===role;
+      button.setAttribute("aria-pressed",selected?"true":"false");
+      button.classList.toggle("selected",selected);
+    });
+    $("selectedRoleHint").textContent="Jalur dipilih: "+ROLE_ENTRY_LABELS[role]+". Backend tetap akan memverifikasi peran akun Anda.";
+  });
+  $("loginForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    if(!state.selectedLoginRole){showNotice("Pilih jalur peran terlebih dahulu.","warning");return;}
+    showNotice("Jalur "+ROLE_ENTRY_LABELS[state.selectedLoginRole]+" telah dipilih. Login tetap dikunci sampai autentikasi dan verifikasi peran backend selesai diuji.","warning");
+  });
   $("logoutButton").addEventListener("click",function(){stopQrCamera();if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;const token=state.token;state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;DigiClassApi.call("auth.logout",{},token).catch(function(){});});
   window.DigiClassWorkspace={startSession:startSession};
 })();
