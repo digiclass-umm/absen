@@ -3,7 +3,6 @@
  * Candidate PBKDF2-HMAC-SHA256 implementation; login stays disabled until GAS runtime
  * benchmarking and security acceptance are completed.
  */
-const CREDENTIAL_VERIFIER_NAME_ = "GAS_PBKDF2_HMAC_SHA256";
 const CREDENTIAL_KDF_ALGORITHM_ = "PBKDF2-HMAC-SHA256";
 const CREDENTIAL_KDF_ITERATIONS_ = 120000; // provisional; runtime benchmark is a release gate
 const CREDENTIAL_KDF_KEY_LENGTH_ = 32;
