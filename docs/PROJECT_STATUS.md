@@ -79,7 +79,7 @@ Tanggal pencatatan: 31 Desember 2026
 
 ## Pemulihan akun
 - Ditambahkan aksi API `account.recoverCredential`, hanya tersedia bagi SUPER_ADMIN melalui permission `account.recover` pada scope institusi yang sama.
-- Service memastikan target akun berada pada institusi yang diminta, hanya ada satu identifier aktif dan satu credential Firebase aktif, serta memvalidasi kebijakan PIN/password sementara.
+- Service memastikan target akun berada pada institusi yang diminta, hanya ada satu identifier aktif dan satu credential GAS-native aktif, serta memvalidasi kebijakan PIN/password sementara.
 - Semua sesi DigiClass dicabut sebelum broker menerima credential sementara. Credential wajib diganti pada login berikutnya; secret sementara tidak disimpan di Spreadsheet dan tidak dikembalikan pada respons API.
 - Tindakan dicatat ke AuditLog sebagai `ACCOUNT_CREDENTIAL_RECOVERED`; pengiriman credential sementara ke pemilik akun dilakukan operator melalui kanal terpisah yang tepercaya.
 - Pengujian pemulihan mencakup izin, ambiguitas identitas/credential, kebijakan secret, dan invalidasi sesi.
