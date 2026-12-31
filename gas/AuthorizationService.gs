@@ -39,7 +39,7 @@ function isLoginIdentifierTypeAllowedForRole_(roleCode, identifierType) {
   const allowed = LOGIN_IDENTIFIER_TYPES_BY_ROLE_[role];
   return Array.isArray(allowed) && allowed.indexOf(type) >= 0;
 }
-function authorizeAction_(userId, permissionCode, targetScopeType, targetScopeId) {
+function authorizeAction_(userId, permissionCode, targetScopeType, targetScopeId, assignmentId) {
   if (!userId || !permissionCode || !targetScopeType || !targetScopeId) return false;
   const main = getMainDatabase_();
   const users = getRequiredSheet_(main, "Users");
@@ -48,6 +48,7 @@ function authorizeAction_(userId, permissionCode, targetScopeType, targetScopeId
   const assignments = mainRepositoryList_("RoleAssignments", {user_id:userId, assignment_status:"active"});
   const now = Date.now();
   return assignments.some(function(assignment) {
+    if (assignmentId && String(assignment.assignment_id) !== String(assignmentId)) return false;
     const rolePermissions = ROLE_PERMISSION_MAP_[String(assignment.role_code || "")] || [];
     if (rolePermissions.indexOf(permissionCode) < 0) return false;
     if (!isRoleAssignmentCurrentlyActive_(assignment, now)) return false;
@@ -65,14 +66,15 @@ function createAuthorizedActorContext_(userId, permissionCode, targetScopeType, 
 }
 
 /** Resolve all active roles/assignments for a user; callers must still request a scoped permission. */
-function getUserAuthorizationSnapshot_(userId) {
+function getUserAuthorizationSnapshot_(userId, assignmentId) {
   const main = getMainDatabase_();
   const user = findUniqueRowByValue_(getRequiredSheet_(main,"Users"),"user_id",userId);
   if (!user || user.data.account_status !== "active") throw new Error("ACCOUNT_NOT_ACTIVE");
   const assignments = mainRepositoryList_("RoleAssignments",{user_id:userId,assignment_status:"active"});
   const now = Date.now();
   const active = assignments.filter(function(item) {
-    return isRoleAssignmentCurrentlyActive_(item, now);
+    return (!assignmentId || String(item.assignment_id) === String(assignmentId)) &&
+      isRoleAssignmentCurrentlyActive_(item, now);
   });
   return {user_id:userId, full_name:user.data.full_name, account_status:user.data.account_status,
     assignments:active.map(function(item) { return {role_code:item.role_code,scope_type:item.scope_type,scope_id:item.scope_id,institution_id:item.institution_id}; })};
@@ -83,7 +85,7 @@ function getUserAuthorizationSnapshot_(userId) {
  * Tenant roles must match the tenant exactly. SUPER_ADMIN/RECTORATE may act
  * within their institution; DEAN may read within the faculty owning the tenant.
  */
-function authorizeTenantAction_(userId, permissionCode, tenantId) {
+function authorizeTenantAction_(userId, permissionCode, tenantId, assignmentId) {
   if (!userId || !permissionCode || !tenantId) return false;
   const user = mainRepositoryFind_("Users", "user_id", userId);
   if (!user || user.account_status !== "active") return false;
@@ -97,6 +99,7 @@ function authorizeTenantAction_(userId, permissionCode, tenantId) {
   const now = Date.now();
 
   return assignments.some(function(assignment) {
+    if (assignmentId && String(assignment.assignment_id) !== String(assignmentId)) return false;
     const permissions = ROLE_PERMISSION_MAP_[String(assignment.role_code || "")] || [];
     if (permissions.indexOf(permissionCode) < 0) return false;
     if (!isRoleAssignmentCurrentlyActive_(assignment, now)) return false;
@@ -124,8 +127,10 @@ function resolveTenantFacultyScopeId_(tenant) {
 
 function requireTenantActorPermission_(actor, permissionCode, tenantId) {
   const userId = actor && (actor.userId || actor.user_id);
+  const assignmentId = actor && actor.assignmentId;
   if (!userId) throw new Error("AUTH_REQUIRED");
-  if (!authorizeTenantAction_(userId, permissionCode, tenantId)) throw new Error("ACCESS_DENIED");
+  if (!assignmentId) throw new Error("AUTH_ROLE_ASSIGNMENT_REQUIRED");
+  if (!authorizeTenantAction_(userId, permissionCode, tenantId, assignmentId)) throw new Error("ACCESS_DENIED");
 }
 
 
