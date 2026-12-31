@@ -25,3 +25,15 @@ Buka `index.html` langsung di browser. Untuk GitHub Pages, aktifkan Pages pada r
 
 ## Status
 UI prototype saja; bukan bukti runtime GAS, bukan bukti skema database lulus, dan bukan persetujuan deployment produksi.
+
+
+## Integrasi operator melalui GAS HTML Service
+
+Cabang fitur ini juga menambahkan halaman diagnostik internal GAS:
+- `gas/BackendPreview.html`: halaman hasil pemeriksaan read-only; pemeriksaan hanya berjalan setelah tombol ditekan.
+- `gas/EntryPoint.gs`: `doGet(e)` melayani halaman ini saat parameter `view=readiness`.
+- `gas/ReadinessCheck.gs`: fungsi RPC `getDigiClassReadinessPreview()` memeriksa kecocokan identitas pengguna aktif dan pengguna efektif sebelum memanggil diagnostik read-only.
+
+Setelah file tersebut ditinjau dan disalin ke project GAS yang sudah ada, halaman dapat dibuka dengan menambahkan `?view=readiness` pada URL Web App yang sudah ada. Akses deployment wajib tetap dibatasi untuk pemilik script (**Only myself / MYSELF**). Jangan mengubah akses menjadi publik. Jika identitas pengguna tidak dapat diverifikasi oleh GAS, fungsi akan menolak permintaan.
+
+Halaman ini tidak mengaktifkan login dan tidak menjalankan bootstrap, provisioning, initializer, atau operasi tulis. Pengujian melalui URL tetap memerlukan deployment GAS; belum ada deployment yang dilakukan dari cabang ini.
