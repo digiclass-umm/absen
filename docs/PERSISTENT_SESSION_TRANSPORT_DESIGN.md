@@ -36,6 +36,8 @@ Mitigations in this design:
 
 If a reviewed HttpOnly-cookie-capable transport becomes available within the approved architecture, prefer it over Web Storage.
 
+Initial source review found one HTML insertion sink in the client: QR SVG markup is generated from QR-library module geometry (numeric size and path commands), not by interpolating the raw QR payload into markup. This should remain constrained to generated SVG; do not reuse this sink for user-controlled text. No external script URL was found in the inspected QRCode/Index templates. A full browser/runtime XSS review is still required.
+
 ## Security gates — still required before enabling login
 
 1. Run the KDF benchmark in a non-production Apps Script project and select a reviewed parameter; no arbitrary minimum iteration count is approved.
