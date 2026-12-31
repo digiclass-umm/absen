@@ -364,3 +364,12 @@ Tidak satu pun langkah tersebut mengizinkan aktivasi login, bootstrap, migrasi d
 - Karena GAS HTML Service tidak memberikan alamat IP sumber yang dapat dipercaya ke `google.script.run`, `source_fingerprint` tidak diisi dari user-agent palsu. Pembatasan sumber yang kuat memerlukan mekanisme yang tersedia pada runtime/arsitektur yang disetujui; tidak mengarang fingerprint IP.
 - Ditambahkan lima pengujian reservasi, batas delapan attempt, hasil sukses/gagal, idempotensi finalisasi, kompatibilitas event lama, dan lock timeout.
 - Login tetap terkunci sampai pre-auth role-bound session, KDF runtime, transport sesi, serta uji konkurensi nyata GAS lulus.
+
+
+## Role-bound pre-authentication dan session binding
+
+- Ditambahkan `LoginPreAuthService.gs`: autentikasi awal memverifikasi identifier sesuai enam jalur role, status akun, credential, assignment aktif, dan scope aktif; lalu menerbitkan challenge HMAC 2 menit yang terikat pada role, daftar assignment+versi, credential+versi, dan fingerprint konteks minimum.
+- Pemilihan assignment difinalisasi di bawah ScriptLock yang sama dengan konsumsi challenge dan pembuatan sesi. Challenge single-use, maksimum tiga percobaan, challenge pending sebelumnya untuk user yang sama dicabut, dan token mentah tidak disimpan.
+- `SessionService.gs` kini menolak sesi tanpa binding role/assignment/scope/institusi/credential. Setiap request memeriksa ulang assignment, versi assignment, status scope, akun, dan credential aktif.
+- Router meneruskan assignment terpilih ke layanan backend. Pemeriksaan izin tenant dan akun mulai dibatasi pada assignment yang melekat pada sesi, bukan semua role yang kebetulan dimiliki akun.
+- Ditambahkan pengujian kontrak pre-auth dan session binding; login publik tetap terkunci sampai semua tes, benchmark KDF, transport HTML Service, dan uji konkurensi GAS nyata lulus.
