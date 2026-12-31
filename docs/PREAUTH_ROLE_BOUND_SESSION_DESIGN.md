@@ -18,6 +18,16 @@ Login publik tetap fail-closed sampai rancangan ini diimplementasikan dan diuji 
 5. Karena itu, jangan menumpangkan data pre-auth pada kolom yang tidak semestinya atau menggunakan CacheService sebagai sumber kebenaran challenge.
 6. Perubahan struktur harus dilakukan sebagai versi skema baru dan migrasi yang ditinjau. Jangan mengubah Spreadsheet lama secara langsung.
 
+## Kebijakan identifier per jalur login
+
+- `SUPER_ADMIN`: `USERNAME` + PIN; bootstrap operator satu kali melalui Script Properties, lalu PIN awal dihapus setelah verifier berhasil disimpan.
+- `CLASS_ADMIN`: `USERNAME` + PIN; akun dibuat Admin Utama.
+- `LECTURER`: `NIDN` + PIN; akun dibuat Admin Utama; PIN awal `123456` hanya sementara dan wajib diganti pada login pertama.
+- `STUDENT`: `NIM` atau `EMAIL` + PIN; registrasi mandiri, lalu persetujuan Admin Kelas. Email harus terverifikasi sebelum dapat dipakai sebagai identifier login.
+- `DEAN` dan `RECTORATE`: `USERNAME` + PIN; akun dibuat Admin Utama.
+
+Pemetaan identifier harus diperiksa server-side terhadap `identifier_type` dari satu record identifier aktif. `selectedRole` tidak boleh mengubah tipe identifier yang diizinkan. Sesudah secret diverifikasi, backend tetap harus menemukan assignment aktif untuk role pilihan; identifier dan PIN yang benar tidak memberikan role dengan sendirinya.
+
 ## Alur normatif
 
 ### Tahap A — Verifikasi awal
