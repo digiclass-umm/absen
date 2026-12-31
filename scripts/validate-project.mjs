@@ -56,15 +56,15 @@ assert(/function runCredentialKdfRuntimeCheck\s*\(\)\s*\{\s*const result = runCr
   "Entry point benchmark KDF hanya membungkus diagnostik internal");
 
 const nonprodBootstrap = sources.get("NonProductionMainDatabaseBootstrap.gs") || "";
-assert(/function runNonProductionMainDatabaseBootstrap\\s*\\(\\)/.test(nonprodBootstrap) &&
+assert(/function runNonProductionMainDatabaseBootstrap\s*\(\)/.test(nonprodBootstrap) &&
   /DIGICLASS_NONPRODUCTION_BOOTSTRAP_ENABLED/.test(nonprodBootstrap),
   "Bootstrap Database Utama non-produksi memerlukan flag operator eksplisit");
 assert(/DIGICLASS_NONPROD_MAIN_DATABASE_ID/.test(nonprodBootstrap) &&
   /DIGICLASS_MAIN_DATABASE_ID/.test(nonprodBootstrap),
   "Database pengujian memakai properti ID terpisah dan memeriksa perbedaan dari produksi");
-assert(!/setProperty\\(\\s*MAIN_DATABASE_PROPERTY_KEY/.test(nonprodBootstrap),
+assert(!/setProperty\(\s*MAIN_DATABASE_PROPERTY_KEY/.test(nonprodBootstrap),
   "Bootstrap non-produksi tidak pernah mengubah properti ID database produksi");
-assert(/SpreadsheetApp\\.create\\(NONPROD_MAIN_DATABASE_NAME_\\)/.test(nonprodBootstrap),
+assert(/SpreadsheetApp\.create\(NONPROD_MAIN_DATABASE_NAME_\)/.test(nonprodBootstrap),
   "Spreadsheet pengujian dibuat dengan nama non-produksi yang eksplisit");
 assert(/credentialsCreated:0/.test(nonprodBootstrap) &&
   /Credentials","AccountSecurity","AuthSessions","SecurityChallenges","AuthRateEvents"/.test(nonprodBootstrap),
