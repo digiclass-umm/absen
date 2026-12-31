@@ -339,3 +339,10 @@ Tidak satu pun langkah tersebut mengizinkan aktivasi login, bootstrap, migrasi d
 - Evaluasi teknis dicatat di docs/KDF_RUNTIME_EVALUATION.md. Profil bertingkat harus dijalankan di project GAS non-produksi untuk mengukur waktu aktual; pengujian Node/GitHub bukan pengganti benchmark runtime GAS.
 - Tidak ada perubahan Script Properties, pepper, credential, database, atau deployment.
 
+## 2026-12-31 — Pemetaan identifier enam jalur login
+
+- Pemetaan identifier yang sudah ditetapkan pengguna dicatat di LOGIN_FLOW_CONTRACT_AUDIT.md dan PREAUTH_ROLE_BOUND_SESSION_DESIGN.md: Admin Utama/Admin Kelas/Dekan/Rektorat memakai username+PIN; Dosen memakai NIDN+PIN awal 123456 (wajib diganti); Mahasiswa memakai NIM atau email+PIN dan tetap menunggu persetujuan Admin Kelas.
+- AuthorizationService.gs kini mendefinisikan allowlist tipe identifier untuk keenam role. AuthService.gs menambahkan resolver yang hanya mengembalikan identitas jika identifier cocok dengan tipe role dan akun memiliki assignment aktif yang berlaku. Resolver ini tidak membuat sesi dan belum membuka route login.
+- Tes kontrak baru memeriksa pemetaan identifier, role yang tidak cocok, assignment kedaluwarsa/masa depan, serta akun multi-assignment. Pemilihan assignment masih harus melalui pre-auth challenge sekali pakai sebelum sesi penuh.
+- Login tetap fail-closed. Tidak ada pembuatan akun, credential, challenge, sesi, perubahan Spreadsheet, atau deployment.
+
