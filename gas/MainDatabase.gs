@@ -361,6 +361,7 @@ function initializeMainDatabase_() {
   try {
     const props = PropertiesService.getScriptProperties();
     let id = props.getProperty(MAIN_DATABASE_PROPERTY_KEY);
+    const isExistingDatabase = Boolean(id);
     let ss;
     if (id) {
       ss = SpreadsheetApp.openById(id);
@@ -369,7 +370,7 @@ function initializeMainDatabase_() {
       id = ss.getId();
       props.setProperty(MAIN_DATABASE_PROPERTY_KEY, id);
     }
-    if (id) migrateMainDatabaseAuthBinding_1_2_0_to_1_3_0_(ss);
+    if (isExistingDatabase) migrateMainDatabaseAuthBinding_1_2_0_to_1_3_0_(ss);
     const result = ensureSchemaSheets_(ss, MAIN_DATABASE_SCHEMA);
     props.setProperty("DIGICLASS_MAIN_DATABASE_SCHEMA_VERSION", MAIN_DATABASE_SCHEMA_VERSION);
     return {success:true, database:"main", spreadsheetName:ss.getName(),
