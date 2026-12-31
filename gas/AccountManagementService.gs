@@ -292,151 +292,70 @@ function cleanText_(value, min, max) {
 
 
 /**
- * Provision an initial external credential after an account has been created.
- * The raw secret is forwarded once to the broker and is never written to Sheets.
+ * Provision an initial GAS-native credential after an account has been created.
+ * Only the derived verifier, unique salt, algorithm metadata, and lifecycle state are stored.
  */
 function provisionManagedCredential_(userId, initialSecret, credentialType, actor, institutionId) {
   requireActorPermission_(actor, "account.create", "institution", institutionId);
-  if (typeof initialSecret !== "string" || initialSecret.length < 6 || initialSecret.length > 512) {
-    throw new Error("VALIDATION_CREDENTIAL_SECRET");
-  }
   const type = String(credentialType || "PASSWORD").toUpperCase();
-  if (["PASSWORD", "PIN"].indexOf(type) < 0) throw new Error("VALIDATION_CREDENTIAL_TYPE");
-  if (type === "PIN" && !/^\d{6,12}$/.test(initialSecret)) throw new Error("VALIDATION_CREDENTIAL_SECRET");
-  if (type === "PASSWORD" && initialSecret.length < 12) throw new Error("VALIDATION_CREDENTIAL_SECRET");
-  if (!isCredentialBrokerConfigured_()) throw new Error("AUTH_BROKER_NOT_CONFIGURED");
-
+  credentialSecretPolicy_(initialSecret, type);
   const user = mainRepositoryFind_("Users", "user_id", userId);
   if (!user || user.account_status !== "pending_activation") throw new Error("USER_NOT_FOUND");
   const identifiers = mainRepositoryList_("UserIdentifiers", {
-    user_id: userId,
-    institution_id: institutionId,
-    status: "active"
+    user_id: userId, institution_id: institutionId, status: "active"
   }, 2);
   if (!identifiers.length) throw new Error("USER_NOT_IN_INSTITUTION");
 
-  // Reserve a credential row under a short lock before calling the external provider.
-  // A retry can resume a reserved row after an uncertain network outcome.
+  // Derive outside the critical section; uniqueness is rechecked atomically before insert.
+  const credential = createCredentialRecord_(userId, initialSecret, type, actor.userId, true);
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) throw new Error("RATE_LIMIT_BUSY");
-  let credential;
   try {
     const existing = mainRepositoryList_("Credentials", { user_id: userId }, 2);
-    if (existing.length > 1) throw new Error("CREDENTIAL_CONFIGURATION_INVALID");
-    if (existing.length === 1) {
-      credential = existing[0];
-      if (credential.credential_status !== "reset_required" ||
-          credential.verifier !== "FIREBASE_AUTH_PROVISIONING" ||
-          String(credential.credential_type).toUpperCase() !== type) {
-        throw new Error("CREDENTIAL_ALREADY_PROVISIONED");
-      }
-    } else {
-      const now = new Date().toISOString();
-      credential = {
-        credential_id: Utilities.getUuid(),
-        user_id: userId,
-        credential_type: type.toLowerCase(),
-        verifier: "FIREBASE_AUTH_PROVISIONING",
-        salt: "",
-        algorithm: "EXTERNAL",
-        parameters_json: JSON.stringify({ provider: "firebase_auth", uid: userId, version: 1 }),
-        pepper_version: "",
-        credential_status: "reset_required",
-        must_change_at_next_login: true,
-        created_at: now,
-        updated_at: now,
-        expires_at: "",
-        revoked_at: "",
-        created_by: actor.userId
-      };
-      repositoryAppend_(getRequiredSheet_(getMainDatabase_(), "Credentials"), credential);
-    }
+    if (existing.length) throw new Error("CREDENTIAL_ALREADY_PROVISIONED");
+    repositoryAppend_(getRequiredSheet_(getMainDatabase_(), "Credentials"), credential);
   } finally {
     lock.releaseLock();
   }
-
-  // Provider provisioning is idempotent by stable user UUID.
-  const provider = callCredentialBroker_("provision", { uid: userId, secret: initialSecret });
-  if (provider.provisioned !== true || provider.uid !== userId) {
-    throw new Error("AUTH_PROVIDER_UNAVAILABLE");
-  }
-
-  const now = new Date().toISOString();
-  mainRepositoryUpdate_("Credentials", "credential_id", credential.credential_id, {
-    verifier: "FIREBASE_AUTH",
-    credential_status: "active",
-    must_change_at_next_login: true,
-    updated_at: now
-  });
   writeAuditEvent_({
-    actorUserId: actor.userId,
-    actionCode: "ACCOUNT_CREDENTIAL_PROVISIONED",
-    targetType: "user",
-    targetId: userId,
-    outcome: "success",
-    detail: { credentialType: type, provider: "firebase_auth", mustChangeAtNextLogin: true }
+    actorUserId: actor.userId, actionCode: "ACCOUNT_CREDENTIAL_PROVISIONED",
+    targetType: "user", targetId: userId, outcome: "success",
+    detail: { credentialType: type.toLowerCase(), verifier: CREDENTIAL_KDF_ALGORITHM_, mustChangeAtNextLogin: true }
   });
   return { success: true, userId: userId, mustChangeAtNextLogin: true };
 }
 
-
 /**
- * Privileged account recovery. The Admin Utama supplies a one-time temporary
- * PIN/password through the authenticated server RPC; it is never returned.
- * The operator must deliver it to the account holder through a separate trusted
- * channel. Recovery forces a credential change and invalidates all DigiClass sessions.
+ * Privileged account recovery. The temporary secret is hashed in GAS and never
+ * written to Sheets, logs, or API responses. All existing sessions are revoked.
  */
 function recoverManagedAccountCredential_(userId, temporarySecret, actor, institutionId) {
   requireActorPermission_(actor, "account.recover", "institution", institutionId);
-  if (typeof temporarySecret !== "string" || temporarySecret.length < 6 || temporarySecret.length > 128) {
-    throw new Error("VALIDATION_CREDENTIAL_SECRET");
-  }
   const user = mainRepositoryFind_("Users", "user_id", userId);
-  if (!user || ["active", "pending_activation"].indexOf(user.account_status) < 0) {
-    throw new Error("USER_NOT_FOUND");
-  }
+  if (!user || ["active", "pending_activation"].indexOf(user.account_status) < 0) throw new Error("USER_NOT_FOUND");
   const identifiers = mainRepositoryList_("UserIdentifiers", {
     user_id: userId, institution_id: institutionId, status: "active"
   }, 2);
   if (identifiers.length !== 1) throw new Error("USER_NOT_IN_INSTITUTION");
   const credentials = mainRepositoryList_("Credentials", { user_id: userId }, 2);
   if (credentials.length !== 1 || credentials[0].credential_status !== "active" ||
-      credentials[0].verifier !== "FIREBASE_AUTH") {
-    throw new Error("CREDENTIAL_CONFIGURATION_INVALID");
-  }
-  const type = String(credentials[0].credential_type || "").toLowerCase();
-  if (type === "pin" && !/^\d{6,12}$/.test(temporarySecret)) {
-    throw new Error("VALIDATION_CREDENTIAL_SECRET");
-  }
-  if (type !== "pin" && temporarySecret.length < 12) {
-    throw new Error("VALIDATION_CREDENTIAL_SECRET");
-  }
-  if (!isCredentialBrokerConfigured_()) throw new Error("AUTH_BROKER_NOT_CONFIGURED");
+      credentials[0].algorithm !== CREDENTIAL_KDF_ALGORITHM_) throw new Error("CREDENTIAL_CONFIGURATION_INVALID");
+  const current = credentials[0];
+  const replacement = createCredentialRecord_(userId, temporarySecret, current.credential_type, actor.userId || actor.user_id, true);
 
-  // Revoke DigiClass sessions before changing the provider secret. If the
-  // provider call or the following database write fails, the old sessions stay
-  // revoked (fail-closed); the account holder can retry through the recovery path.
+  // Revoke first: a later write failure leaves the account safely signed out.
   revokeAllUserSessions_(userId, "credential_recovery_started");
-
-  // Broker provisioning is idempotent by stable UID and updates the existing
-  // Firebase credential. No raw secret is written to Sheets or returned.
-  const provider = callCredentialBroker_("provision", { uid: userId, secret: temporarySecret });
-  if (provider.provisioned !== true || provider.uid !== userId) throw new Error("AUTH_PROVIDER_UNAVAILABLE");
-
   const now = new Date().toISOString();
-  mainRepositoryUpdate_("Credentials", "credential_id", credentials[0].credential_id, {
-    verifier: "FIREBASE_AUTH",
-    credential_status: "active",
-    must_change_at_next_login: true,
+  mainRepositoryUpdate_("Credentials", "credential_id", current.credential_id, {
+    verifier: replacement.verifier, salt: replacement.salt,
+    algorithm: replacement.algorithm, parameters_json: replacement.parameters_json,
+    pepper_version: replacement.pepper_version, must_change_at_next_login: true,
     updated_at: now
   });
   writeAuditEvent_({
-    actorUserId: actor.userId || actor.user_id,
-    actionCode: "ACCOUNT_CREDENTIAL_RECOVERED",
-    targetType: "user",
-    targetId: userId,
-    outcome: "success",
-    detail: { credentialType: type, provider: "firebase_auth", mustChangeAtNextLogin: true }
+    actorUserId: actor.userId || actor.user_id, actionCode: "ACCOUNT_CREDENTIAL_RECOVERED",
+    targetType: "user", targetId: userId, outcome: "success",
+    detail: { credentialType: current.credential_type, verifier: CREDENTIAL_KDF_ALGORITHM_, mustChangeAtNextLogin: true }
   });
   return { success: true, userId: userId, mustChangeAtNextLogin: true, sessionsRevoked: true };
 }
