@@ -2,7 +2,14 @@
 
 Status dokumen: checklist untuk digunakan setelah tersedia project GAS non-produksi, Database Utama/Kelas uji, dan autentikasi GAS-native siap diuji. Dokumen ini tidak menyatakan bahwa pengujian runtime telah dijalankan.
 
-## 1. Prasyarat lingkungan
+## 1. Jalur pengujian dipercepat
+- [ ] Salin seluruh file GAS dari satu commit GitHub yang sama ke project GAS non-produksi.
+- [ ] Jalankan `runDigiClassReadinessCheck_()` untuk benchmark PBKDF2, verifikasi pepper, dan pemeriksaan Database Utama yang telah dikonfigurasi.
+- [ ] Setelah tenant uji aktif, jalankan `runDigiClassReadinessCheck_("TENANT_ID_UJI")` untuk memeriksa Database Kelas.
+- [ ] Catat seluruh hasil dalam satu laporan. Perbaiki temuan secara berkelompok dan ulangi hanya pemeriksaan yang terdampak.
+- [ ] Jangan menganggap hasil diagnostik sebagai izin produksi; login tetap terkunci sampai pengujian transport sesi dan XSS disetujui.
+
+## 2. Prasyarat lingkungan
 - [ ] Siapkan proyek GAS non-produksi dan salin modul dari repository.
 - [ ] Siapkan Database Utama dan satu Database Kelas uji melalui runbook provisioning.
 - [ ] Pastikan tidak ada dependensi Firebase, Cloud Run, Firestore, Secret Manager, atau broker eksternal.
