@@ -8,7 +8,7 @@ const client = fs.readFileSync(new URL("../gas/Client.js.html", import.meta.url)
 
 test("institutional attendance overview filters tenants by active role scope and report permission", () => {
   const body = report.slice(report.indexOf("function getScopedAttendanceOverview_"));
-  assert.match(body, /getUserAuthorizationSnapshot_\(actor\.userId\)/);
+  assert.match(body, /getUserAuthorizationSnapshot_\(actor\.userId,actor\.assignmentId\)/);
   assert.match(body, /assignment\.role_code === "RECTORATE"/);
   assert.match(body, /assignment\.role_code === "DEAN"/);
   assert.match(body, /authorizeTenantAction_\(actor\.userId, "report\.read", tenant\.tenant_id\)/);
