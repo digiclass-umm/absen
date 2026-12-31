@@ -30,7 +30,7 @@ function fixture(roleCode, identifierType, overrides = {}) {
   users = [{ user_id: "user-1", account_status: "active", full_name: "Test User" }];
   identifiers = [{
     identifier_id: "identifier-1", user_id: "user-1", identifier_type: identifierType,
-    normalized_value: "sample-id", is_login_identifier: true, status: "active"
+    normalized_value: "sample-id", is_login_identifier: true, status: "active", verification_status: "verified"
   }];
   assignments = [{
     assignment_id: "assignment-1", user_id: "user-1", role_code: roleCode,
@@ -91,4 +91,13 @@ test("expired, future, or duplicate active role assignments do not resolve as lo
   assignments.push({ ...assignments[0], assignment_id: "assignment-2", scope_id: "scope-2" });
   const result = sandbox.resolveLoginIdentityForRole_("sample-id", "CLASS_ADMIN");
   assert.equal(result.assignments.length, 2);
+});
+
+test("student email login requires a verified, currently valid identifier", () => {
+  fixture("STUDENT", "EMAIL");
+  identifiers[0].verification_status = "unverified";
+  assert.equal(sandbox.resolveLoginIdentityForRole_("sample-id", "STUDENT"), null);
+  fixture("STUDENT", "EMAIL");
+  identifiers[0].valid_until = new Date(Date.now() - 60_000).toISOString();
+  assert.equal(sandbox.resolveLoginIdentityForRole_("sample-id", "STUDENT"), null);
 });
