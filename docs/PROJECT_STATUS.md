@@ -332,3 +332,10 @@ Tanggal pencatatan: 31 Desember 2026
 
 Tidak satu pun langkah tersebut mengizinkan aktivasi login, bootstrap, migrasi database, atau deployment produksi secara otomatis.
 
+## 2026-12-31 — Profil diagnostik KDF bertingkat
+
+- CredentialService.gs menambahkan benchmark non-produksi bertingkat 1.000, 2.500, 5.000, dan 10.000 iterasi. Pengukuran ini tidak mengubah konfigurasi credential 120.000 iterasi dan tidak mengaktifkan login.
+- Vektor PBKDF2-HMAC-SHA256 RFC 8018 dikoreksi menjadi 32 byte/64 digit hex; tes otomatis sebelumnya menemukan konstanta vektor yang tertulis hanya 63 digit. Tes unit diperluas untuk memeriksa profil benchmark, konfigurasi tetap, dan status login terkunci.
+- Evaluasi teknis dicatat di docs/KDF_RUNTIME_EVALUATION.md. Profil bertingkat harus dijalankan di project GAS non-produksi untuk mengukur waktu aktual; pengujian Node/GitHub bukan pengganti benchmark runtime GAS.
+- Tidak ada perubahan Script Properties, pepper, credential, database, atau deployment.
+
