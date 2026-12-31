@@ -27,10 +27,10 @@ test("session creation rechecks the verified credential under the write lock", (
   const repository = fs.readFileSync(path.join(gas, "DatabaseMainRepository.gs"), "utf8");
   const recovery = fs.readFileSync(path.join(gas, "AccountManagementService.gs"), "utf8");
   const bootstrap = fs.readFileSync(path.join(gas, "AdminBootstrapService.gs"), "utf8");
-  assert.match(auth, /createAuthSession_\(identity\.user\.user_id, context \|\| \{\}, verification\.credential\)/);
+  assert.match(auth, /function authenticateWithSecret_\(identifier, secret, selectedRole, context\)[\s\S]*?beginLoginPreAuth_\(/);
   assert.match(auth, /credential:\s*credentials\[0\]/);
   assert.match(session, /LockService\.getScriptLock\(\)/);
-  assert.match(session, /credentialSnapshotMatches_\(currentCredential, expectedCredential\)/);
+  assert.match(session, /credentialSnapshotMatches_\(currentCredential, expectedCredential\)/);\n  assert.match(session, /assignment_id:assignment\.assignment_id/);\n  assert.match(session, /function validateAuthSession_\(token\)[\s\S]*?isAssignmentScopeActiveForSession_\(assignment\)/);
   assert.match(session, /repositoryAppend_\(getRequiredSheet_\(getMainDatabase_\(\), "AuthSessions"\)/);
   assert.match(repository, /function mainRepositoryUpdateIfUnchanged_/);
   assert.match(repository, /repositoryWithLock_\(function\(\)/);
