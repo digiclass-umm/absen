@@ -210,10 +210,12 @@ function updateObjectRow_(sheet, rowNumber, patch) {
 }
 
 /** Authenticated route adapter: derives institution scope from the approved request, never from the browser. */
-function provisionTenantForUser_(requestId,userId) {
+function provisionTenantForUser_(requestId,actor) {
   const request=mainRepositoryFind_("TenantRequests","request_id",requestId);
   if(!request) throw new Error("TENANT_REQUEST_NOT_FOUND");
-  const actorContext=createAuthorizedActorContext_(userId,TENANT_PROVISIONING_PERMISSION,"institution",request.institution_id);
+  const userId=actor&&(actor.userId||actor.user_id);
+  if(!userId||!actor.assignmentId)throw new Error("AUTH_ROLE_ASSIGNMENT_REQUIRED");
+  const actorContext=createAuthorizedActorContext_(userId,TENANT_PROVISIONING_PERMISSION,"institution",request.institution_id,actor.assignmentId);
   return provisionApprovedTenant_(requestId,actorContext);
 }
 
