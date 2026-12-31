@@ -1,6 +1,6 @@
 # Evaluasi KDF untuk Runtime Google Apps Script
 
-Status: evaluasi teknis sementara; bukan persetujuan untuk mengaktifkan login atau mengubah parameter credential.
+Status: keputusan parameter source ditetapkan 10.000 iterasi berdasarkan penerimaan risiko oleh pemilik proyek. Keputusan ini tidak mengaktifkan login atau mengizinkan deployment.
 
 ## Fakta runtime yang sudah diukur
 
@@ -8,12 +8,12 @@ Status: evaluasi teknis sementara; bukan persetujuan untuk mengaktifkan login at
 - Vektor known-answer RFC 8018 telah lulus pada GAS.
 - Pengukuran GAS yang dilaporkan pada 31 Desember 2026: 120.000 iterasi memerlukan sekitar 47.607 ms.
 - Dengan waktu tersebut, satu verifikasi password memakan waktu terlalu lama untuk pengalaman login, dan request paralel dapat menghabiskan kuota eksekusi/menahan kapasitas layanan.
-- Nilai 120.000 tetap menjadi konfigurasi source sementara; tidak diubah oleh pekerjaan ini.
+- Konfigurasi source untuk credential baru telah ditetapkan menjadi 10.000 iterasi. Pengukuran 10.000 iterasi pada runtime GAS non-produksi tetap diperlukan untuk memastikan waktu aktual.
 
 ## Baseline keamanan dan batas interpretasi benchmark
 
-- OWASP Password Storage Cheat Sheet yang berlaku saat evaluasi ini merekomendasikan PBKDF2-HMAC-SHA256 **600.000 iterasi**. Angka 10.000 pada validasi source hanya batas bawah teknis untuk eksperimen/kompatibilitas, bukan rekomendasi keamanan.
-- Profil benchmark 1.000–5.000 iterasi hanya membantu memetakan biaya runtime; profil tersebut tidak boleh dipakai untuk membuat verifier produksi. Nilai 10.000 pun jauh di bawah rekomendasi OWASP saat ini dan memerlukan keputusan risiko yang eksplisit.
+- OWASP Password Storage Cheat Sheet merekomendasikan PBKDF2-HMAC-SHA256 **600.000 iterasi**. DIGICLASS memilih **10.000 iterasi** atas keputusan eksplisit pemilik proyek demi performa. Ini jauh di bawah rekomendasi OWASP dan secara material mengurangi biaya tebakan offline, terutama untuk PIN.
+- Profil benchmark 1.000–5.000 iterasi hanya untuk pengukuran dan tidak digunakan untuk membuat verifier. Nilai 10.000 adalah parameter source yang dipilih, dengan risiko keamanan tersebut diterima secara sadar oleh pemilik proyek.
 - PBKDF2 120.000 iterasi yang pernah diukur (~47,6 detik) tidak layak untuk UX login pada runtime yang diuji. Ini menunjukkan bahwa implementasi PBKDF2 murni di GAS memiliki konflik performa dan baseline keamanan.
 - Karena itu, jangan otomatis menurunkan konstanta ke 10.000 hanya karena itu nilai terendah yang lolos validator. Login tetap terkunci sampai dipilih solusi yang memenuhi kebutuhan performa dan threat model. Sesi persisten mengurangi frekuensi verifikasi PIN, tetapi tidak memperbaiki ketahanan verifier terhadap serangan offline.
 - Alternatif satu kali SHA-256/HMAC dengan pepper bukan pengganti KDF yang setara untuk PIN; tidak akan diterapkan sebagai jalan pintas.
@@ -57,7 +57,8 @@ Profil bertingkat sengaja dipilih agar operator memperoleh kurva performa tanpa 
 
 ## Keputusan sementara
 
-- Tetap gunakan PBKDF2-HMAC-SHA256 sebagai baseline yang diketahui benar, bukan sebagai keputusan final performa.
-- Jangan menurunkan iterasi, mengganti algoritma, atau mengaktifkan login hanya berdasarkan estimasi waktu.
-- Jalankan profil bertingkat pada GAS non-produksi dan kirim hasilnya untuk evaluasi. Tidak perlu mengubah Script Properties atau membuat akun untuk pengukuran ini.
+- Gunakan PBKDF2-HMAC-SHA256 dengan 10.000 iterasi untuk credential baru; keputusan ini adalah kompromi performa dan keamanan yang secara eksplisit diterima pemilik proyek.
+- Jangan turunkan parameter di bawah 10.000 tanpa keputusan risiko baru. Tetap pertahankan salt acak unik, pepper server-side, rate-limit atomik, dan PIN tidak pernah disimpan di browser.
+- Jalankan profil bertingkat pada GAS non-produksi untuk mengukur waktu aktual 10.000 iterasi dan dampak concurrency. Pengukuran ini tidak memerlukan perubahan Script Properties atau pembuatan akun.
+- Credential lama mempertahankan parameter iterasi yang tersimpan; siapkan rotasi/rehash terkontrol agar pengguna lama tidak terus menanggung biaya 120.000 iterasi.
 - Login tetap fail-closed sampai KDF, rate-limit, role-bound pre-auth/session, dan transport browser lulus pengujian runtime.
