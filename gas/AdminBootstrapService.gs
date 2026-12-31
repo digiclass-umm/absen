@@ -92,6 +92,7 @@ function bootstrapSuperAdmin_() {
     }
   }
 
+  ensureSessionPepper_();
   const credentials = mainRepositoryList_('Credentials', { user_id: user.user_id }, 2);
   if (credentials.length > 1) throw new Error('CREDENTIAL_CONFIGURATION_INVALID');
   if (credentials.length === 1) {
