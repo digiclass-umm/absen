@@ -48,8 +48,12 @@ for (const [name, source] of sources) {
 
 const declarations = [...allSource.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
 const publicFunctions = declarations.filter((name) => !name.endsWith("_"));
-assert(JSON.stringify([...new Set(publicFunctions)].sort()) === JSON.stringify(["apiDispatch", "doGet"]),
-  "Permukaan fungsi publik GAS hanya doGet dan apiDispatch");
+const expectedPublicFunctions = ["apiDispatch", "doGet", "runCredentialKdfRuntimeCheck"];
+assert(JSON.stringify([...new Set(publicFunctions)].sort()) === JSON.stringify(expectedPublicFunctions),
+  "Permukaan fungsi publik GAS hanya dispatcher, doGet, dan benchmark non-produksi");
+const credentialServiceForEntrypoint = sources.get("CredentialService.gs") || "";
+assert(/function runCredentialKdfRuntimeCheck\s*\(\)\s*\{\s*const result = runCredentialKdfRuntimeCheck_\(\);/.test(credentialServiceForEntrypoint),
+  "Entry point benchmark KDF hanya membungkus diagnostik internal");
 
 const helpers = new Set(declarations);
 const helperCalls = new Set([...allSource.matchAll(/\b([A-Za-z_$][\w$]*_)\s*\(/g)].map((m) => m[1]));
