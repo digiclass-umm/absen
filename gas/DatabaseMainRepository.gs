@@ -33,3 +33,19 @@ function mainRepositoryInsertBatchIfUnique_(uniqueSheetName, filters, entries) {
     return { inserted: true, existing: null };
   });
 }
+
+/** Compare-and-update primitive for credential and other security-sensitive records. */
+function mainRepositoryUpdateIfUnchanged_(sheetName, key, value, expectedValues, patch) {
+  return repositoryWithLock_(function() {
+    const sheet = getRequiredSheet_(getMainDatabase_(), sheetName);
+    const current = repositoryFindOne_(sheet, key, value);
+    if (!current) throw new Error("REPOSITORY_RECORD_NOT_FOUND");
+    const expected = expectedValues || {};
+    const matches = Object.keys(expected).every(function(field) {
+      return String(current[field] == null ? "" : current[field]) ===
+        String(expected[field] == null ? "" : expected[field]);
+    });
+    if (!matches) throw new Error("REPOSITORY_CONFLICT");
+    return repositoryUpdateByKey_(sheet, key, value, patch);
+  });
+}
