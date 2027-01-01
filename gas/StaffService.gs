@@ -89,12 +89,15 @@ function listStaffDirectory_(institutionId, actor) {
   const identifiers = mainRepositoryList_("UserIdentifiers",{institution_id:institutionId,status:"active"},5000);
   const users = mainRepositoryList_("Users",{},5000);
   const assignments = mainRepositoryList_("RoleAssignments",{institution_id:institutionId,assignment_status:"active"},5000);
+  const tenantRequests = mainRepositoryList_("TenantRequests",{institution_id:institutionId},5000);
+  const pendingClassAdminIds = {};
+  tenantRequests.forEach(function(request){if(["pending","approved"].indexOf(String(request.request_status))>=0)pendingClassAdminIds[String(request.requested_by)]=true;});
   const userById = {};
   users.forEach(function(user){userById[String(user.user_id)]=user;});
   const byUser = {};
   identifiers.forEach(function(identifier){
     const key=String(identifier.user_id);
-    if(!byUser[key])byUser[key]={userId:key,fullName:(userById[key]||{}).full_name||"",accountStatus:(userById[key]||{}).account_status||"unknown",username:"",nidn:"",email:"",roles:[]};
+    if(!byUser[key])byUser[key]={userId:key,fullName:(userById[key]||{}).full_name||"",accountStatus:(userById[key]||{}).account_status||"unknown",username:"",nidn:"",email:"",roles:[],pendingClassAdmin:!!pendingClassAdminIds[key]};
     if(identifier.identifier_type==="USERNAME")byUser[key].username=identifier.identifier_value;
     if(identifier.identifier_type==="NIDN")byUser[key].nidn=identifier.identifier_value;
     if(identifier.identifier_type==="EMAIL")byUser[key].email=identifier.identifier_value;
