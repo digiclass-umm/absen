@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#102746">
+  <title>DIGICLASS · Database Admin Utama</title>
+  <style>
+    :root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#172b45;background:#f3f6fa}
+    *{box-sizing:border-box}body{margin:0}header{background:#102746;color:#fff;padding:24px max(18px,calc((100% - 1080px)/2))}
+    header small{color:#b9cbe0;font-weight:700;letter-spacing:1px}h1{font-size:26px;margin:5px 0}header p{color:#d2dfed;margin:0;font-size:13px}
+    main{max-width:1080px;margin:auto;padding:22px 16px 48px}.notice{padding:13px 15px;border:1px solid #ead7aa;background:#fff8e9;color:#76551c;border-radius:11px;font-size:12px;line-height:1.6;margin-bottom:16px}
+    button{border:0;border-radius:9px;background:#1d5b96;color:#fff;font-weight:750;padding:11px 16px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+    .muted{color:#718197;font-size:12px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+    .card{background:#fff;border:1px solid #e1e8f0;border-radius:12px;padding:16px;box-shadow:0 8px 24px #1027460a}
+    .label{color:#718197;font-size:11px}.metric{font-size:25px;font-weight:850;margin:5px 0}.section{margin-top:17px}.section h2{font-size:16px;margin:0 0 9px}
+    .tablewrap{overflow:auto;border:1px solid #e1e8f0;border-radius:11px;background:#fff}table{border-collapse:collapse;width:100%;font-size:12px}
+    th,td{text-align:left;padding:11px 13px;border-bottom:1px solid #edf1f5;white-space:nowrap}th{background:#f8fafc;color:#718197}
+    .status{display:inline-block;padding:3px 8px;border-radius:30px;background:#e6f5ed;color:#16734c;font-size:10px;font-weight:800}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#102746;color:#d9e7f6;padding:14px;border-radius:10px;font-size:11px;overflow:auto}
+    footer{text-align:center;color:#8290a2;font-size:11px;padding:22px}
+    @media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding:20px 16px}h1{font-size:22px}}
+  </style>
+</head>
+<body>
+<header><small>DIGICLASS UMM · OPERATOR PREVIEW</small><h1>Database Admin Utama</h1><p>Ringkasan database permanen yang digunakan backend DIGICLASS.</p></header>
+<main>
+  <div class="notice"><strong>Mode baca-saja.</strong> Halaman ini membaca Database Admin Utama melalui backend Google Apps Script. Tidak ada data yang dibuat, diubah, atau dihapus. Login pengguna tetap mengikuti penguncian autentikasi yang berlaku.</div>
+  <button id="load" type="button">Muat data Database Admin Utama</button>
+  <p class="muted" id="message" role="status">Belum ada permintaan data. Tekan tombol untuk memuat ringkasan aktual.</p>
+  <div id="result" hidden>
+    <div class="grid">
+      <section class="card"><div class="label">Institusi</div><div class="metric" id="institutionCount">—</div><div class="label">Terdaftar di database</div></section>
+      <section class="card"><div class="label">Akun pengguna</div><div class="metric" id="userCount">—</div><div class="label">Seluruh status akun</div></section>
+      <section class="card"><div class="label">Penugasan peran</div><div class="metric" id="assignmentCount">—</div><div class="label">Seluruh scope</div></section>
+      <section class="card"><div class="label">Database Class</div><div class="metric" id="tenantCount">—</div><div class="label">Direktori tenant</div></section>
+    </div>
+    <section class="section card">
+      <h2>Status Database</h2><p class="muted" id="databaseMeta"></p>
+      <p class="muted" id="adminStatus"></p>
+    </section>
+    <section class="section">
+      <h2>Institusi terdaftar</h2>
+      <div class="tablewrap"><table><thead><tr><th>ID Institusi</th><th>Kode</th><th>Nama institusi</th><th>Zona waktu</th><th>Status</th></tr></thead><tbody id="institutions"></tbody></table></div>
+    </section>
+    <section class="section card">
+      <h2>Struktur database</h2><p class="muted" id="schemaMeta"></p>
+      <p class="muted">Database Class belum dibuat melalui halaman ini. Pembuatan dan provisioning tenant akan dilakukan dari alur frontend Admin Utama pada tahap berikutnya.</p>
+    </section>
+    <details class="section"><summary class="muted">Detail respons teknis</summary><pre id="json"></pre></details>
+  </div>
+</main>
+<footer>DIGICLASS UMM · Asia/Jayapura · Read-only operator preview</footer>
+<script>
+(function(){
+  "use strict";
+  const button=document.getElementById("load");
+  const message=document.getElementById("message");
+  const result=document.getElementById("result");
+  function cell(value){const td=document.createElement("td");td.textContent=value==null||value===""?"—":String(value);return td;}
+  button.addEventListener("click",function(){
+    button.disabled=true;message.textContent="Mengambil data aktual dari Database Admin Utama...";
+    google.script.run.withSuccessHandler(function(response){
+      button.disabled=false;
+      if(!response||response.success!==true||!response.data||response.data.diagnostic!=="DIGICLASS_MAIN_DATABASE_OVERVIEW"){
+        message.textContent="Data tidak dapat dimuat: "+(response&&response.error||"respons tidak dikenali")+".";
+        return;
+      }
+      const data=response.data,admin=data.superAdmin||{};
+      document.getElementById("institutionCount").textContent=data.institutionCount;
+      document.getElementById("userCount").textContent=data.userCount;
+      document.getElementById("assignmentCount").textContent=data.roleAssignmentCount;
+      document.getElementById("tenantCount").textContent=data.tenantCount;
+      document.getElementById("databaseMeta").textContent=data.databaseName+" · Skema "+data.schemaVersion+" · "+data.sheetCount+" sheet · Dibaca "+new Date(data.generatedAt).toLocaleString("id-ID",{timeZone:"Asia/Jayapura"})+" WIT";
+      document.getElementById("adminStatus").textContent="Admin Utama: "+(admin.fullName||"Tidak ditemukan")+" · "+(admin.active?"AKTIF":"BELUM AKTIF")+" · Penugasan aktif: "+(admin.activeAssignments||0)+" · Ganti kredensial saat login pertama: "+(admin.credentialChangeRequired?"Ya":"Tidak");
+      document.getElementById("schemaMeta").textContent="Validasi skema: "+data.sheetCount+" sheet sesuai skema "+data.schemaVersion+".";
+      const tbody=document.getElementById("institutions");tbody.replaceChildren();
+      (data.institutions||[]).forEach(function(item){
+        const tr=document.createElement("tr");
+        [item.institutionId,item.institutionCode,item.institutionName,item.timezone].forEach(function(v){tr.appendChild(cell(v));});
+        const status=cell(item.status);if(item.status==="active"){const span=document.createElement("span");span.className="status";span.textContent="AKTIF";status.replaceChildren(span);}tr.appendChild(status);tbody.appendChild(tr);
+      });
+      document.getElementById("json").textContent=JSON.stringify(data,null,2);
+      result.hidden=false;message.textContent="Data Database Admin Utama berhasil dimuat. Tidak ada perubahan yang dilakukan.";
+    }).withFailureHandler(function(error){
+      button.disabled=false;message.textContent="Tidak dapat mengakses database: "+(error&&error.message||"akses ditolak")+".";
+    }).apiDispatch({action:"diagnostic.databaseOverview",payload:{},sessionToken:""});
+  });
+})();
+</script>
+</body>
+</html>
