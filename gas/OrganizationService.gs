@@ -39,7 +39,7 @@ function createOrganizationUnit_(input, actor) {
   requireActorPermission_(actor, "organization.create", "institution", institutionId);
   const type = String(input.unitType || "").trim().toLowerCase();
   if (!ORGANIZATION_UNIT_TYPES_[type]) throw new Error("ORGANIZATION_UNIT_TYPE_INVALID");
-  const code = cleanText_(input.unitCode, 2, 30).toUpperCase().replace(/\\s+/g, "-");
+  const code = cleanText_(input.unitCode, 2, 30).toUpperCase().replace(/\s+/g, "-");
   const name = cleanText_(input.unitName, 2, 160);
   const parentId = String(input.parentUnitId || "").trim();
   const parent = validateOrganizationParent_(institutionId, type, parentId);
@@ -85,7 +85,7 @@ function updateOrganizationUnit_(input, actor) {
   if (!current || String(current.institution_id) !== institutionId) throw new Error("ORGANIZATION_UNIT_NOT_FOUND");
   const patch = {updated_at:new Date().toISOString(),updated_by:actor.userId};
   if (input.unitCode !== undefined) {
-    const code = cleanText_(input.unitCode, 2, 30).toUpperCase().replace(/\\s+/g, "-");
+    const code = cleanText_(input.unitCode, 2, 30).toUpperCase().replace(/\s+/g, "-");
     const matches = mainRepositoryList_("OrganizationalUnits",{institution_id:institutionId,unit_code:code},3);
     if (matches.some(function(row){return String(row.unit_id)!==unitId;})) throw new Error("ORGANIZATION_UNIT_CODE_EXISTS");
     patch.unit_code = code;
@@ -138,7 +138,7 @@ function validateOrganizationParent_(institutionId, type, parentId) {
 function validateOrganizationDates_(fromValue, untilValue) {
   const from = fromValue ? String(fromValue).trim() : "";
   const until = untilValue ? String(untilValue).trim() : "";
-  const valid = /^\\d{4}-\\d{2}-\\d{2}$/;
+  const valid = /^\d{4}-\d{2}-\d{2}$/;
   if ((from && !valid.test(from)) || (until && !valid.test(until)) ||
       (from && isNaN(Date.parse(from+"T00:00:00Z"))) ||
       (until && isNaN(Date.parse(until+"T00:00:00Z"))) ||
