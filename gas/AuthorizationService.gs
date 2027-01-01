@@ -1,7 +1,7 @@
 /** Server-side authorization. Never accept this service result from browser input. */
 const ROLE_PERMISSION_MAP_ = {
   SUPER_ADMIN: [
-    "institution.read","institution.update","department.read","department.create","department.update",
+    "institution.read","institution.update","department.read","department.create","department.update","organization.read","organization.create","organization.update",
     "account.read","account.create","account.update","account.suspend","account.activate","account.recover",
     "role.assign","role.revoke","assignment.create","assignment.update","assignment.revoke",
     "class.read","class.provision","class.update","class.suspend","class.reconcile","calendar.manage",
