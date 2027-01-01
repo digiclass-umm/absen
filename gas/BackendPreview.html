@@ -28,8 +28,10 @@
       <p>Menampilkan pemeriksaan konfigurasi, runtime autentikasi, Script Properties, dan struktur database yang dituju oleh project GAS ini.</p>
       <div class="warning"><strong>Mode aman / read-only.</strong> Pemeriksaan tidak membuat atau mengubah Spreadsheet, tidak menginisialisasi database, tidak mengatur Script Properties, tidak membuat akun, dan tidak membuka kunci login. Benchmark PBKDF2 dapat memerlukan waktu sekitar satu menit atau lebih.</div>
       <button id="run" type="button">Jalankan pemeriksaan read-only</button>
+      <button id="loadDatabase" type="button" style="margin-left:8px">Muat Database Admin Utama</button>
       <p class="muted" id="message" role="status">Pemeriksaan belum dijalankan. Tidak ada proses berjalan otomatis saat halaman dibuka.</p>
     </section>
+    <section class="panel" id="databaseResult" hidden><h2>Database Admin Utama aktual</h2><p class="muted" id="databaseSummary"></p><pre id="databaseJson"></pre></section>
     <section class="panel" id="result" hidden>
       <h2>Hasil pemeriksaan</h2>
       <div class="summary" id="summary"></div>
@@ -42,6 +44,34 @@
     (function(){
       "use strict";
       const button=document.getElementById("run");
+      const databaseButton=document.getElementById("loadDatabase");
+      databaseButton.addEventListener("click",function(){
+        databaseButton.disabled=true;
+        message.textContent="Mengambil ringkasan read-only Database Admin Utama...";
+        google.script.run
+          .withSuccessHandler(function(response){
+            databaseButton.disabled=false;
+            if(!response||response.success!==true||!response.data||response.data.diagnostic!=="DIGICLASS_MAIN_DATABASE_OVERVIEW"){
+              message.textContent="Database belum dapat dibaca: "+(response&&response.error||"respons tidak dikenali")+".";
+              return;
+            }
+            const data=response.data;
+            const admin=data.superAdmin||{};
+            document.getElementById("databaseSummary").textContent=
+              data.databaseName+" · Skema "+data.schemaVersion+" · "+data.sheetCount+" sheet · "+
+              data.userCount+" akun · "+data.roleAssignmentCount+" penugasan · "+data.tenantCount+" tenant. "+
+              "Admin Utama: "+(admin.fullName||"belum ditemukan")+" ("+(admin.active?"AKTIF":"BELUM AKTIF")+").";
+            document.getElementById("databaseJson").textContent=JSON.stringify(data,null,2);
+            document.getElementById("databaseResult").hidden=false;
+            message.textContent="Ringkasan Database Admin Utama berhasil dimuat. Mode read-only; tidak ada data yang diubah.";
+          })
+          .withFailureHandler(function(error){
+            databaseButton.disabled=false;
+            message.textContent="Database tidak dapat dibaca: "+(error&&error.message?error.message:"akses ditolak")+".";
+          })
+          .apiDispatch({action:"diagnostic.databaseOverview",payload:{},sessionToken:""});
+      });
+
       const message=document.getElementById("message");
       const result=document.getElementById("result");
       button.addEventListener("click",function(){
