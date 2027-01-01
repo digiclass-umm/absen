@@ -22,7 +22,7 @@ const DigiClassApi = {
     STUDENT: "Mahasiswa", RECTORATE: "Rektorat", DEAN: "Dekan"
   };
   const NAVIGATION = {
-    SUPER_ADMIN: [["home","Beranda"],["accounts","Manajemen akun"],["tenants","Data kelas"],["reports","Laporan"],["security","Keamanan"]],
+    SUPER_ADMIN: [["home","Beranda"],["organization","Struktur organisasi"],["accounts","Manajemen akun"],["tenants","Data kelas"],["reports","Laporan"],["security","Keamanan"]],
     CLASS_ADMIN: [["home","Beranda"],["notifications","Notifikasi"],["members","Persetujuan mahasiswa"],["directory","Direktori"],["classes","Kelas & jadwal"],["reports","Laporan"]],
     LECTURER: [["home","Beranda"],["notifications","Notifikasi"],["classes","Kelas mengajar"],["attendance","Presensi"],["content","Materi & tugas"],["quizzes","Kuis"],["reports","Laporan"]],
     STUDENT: [["home","Beranda"],["notifications","Notifikasi"],["classes","Jadwal kuliah"],["attendance","Presensi saya"],["content","Materi & tugas"],["quizzes","Kuis"]],
@@ -32,7 +32,7 @@ const DigiClassApi = {
   const PAGE_COPY = {
     home:["RINGKASAN","Beranda","Ringkasan aktivitas dan informasi akademik."],
     notifications:["INFORMASI","Notifikasi","Pemberitahuan akademik dan aktivitas pembelajaran."],
-    accounts:["ADMINISTRASI","Manajemen akun","Pengelolaan akun dan kewenangan pengguna."],
+    organization:["ADMINISTRASI","Struktur organisasi","Kelola Fakultas, Jurusan, dan Program Studi."],\n    accounts:["ADMINISTRASI","Manajemen akun","Pengelolaan akun dan kewenangan pengguna."],
     tenants:["ADMINISTRASI","Data kelas","Ruang kelas digital dan status tenant."],
     members:["KEANGGOTAAN","Persetujuan mahasiswa","Tinjau permohonan keanggotaan mahasiswa."],
     directory:["DIREKTORI","Direktori mahasiswa & dosen","Cari dan tinjau data anggota aktif ruang kelas."],
@@ -280,7 +280,7 @@ const DigiClassApi = {
       renderRoleOverview(role,host);
     }
     if (state.activePage==="notifications") renderNotifications(host);
-    if (state.activePage==="accounts" && role==="SUPER_ADMIN") renderAdminAccounts(host);
+    if (state.activePage==="organization" && role==="SUPER_ADMIN") renderAdminOrganization(host);\n    if (state.activePage==="accounts" && role==="SUPER_ADMIN") renderAdminAccounts(host);
     if (state.activePage==="tenants" && role==="SUPER_ADMIN") renderAdminTenants(host);
     if (state.activePage==="members" && role==="CLASS_ADMIN") renderMembershipRequests(host);
     if (state.activePage==="directory" && role==="CLASS_ADMIN") renderTenantDirectory(host);
@@ -657,6 +657,63 @@ const DigiClassApi = {
         form.reset();window.alert("Data "+definitions[selector.value].label.toLowerCase()+" berhasil disimpan.");loadRows();
       }).catch(function(err){window.alert("Data belum berhasil disimpan: "+err.message);}).finally(function(){submit.disabled=false;});
     });
+  }
+
+  function renderAdminOrganization(host) {
+    const institutionId=selectedInstitution();
+    if(!institutionId){host.appendChild(makeCard("Struktur organisasi",makeEmpty("Scope institusi Admin Utama tidak ditemukan.")));return;}
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Tambah struktur organisasi";
+    const form=document.createElement("form");form.className="credential-form";
+    const type=document.createElement("select");
+    [["faculty","Fakultas"],["department","Jurusan"],["program_study","Program Studi"]].forEach(function(item){
+      const option=document.createElement("option");option.value=item[0];option.textContent=item[1];type.appendChild(option);
+    });
+    const parentLabel=document.createElement("label");parentLabel.textContent="Unit induk";
+    const parent=document.createElement("select");parent.required=true;
+    const code=document.createElement("input");code.placeholder="Kode unit";code.required=true;code.maxLength=30;
+    const name=document.createElement("input");name.placeholder="Nama resmi";name.required=true;name.maxLength=160;
+    const description=document.createElement("textarea");description.placeholder="Keterangan (opsional)";description.maxLength=500;
+    const submit=document.createElement("button");submit.type="submit";submit.className="primary-button";submit.textContent="Simpan unit";
+    form.append(type,parentLabel,parent,code,name,description,submit);
+    card.append(heading,form);host.appendChild(card);
+    function loadParent(){
+      const parentType=type.value==="department"?"faculty":type.value==="program_study"?"department":"";
+      parentLabel.hidden=!parentType;parent.hidden=!parentType;parent.required=!!parentType;
+      if(!parentType){parent.replaceChildren();return;}
+      parent.replaceChildren();const loading=document.createElement("option");loading.value="";loading.textContent="Memuat unit induk…";parent.appendChild(loading);
+      api("organization.list",{institutionId:institutionId,unitType:parentType}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"ORGANIZATION_LIST_FAILED");
+        parent.replaceChildren();const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Pilih "+(parentType==="faculty"?"Fakultas":"Jurusan");parent.appendChild(placeholder);
+        (r.data||[]).filter(function(row){return row.status==="active";}).forEach(function(row){
+          const option=document.createElement("option");option.value=row.unitId;option.textContent=row.unitName+" ("+row.unitCode+")";parent.appendChild(option);
+        });
+      }).catch(function(err){parent.replaceChildren();const option=document.createElement("option");option.value="";option.textContent="Gagal memuat unit induk";parent.appendChild(option);window.alert("Unit induk tidak dapat dimuat: "+err.message);});
+    }
+    type.addEventListener("change",loadParent);loadParent();
+    form.addEventListener("submit",function(event){
+      event.preventDefault();submit.disabled=true;
+      api("organization.create",{institutionId:institutionId,unitType:type.value,parentUnitId:parent.value,unitCode:code.value,unitName:name.value,description:description.value}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"ORGANIZATION_CREATE_FAILED");
+        window.alert("Unit organisasi berhasil disimpan.");renderPage();
+      }).catch(function(err){submit.disabled=false;window.alert("Unit belum berhasil disimpan: "+err.message);});
+    });
+    const listCard=document.createElement("section");listCard.className="content-card";
+    const listTitle=document.createElement("h2");listTitle.textContent="Daftar unit organisasi";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat struktur organisasi…"));
+    listCard.append(listTitle,list);host.appendChild(listCard);
+    api("organization.list",{institutionId:institutionId}).then(function(r){
+      if(!r||!r.success)throw new Error(r&&r.error||"ORGANIZATION_LIST_FAILED");
+      const rows=Array.isArray(r.data)?r.data:[];const byId={};rows.forEach(function(row){byId[row.unitId]=row;});
+      list.replaceChildren();
+      if(!rows.length){list.appendChild(makeEmpty("Belum ada Fakultas, Jurusan, atau Program Studi."));return;}
+      rows.sort(function(a,b){return String(a.unitType).localeCompare(String(b.unitType))||String(a.unitName).localeCompare(String(b.unitName));});
+      rows.forEach(function(row){
+        const parentUnit=byId[row.parentUnitId];const label=row.unitType==="faculty"?"Fakultas":row.unitType==="department"?"Jurusan":"Program Studi";
+        const subtitle=label+" • "+row.unitCode+" • "+(parentUnit?parentUnit.unitName:"Unit institusi")+" • "+row.status;
+        list.appendChild(makeItem(row.unitName,subtitle));
+      });
+    }).catch(function(err){list.replaceChildren(makeEmpty("Struktur organisasi tidak dapat dimuat: "+err.message));});
   }
 
   function renderAdminAccounts(host) {
