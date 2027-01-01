@@ -946,12 +946,12 @@ const DigiClassApi = {
       if(!r||!r.success)throw new Error(r&&r.error||"TENANT_REQUEST_LIST_FAILED");
       const rows=Array.isArray(r.data)?r.data:[].filter(function(x){return x.status==="pending";});
       requestList.replaceChildren();
-      const actionable=rows.filter(function(x){return x.status==="pending"||(x.status==="approved"&&(x.tenantStatus!=="active"||x.requestedBy));});
+      const actionable=rows.filter(function(x){return x.status==="pending"||(x.status==="approved"&&(x.tenantStatus!=="active"||(x.requestedBy&&!x.adminAssigned)));});
       if(!actionable.length)requestList.appendChild(makeEmpty("Tidak ada permohonan tenant yang menunggu peninjauan atau provisioning."));
       actionable.forEach(function(row){
         const item=document.createElement("section");item.className="data-item";
         const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
-        title.textContent=row.tenantName||row.tenantCode;meta.textContent="Kode: "+row.tenantCode+" • Status: "+row.status+" • Admin Kelas: "+(row.requestedByName||"Belum ditetapkan")+" • Alasan: "+(row.reason||"Tidak dicantumkan");
+        title.textContent=row.tenantName||row.tenantCode;meta.textContent="Kode: "+row.tenantCode+" • Status: "+row.status+" • Admin Kelas: "+(row.adminAssigned?"Sudah ditetapkan":(row.requestedByName||"Belum ditetapkan"))+" • Alasan: "+(row.reason||"Tidak dicantumkan");
         info.append(title,meta);item.appendChild(info);
         const actions=document.createElement("div");actions.className="item-actions";
         if(row.status==="pending"){
