@@ -47,6 +47,12 @@ function createLecturerAffiliation_(input, actor) {
     affiliation_type:type,status:"active",valid_from:dates.from,valid_until:dates.until,
     assigned_by:actor.userId,created_at:now,updated_at:now
   };
+  const roleAssignment=assignUserRole_({
+    institutionId:institutionId,userId:userId,roleCode:"LECTURER",
+    scopeType:"program_study",scopeId:programStudyId,
+    validFrom:dates.from,validUntil:dates.until,
+    reason:"Penugasan Dosen pada Program Studi"
+  },actor);
   const inserted=mainRepositoryInsertBatchIfUnique_("LecturerAffiliations",{
     user_id:userId,institution_id:institutionId,organizational_unit_id:programStudyId,
     affiliation_type:type,status:"active"
@@ -57,7 +63,7 @@ function createLecturerAffiliation_(input, actor) {
     targetType:"lecturer_affiliation",targetId:record.affiliation_id,outcome:"success",
     detail:{userId:userId,programStudyId:programStudyId,affiliationType:type}
   });
-  return {affiliationId:record.affiliation_id,status:"active"};
+  return {affiliationId:record.affiliation_id,status:"active",roleAssignmentId:roleAssignment.assignmentId};
 }
 
 function updateLecturerAffiliation_(input, actor) {
