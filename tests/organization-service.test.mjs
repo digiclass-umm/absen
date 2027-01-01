@@ -62,8 +62,8 @@ test("program study must reference a department in the same institution",()=>{
 });
 
 test("organization unit codes are unique within institution",()=>{
-  const faculty=create("faculty","FBD","","Fakultas");
-  assert.throws(()=>create("faculty","FBD","","Fakultas Duplikat"),/ORGANIZATION_UNIT_CODE_EXISTS/);
+  const faculty=create("faculty","FBD2","","Fakultas");
+  assert.throws(()=>create("faculty","FBD2","","Fakultas Duplikat"),/ORGANIZATION_UNIT_CODE_EXISTS/);
   assert.ok(faculty.unitId);
 });
 
