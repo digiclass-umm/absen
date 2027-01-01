@@ -9,6 +9,8 @@ function registerClassAdminAndRequestTenant_(input, actor) {
   if(!unit||unit.institution_id!==institutionId||unit.unit_type!=="program_study"||unit.status!=="active")throw new Error("PROGRAM_STUDY_NOT_AVAILABLE");
   const tenantCode=cleanText_(input.tenantCode,2,30).toUpperCase().replace(/\s+/g,"-");
   const tenantName=cleanText_(input.tenantName,2,160);
+  if(mainRepositoryList_("TenantRequests",{institution_id:institutionId,requested_tenant_code:tenantCode},1).length ||
+     mainRepositoryList_("TenantDirectory",{institution_id:institutionId,tenant_code:tenantCode},1).length)throw new Error("TENANT_CODE_ALREADY_EXISTS");
   const account=createManagedAccount_({
     institutionId:institutionId,fullName:input.fullName,preferredName:input.preferredName,
     identifier:input.username,identifierType:"USERNAME"
