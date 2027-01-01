@@ -32,7 +32,8 @@ const DigiClassApi = {
   const PAGE_COPY = {
     home:["RINGKASAN","Beranda","Ringkasan aktivitas dan informasi akademik."],
     notifications:["INFORMASI","Notifikasi","Pemberitahuan akademik dan aktivitas pembelajaran."],
-    organization:["ADMINISTRASI","Struktur organisasi","Kelola Fakultas, Jurusan, dan Program Studi."],\n    accounts:["ADMINISTRASI","Manajemen akun","Pengelolaan akun dan kewenangan pengguna."],
+    organization:["ADMINISTRASI","Struktur organisasi","Kelola Fakultas, Jurusan, dan Program Studi."],
+    accounts:["ADMINISTRASI","Manajemen akun","Pengelolaan akun dan kewenangan pengguna."],
     tenants:["ADMINISTRASI","Data kelas","Ruang kelas digital dan status tenant."],
     members:["KEANGGOTAAN","Persetujuan mahasiswa","Tinjau permohonan keanggotaan mahasiswa."],
     directory:["DIREKTORI","Direktori mahasiswa & dosen","Cari dan tinjau data anggota aktif ruang kelas."],
@@ -280,7 +281,8 @@ const DigiClassApi = {
       renderRoleOverview(role,host);
     }
     if (state.activePage==="notifications") renderNotifications(host);
-    if (state.activePage==="organization" && role==="SUPER_ADMIN") renderAdminOrganization(host);\n    if (state.activePage==="accounts" && role==="SUPER_ADMIN") renderAdminAccounts(host);
+    if (state.activePage==="organization" && role==="SUPER_ADMIN") renderAdminOrganization(host);
+    if (state.activePage==="accounts" && role==="SUPER_ADMIN") renderAdminAccounts(host);
     if (state.activePage==="tenants" && role==="SUPER_ADMIN") renderAdminTenants(host);
     if (state.activePage==="members" && role==="CLASS_ADMIN") renderMembershipRequests(host);
     if (state.activePage==="directory" && role==="CLASS_ADMIN") renderTenantDirectory(host);
