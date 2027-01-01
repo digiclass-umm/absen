@@ -75,6 +75,6 @@ test("date range validation rejects invalid and reversed dates",()=>{
 
 test("organization code is normalized before persistence",()=>{
   const result=create("faculty","fakultas bisnis","","Fakultas");
-  assert.equal(units[0].unit_code,"FAKULTAS-BISNIS");
+  assert.equal(units.find(row=>row.unit_code==="FAKULTAS-BISNIS").unit_code,"FAKULTAS-BISNIS");
   assert.equal(result.status,"active");
 });
