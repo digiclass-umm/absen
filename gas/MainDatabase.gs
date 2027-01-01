@@ -502,19 +502,26 @@ function ensureSchemaSheets_(spreadsheet, schema) {
  */
 function validateSchemaSheets_(spreadsheet, schema) {
   const errors = [];
+  const preservedLegacyNames = [
+    "Institusi", "Jurusan", "DosenUtama", "PenggunaUtama",
+    "RegistrasiKelas", "DirektoriDatabase", "PengaturanUtama", "LogUtama"
+  ];
   const expectedNames = schema.map(function(def) { return def.name; });
   const actualNames = spreadsheet.getSheets().map(function(sheet) { return sheet.getName(); });
+  const preservedLegacySheets = actualNames.filter(function(name) {
+    return preservedLegacyNames.indexOf(name) >= 0;
+  });
+
   if (new Set(expectedNames).size !== expectedNames.length) {
     errors.push("Definisi skema memiliki nama sheet duplikat.");
-  }
-  if (actualNames.length !== expectedNames.length) {
-    errors.push("Jumlah sheet aktual " + actualNames.length + ", seharusnya " + expectedNames.length + ".");
   }
   expectedNames.forEach(function(name) {
     if (actualNames.indexOf(name) < 0) errors.push("Sheet tidak ditemukan: " + name);
   });
   actualNames.forEach(function(name) {
-    if (expectedNames.indexOf(name) < 0) errors.push("Sheet di luar skema: " + name);
+    if (expectedNames.indexOf(name) < 0 && preservedLegacyNames.indexOf(name) < 0) {
+      errors.push("Sheet di luar skema dan daftar arsip: " + name);
+    }
   });
   schema.forEach(function(def) {
     const sheet = spreadsheet.getSheetByName(def.name);
@@ -532,10 +539,15 @@ function validateSchemaSheets_(spreadsheet, schema) {
       errors.push("Urutan/nama header tidak sesuai: " + def.name);
     }
   });
-  return {valid:errors.length === 0, sheetCount:actualNames.length, errors:errors};
+  return {
+    valid: errors.length === 0,
+    sheetCount: expectedNames.length,
+    totalSheetCount: actualNames.length,
+    preservedLegacySheets: preservedLegacySheets,
+    errors: errors
+  };
 }
 
-/** Read-only manual check; it never creates or changes a Spreadsheet. */
 function validateMainDatabaseSchema_() {
   const spreadsheet = getMainDatabase_();
   return validateSchemaSheets_(spreadsheet, MAIN_DATABASE_SCHEMA);
