@@ -114,7 +114,7 @@ Tujuan: struktur hierarkis institusi, misalnya fakultas, jurusan/program studi, 
 | unit_id | ID | Ya | Primary key |
 | institution_id | ID | Ya | FK Institutions |
 | parent_unit_id | ID | Tidak | FK OrganizationalUnits; null untuk akar |
-| unit_type | ENUM | Ya | faculty, department, bureau, other |
+| unit_type | ENUM | Ya | faculty, department, program_study, bureau, other |
 | unit_code | TEXT | Ya | Unik dalam institusi |
 | unit_name | TEXT | Ya | Nama resmi |
 | description | TEXT | Tidak | Keterangan |
@@ -130,7 +130,7 @@ Kendala:
 - Kombinasi institution_id + unit_code unik.
 - parent_unit_id harus berada pada institution_id yang sama.
 - Tidak boleh membuat siklus hierarki.
-- unit_type department dapat memiliki parent faculty; aturan jenis parent divalidasi backend.
+- unit_type department dapat memiliki parent faculty; unit_type program_study wajib memiliki parent department pada institusi yang sama. Aturan jenis parent divalidasi backend.
 - Perubahan struktur organisasi harus diaudit.
 
 ## 4.3 Users
