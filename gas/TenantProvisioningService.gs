@@ -239,6 +239,8 @@ function listManagedTenants_(institutionId, actor) {
 /** List institution-scoped tenant requests for Admin Utama review. */
 function listTenantRequests_(institutionId, actor) {
   requireActorPermission_(actor, "class.provision", "institution", institutionId);
+  const users=mainRepositoryList_("Users",{},5000);
+  const userById={};users.forEach(function(user){userById[String(user.user_id)]=user;});
   const tenants=mainRepositoryList_("TenantDirectory",{institution_id:institutionId},1000);
   const tenantByRequest={};tenants.forEach(function(tenant){tenantByRequest[String(tenant.request_id)]=tenant;});
   return mainRepositoryList_("TenantRequests", {institution_id:institutionId}, 1000)
@@ -250,6 +252,7 @@ function listTenantRequests_(institutionId, actor) {
         tenantName:row.requested_tenant_name,
         organizationalUnitId:row.organizational_unit_id,
         requestedBy:row.requested_by,
+        requestedByName:(userById[String(row.requested_by)]||{}).full_name||"",
         reason:row.request_reason || "",
         status:row.request_status,
         createdAt:row.created_at,
