@@ -9,7 +9,7 @@ const audit = [];
 let idCounter = 0;
 const sandbox = {
   String, Date, isNaN, Object,
-  Utilities: { uuid: () => "unit-" + (++idCounter) },
+  Utilities: { getUuid: () => "unit-" + (++idCounter) },
   cleanText_(value,min,max) {
     const valueText=String(value||"").trim();
     if(valueText.length<min||valueText.length>max)throw new Error("VALIDATION_TEXT");
