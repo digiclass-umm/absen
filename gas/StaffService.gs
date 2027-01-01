@@ -14,7 +14,7 @@ function createStaffIdentity_(input, actor) {
   }
   if (input.nidn) {
     const nidn = String(input.nidn).trim();
-    if (!/^\\d{10}$/.test(nidn)) throw new Error("STAFF_NIDN_INVALID");
+    if (!/^\d{10}$/.test(nidn)) throw new Error("STAFF_NIDN_INVALID");
     const existingNidn = mainRepositoryList_("UserIdentifiers",{institution_id:institutionId,identifier_type:"NIDN",normalized_value:normalizeLoginIdentifier_(nidn),status:"active"},1);
     if (existingNidn.length) throw new Error("IDENTIFIER_ALREADY_EXISTS");
   }
@@ -57,7 +57,7 @@ function addStaffIdentifier_(input, actor) {
   const type = String(input.identifierType||"").toUpperCase();
   if (["NIDN","EMAIL"].indexOf(type)<0) throw new Error("STAFF_IDENTIFIER_TYPE_INVALID");
   const value = cleanText_(input.identifier, 5, 160);
-  if (type === "NIDN" && !/^\\d{10}$/.test(value)) throw new Error("STAFF_NIDN_INVALID");
+  if (type === "NIDN" && !/^\d{10}$/.test(value)) throw new Error("STAFF_NIDN_INVALID");
   const normalized = normalizeLoginIdentifier_(value);
   const user = mainRepositoryFind_("Users","user_id",userId);
   if (!user) throw new Error("USER_NOT_FOUND");
