@@ -241,6 +241,7 @@ function listTenantRequests_(institutionId, actor) {
   requireActorPermission_(actor, "class.provision", "institution", institutionId);
   const users=mainRepositoryList_("Users",{},5000);
   const userById={};users.forEach(function(user){userById[String(user.user_id)]=user;});
+  const roleAssignments=mainRepositoryList_("RoleAssignments",{institution_id:institutionId,role_code:"CLASS_ADMIN",assignment_status:"active"},5000);
   const tenants=mainRepositoryList_("TenantDirectory",{institution_id:institutionId},1000);
   const tenantByRequest={};tenants.forEach(function(tenant){tenantByRequest[String(tenant.request_id)]=tenant;});
   return mainRepositoryList_("TenantRequests", {institution_id:institutionId}, 1000)
@@ -254,6 +255,7 @@ function listTenantRequests_(institutionId, actor) {
         organizationalUnitId:row.organizational_unit_id,
         requestedBy:row.requested_by,
         requestedByName:(userById[String(row.requested_by)]||{}).full_name||"",
+        adminAssigned:roleAssignments.some(function(a){return String(a.user_id)===String(row.requested_by)&&String(a.scope_id)===String(tenant&&tenant.tenant_id||"");}),
         reason:row.request_reason || "",
         status:row.request_status,
         createdAt:row.created_at,
