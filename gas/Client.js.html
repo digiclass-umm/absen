@@ -789,7 +789,7 @@ const DigiClassApi = {
     Promise.all([api("staff.list",{institutionId:institutionId}),api("organization.list",{institutionId:institutionId,unitType:"program_study"})]).then(function(results){
       if(!results[0].success||!results[1].success)throw new Error(results[0].error||results[1].error||"DIRECTORY_LOAD_FAILED");
       lecturer.replaceChildren();const lp=document.createElement("option");lp.value="";lp.textContent="Pilih Dosen";lecturer.appendChild(lp);
-      (results[0].data||[]).filter(function(x){return x.username&&!(x.roles||[]).some(function(role){return role.roleCode==="DEAN"||role.roleCode==="RECTORATE"||role.roleCode==="CLASS_ADMIN";});}).forEach(function(x){
+      (results[0].data||[]).filter(function(x){return x.username&&!(x.roles||[]).some(function(role){return role.roleCode==="DEAN"||role.roleCode==="RECTORATE"||role.roleCode==="CLASS_ADMIN"||role.roleCode==="STUDENT"||role.roleCode==="SUPER_ADMIN";})&&!x.pendingClassAdmin;}).forEach(function(x){
         const o=document.createElement("option");o.value=x.userId;o.textContent=x.fullName+" — "+x.username;lecturer.appendChild(o);
       });
       program.replaceChildren();const pp=document.createElement("option");pp.value="";pp.textContent="Pilih Program Studi";program.appendChild(pp);
