@@ -248,6 +248,7 @@ function listTenantRequests_(institutionId, actor) {
       const tenant=tenantByRequest[String(row.request_id)]||null;
       return {
         requestId:row.request_id,
+        tenantId:tenant?tenant.tenant_id:"",
         tenantCode:row.requested_tenant_code,
         tenantName:row.requested_tenant_name,
         organizationalUnitId:row.organizational_unit_id,
