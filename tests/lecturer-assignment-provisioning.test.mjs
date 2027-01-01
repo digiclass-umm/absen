@@ -8,7 +8,7 @@ const router = readFileSync(new URL("../gas/Router.gs", import.meta.url), "utf8"
 const client = readFileSync(new URL("../gas/Client.js.html", import.meta.url), "utf8");
 
 test("assigning a lecturer role ensures a retry-safe tenant lecturer record and affiliation", () => {
-  assert.match(accounts, /if\(roleCode==="LECTURER"\) ensureLecturerTenantRecord_\(scopeId,input\.userId,actor\)/);
+  assert.match(accounts, /if\(roleCode==="LECTURER" && scopeType==="tenant"\) ensureLecturerTenantRecord_\(scopeId,input\.userId,actor\)/);
   const helper = accounts.slice(accounts.indexOf("function ensureLecturerTenantRecord_"), accounts.indexOf("function resolveRoleAssignmentScope_"));
   assert.match(helper, /repositoryFindOne_\(lecturers,"user_id",userId\)/);
   assert.match(helper, /mainRepositoryInsertBatchIfUnique_\("LecturerAffiliations"/);
