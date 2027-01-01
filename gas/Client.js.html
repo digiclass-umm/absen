@@ -946,12 +946,12 @@ const DigiClassApi = {
       if(!r||!r.success)throw new Error(r&&r.error||"TENANT_REQUEST_LIST_FAILED");
       const rows=Array.isArray(r.data)?r.data:[].filter(function(x){return x.status==="pending";});
       requestList.replaceChildren();
-      const actionable=rows.filter(function(x){return x.status==="pending"||(x.status==="approved"&&x.tenantStatus!=="active");});
+      const actionable=rows.filter(function(x){return x.status==="pending"||(x.status==="approved"&&(x.tenantStatus!=="active"||x.requestedBy));});
       if(!actionable.length)requestList.appendChild(makeEmpty("Tidak ada permohonan tenant yang menunggu peninjauan atau provisioning."));
       actionable.forEach(function(row){
         const item=document.createElement("section");item.className="data-item";
         const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
-        title.textContent=row.tenantName||row.tenantCode;meta.textContent="Kode: "+row.tenantCode+" • Status: "+row.status+" • Alasan: "+(row.reason||"Tidak dicantumkan");
+        title.textContent=row.tenantName||row.tenantCode;meta.textContent="Kode: "+row.tenantCode+" • Status: "+row.status+" • Admin Kelas: "+(row.requestedByName||"Belum ditetapkan")+" • Alasan: "+(row.reason||"Tidak dicantumkan");
         info.append(title,meta);item.appendChild(info);
         const actions=document.createElement("div");actions.className="item-actions";
         if(row.status==="pending"){
@@ -967,6 +967,15 @@ const DigiClassApi = {
             }).catch(function(err){provision.disabled=false;provision.textContent="Coba provisioning lagi";window.alert("Provisioning belum berhasil: "+err.message);});
           },"primary-button");
           actions.appendChild(provision);
+        } else if(row.status==="approved"&&row.tenantStatus==="active"&&row.requestedBy) {
+          const assign=actionButton("Tetapkan Admin Kelas",function(){
+            assign.disabled=true;
+            api("tenant.assignAdmin",{institutionId:institutionId,tenantId:row.tenantId,userId:row.requestedBy}).then(function(result){
+              if(!result||!result.success)throw new Error(result&&result.error||"CLASS_ADMIN_ASSIGNMENT_FAILED");
+              window.alert("Admin Kelas berhasil ditetapkan pada Database Kelas.");renderPage();
+            }).catch(function(err){assign.disabled=false;window.alert("Penetapan Admin Kelas gagal: "+err.message);});
+          },"primary-button");
+          actions.appendChild(assign);
         }
         if(actions.childNodes.length)item.appendChild(actions);
         requestList.appendChild(item);
