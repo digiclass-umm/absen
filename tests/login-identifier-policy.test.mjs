@@ -46,7 +46,7 @@ test("six role paths accept only their established identifier types", () => {
   const accepted = {
     SUPER_ADMIN: ["USERNAME"],
     CLASS_ADMIN: ["USERNAME"],
-    LECTURER: ["NIDN"],
+    LECTURER: ["NIDN", "USERNAME"],
     STUDENT: ["NIM", "EMAIL"],
     DEAN: ["USERNAME"],
     RECTORATE: ["USERNAME"]
@@ -54,7 +54,7 @@ test("six role paths accept only their established identifier types", () => {
   for (const [role, types] of Object.entries(accepted)) {
     for (const type of types) assert.equal(sandbox.isLoginIdentifierTypeAllowedForRole_(role, type), true);
   }
-  assert.equal(sandbox.isLoginIdentifierTypeAllowedForRole_("LECTURER", "USERNAME"), false);
+  assert.equal(sandbox.isLoginIdentifierTypeAllowedForRole_("LECTURER", "USERNAME"), true);
   assert.equal(sandbox.isLoginIdentifierTypeAllowedForRole_("STUDENT", "USERNAME"), false);
   assert.equal(sandbox.isLoginIdentifierTypeAllowedForRole_("CLASS_ADMIN", "NIDN"), false);
   assert.equal(sandbox.isLoginIdentifierTypeAllowedForRole_("UNKNOWN", "USERNAME"), false);
@@ -69,13 +69,13 @@ test("login identity resolution requires matching identifier type and active rol
   assert.equal(sandbox.resolveLoginIdentityForRole_("sample-id", "CLASS_ADMIN"), null);
 });
 
-test("student can resolve by NIM or email but lecturer cannot use username", () => {
+test("student can resolve by NIM or email and lecturer can use username when NIDN is absent", () => {
   fixture("STUDENT", "NIM");
   assert.ok(sandbox.resolveLoginIdentityForRole_("sample-id", "STUDENT"));
   fixture("STUDENT", "EMAIL");
   assert.ok(sandbox.resolveLoginIdentityForRole_("sample-id", "STUDENT"));
   fixture("LECTURER", "USERNAME");
-  assert.equal(sandbox.resolveLoginIdentityForRole_("sample-id", "LECTURER"), null);
+  assert.ok(sandbox.resolveLoginIdentityForRole_("sample-id", "LECTURER"));
 });
 
 test("expired, future, or duplicate active role assignments do not resolve as login scope", () => {
