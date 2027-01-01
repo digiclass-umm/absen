@@ -229,7 +229,7 @@ function resolveRoleAssignmentScope_(scopeType, scopeId) {
     if (!institution || institution.status !== "active") throw new Error("ROLE_SCOPE_NOT_AVAILABLE");
     return { institution_id: institution.institution_id };
   }
-  if (scopeType === "faculty" || scopeType === "department") {
+  if (scopeType === "faculty" || scopeType === "department" || scopeType === "program_study") {
     const unit = mainRepositoryFind_("OrganizationalUnits", "unit_id", scopeId);
     if (!unit || unit.status !== "active" || unit.unit_type !== scopeType) {
       throw new Error("ROLE_SCOPE_NOT_AVAILABLE");
