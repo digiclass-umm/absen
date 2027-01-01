@@ -89,7 +89,7 @@ function updateLecturerAffiliation_(input, actor) {
 function validateLecturerAffiliationDates_(fromValue,untilValue) {
   const from=String(fromValue||"").trim();
   const until=String(untilValue||"").trim();
-  const pattern=/^\\d{4}-\\d{2}-\\d{2}$/;
+  const pattern=/^\d{4}-\d{2}-\d{2}$/;
   if(!pattern.test(from)||(until&&!pattern.test(until))||
      isNaN(Date.parse(from+"T00:00:00Z"))||(until&&isNaN(Date.parse(until+"T00:00:00Z")))||
      (until&&until<from))throw new Error("LECTURER_AFFILIATION_DATE_INVALID");
