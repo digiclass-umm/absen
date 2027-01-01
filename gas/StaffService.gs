@@ -5,6 +5,19 @@ function createStaffIdentity_(input, actor) {
   requireActorPermission_(actor,"account.create","institution",institutionId);
   const category = String(input.staffType||"").toUpperCase();
   if (["LECTURER","DEAN","RECTORATE"].indexOf(category)<0) throw new Error("STAFF_TYPE_INVALID");
+  if (category === "DEAN") {
+    const faculty = mainRepositoryFind_("OrganizationalUnits","unit_id",input.facultyId);
+    if (!faculty || faculty.institution_id !== institutionId || faculty.unit_type !== "faculty" || faculty.status !== "active") {
+      throw new Error("ORGANIZATION_PARENT_INVALID");
+    }
+    resolveRoleAssignmentScope_("faculty",input.facultyId);
+  }
+  if (input.nidn) {
+    const nidn = String(input.nidn).trim();
+    if (!/^\\d{10}$/.test(nidn)) throw new Error("STAFF_NIDN_INVALID");
+    const existingNidn = mainRepositoryList_("UserIdentifiers",{institution_id:institutionId,identifier_type:"NIDN",normalized_value:normalizeLoginIdentifier_(nidn),status:"active"},1);
+    if (existingNidn.length) throw new Error("IDENTIFIER_ALREADY_EXISTS");
+  }
   const username = cleanText_(input.username,3,60);
   const created = createManagedAccount_({
     institutionId:institutionId,
@@ -43,7 +56,8 @@ function addStaffIdentifier_(input, actor) {
   requireActorPermission_(actor,"account.update","institution",institutionId);
   const type = String(input.identifierType||"").toUpperCase();
   if (["NIDN","EMAIL"].indexOf(type)<0) throw new Error("STAFF_IDENTIFIER_TYPE_INVALID");
-  const value = cleanText_(input.identifier, type==="NIDN"?5:5, 160);
+  const value = cleanText_(input.identifier, 5, 160);
+  if (type === "NIDN" && !/^\\d{10}$/.test(value)) throw new Error("STAFF_NIDN_INVALID");
   const normalized = normalizeLoginIdentifier_(value);
   const user = mainRepositoryFind_("Users","user_id",userId);
   if (!user) throw new Error("USER_NOT_FOUND");
