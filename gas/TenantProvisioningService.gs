@@ -210,10 +210,12 @@ function updateObjectRow_(sheet, rowNumber, patch) {
 }
 
 /** Authenticated route adapter: derives institution scope from the approved request, never from the browser. */
-function provisionTenantForUser_(requestId,userId) {
+function provisionTenantForUser_(requestId,actor) {
   const request=mainRepositoryFind_("TenantRequests","request_id",requestId);
   if(!request) throw new Error("TENANT_REQUEST_NOT_FOUND");
-  const actorContext=createAuthorizedActorContext_(userId,TENANT_PROVISIONING_PERMISSION,"institution",request.institution_id);
+  const userId=actor&&(actor.userId||actor.user_id);
+  if(!userId||!actor.assignmentId)throw new Error("AUTH_ROLE_ASSIGNMENT_REQUIRED");
+  const actorContext=createAuthorizedActorContext_(userId,TENANT_PROVISIONING_PERMISSION,"institution",request.institution_id,actor.assignmentId);
   return provisionApprovedTenant_(requestId,actorContext);
 }
 
@@ -237,6 +239,9 @@ function listManagedTenants_(institutionId, actor) {
 /** List institution-scoped tenant requests for Admin Utama review. */
 function listTenantRequests_(institutionId, actor) {
   requireActorPermission_(actor, "class.provision", "institution", institutionId);
+  const users=mainRepositoryList_("Users",{},5000);
+  const userById={};users.forEach(function(user){userById[String(user.user_id)]=user;});
+  const roleAssignments=mainRepositoryList_("RoleAssignments",{institution_id:institutionId,role_code:"CLASS_ADMIN",assignment_status:"active"},5000);
   const tenants=mainRepositoryList_("TenantDirectory",{institution_id:institutionId},1000);
   const tenantByRequest={};tenants.forEach(function(tenant){tenantByRequest[String(tenant.request_id)]=tenant;});
   return mainRepositoryList_("TenantRequests", {institution_id:institutionId}, 1000)
@@ -244,10 +249,13 @@ function listTenantRequests_(institutionId, actor) {
       const tenant=tenantByRequest[String(row.request_id)]||null;
       return {
         requestId:row.request_id,
+        tenantId:tenant?tenant.tenant_id:"",
         tenantCode:row.requested_tenant_code,
         tenantName:row.requested_tenant_name,
         organizationalUnitId:row.organizational_unit_id,
         requestedBy:row.requested_by,
+        requestedByName:(userById[String(row.requested_by)]||{}).full_name||"",
+        adminAssigned:roleAssignments.some(function(a){return String(a.user_id)===String(row.requested_by)&&String(a.scope_id)===String(tenant&&tenant.tenant_id||"");}),
         reason:row.request_reason || "",
         status:row.request_status,
         createdAt:row.created_at,
@@ -294,7 +302,7 @@ function listAccessibleTenants_(actor) {
   if(!userId)throw new Error("AUTH_REQUIRED");
   const tenants=mainRepositoryList_("TenantDirectory",{tenant_status:"active"},5000);
   return tenants.filter(function(tenant){
-    return authorizeTenantAction_(userId,"course.read",tenant.tenant_id);
+    return !!actor.assignmentId && authorizeTenantAction_(userId,"course.read",tenant.tenant_id,actor.assignmentId);
   }).map(function(tenant){
     return {tenantId:tenant.tenant_id,tenantCode:tenant.tenant_code,tenantName:tenant.tenant_name,
       organizationalUnitId:tenant.organizational_unit_id};

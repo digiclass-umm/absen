@@ -11,42 +11,56 @@
   <main class="app-frame">
     <header class="topbar">
       <a class="brand" href="#" aria-label="DigiClass Beranda">
-        <span class="brand-mark">D</span>
-        <span><strong>DigiClass</strong><small>UMM · Bisnis Digital</small></span>
+        <img class="brand-mark brand-logo" src="https://drive.google.com/thumbnail?sz=w1600&amp;id=1s9t_0gqsEzeQFM3CLnvlO3a_-3JqwuW3" alt="Logo DIGICLASS" width="38" height="38">
+        <span><strong>DIGICLASS</strong><small>Absen Kelas Digital</small></span>
       </a>
       <div class="topbar-right"><span class="connection-dot"></span><span id="connectionLabel">Layanan belum aktif</span></div>
     </header>
 
     <section id="loginView" class="login-layout">
       <div class="welcome-copy">
-        <span class="eyebrow">UNIVERSITAS MUHAMMADIYAH MALUKU</span>
-        <h1>Belajar, mengajar, dan hadir dalam satu ruang digital.</h1>
-        <p>Platform pengelolaan kelas dan presensi digital Jurusan Bisnis Digital.</p>
+        <img class="welcome-banner" src="https://drive.google.com/thumbnail?sz=w1600&amp;id=17tyaijZAf0PsWMw7QRoy8D2l8c1Z1lBV" alt="DIGICLASS — Absen Kelas Digital" loading="eager">
         <div class="welcome-points">
-          <span>Presensi kelas berbasis lokasi</span>
+          <span>Presensi kelas berbasis QR Code</span>
           <span>Materi, tugas, dan evaluasi</span>
           <span>Laporan akademik terintegrasi</span>
         </div>
       </div>
-      <section class="panel login-panel">
-        <div class="panel-heading"><span class="eyebrow">AKSES PENGGUNA</span><h2>Selamat datang</h2><p>Masuk menggunakan identitas akun DigiClass.</p></div>
-        <div id="loginNotice" class="notice notice-warning" role="status">Login sementara dikunci sampai konfigurasi autentikasi dan transport sesi selesai diuji.</div>
-        <form id="loginForm">
-          <label for="identifier">Email, NIM, NIDN, atau username</label>
-          <input id="identifier" name="identifier" autocomplete="username" placeholder="Masukkan identitas akun" disabled>
-          <label for="secret">PIN atau kata sandi</label>
-          <input id="secret" name="secret" type="password" autocomplete="current-password" placeholder="Masukkan PIN atau kata sandi" disabled>
-          <button id="loginButton" class="primary-button" type="submit" disabled>Masuk ke DigiClass</button>
-        </form>
-        <p class="form-footnote">Akses dibuka setelah layanan autentikasi siap. Jangan membagikan PIN kepada siapa pun.</p>
-      </section>
+      <div class="login-column">
+        <section class="panel login-panel">
+          <div class="panel-heading"><span class="eyebrow">PORTAL DIGICLASS</span><h2>Masuk ke DIGICLASS</h2><p>Gunakan identitas akun dan PIN untuk melanjutkan.</p></div>
+          <div id="loginNotice" class="notice notice-warning" role="status">Login sementara dikunci sampai autentikasi, verifikasi peran, dan transport sesi selesai diuji.</div>
+          <form id="loginForm">
+            <input id="selectedRole" name="selectedRole" type="hidden" value="">
+            <label for="identifier">Email, NIM, NIDN, atau username</label>
+            <input id="identifier" name="identifier" autocomplete="username" placeholder="Masukkan identitas akun" disabled>
+            <label for="secret">PIN atau kata sandi</label>
+            <input id="secret" name="secret" type="password" autocomplete="current-password" placeholder="Masukkan PIN atau kata sandi" disabled>
+            <button id="loginButton" class="primary-button" type="submit" disabled>Masuk ke DigiClass</button>
+          </form>
+          <p class="form-footnote">Hak akses tetap ditentukan dan diverifikasi oleh backend. Jangan membagikan PIN kepada siapa pun.</p>
+        </section>
+        <div class="login-spotlight" aria-hidden="true"></div>
+        <section class="role-picker" id="loginRolePicker" aria-label="Pilihan peran">
+          <p class="role-picker-title">Pilih peran satu kali pada gadget ini. Pilihan akan tersimpan di browser.</p>
+          <div class="role-entry-grid" id="loginRoleChoices" aria-label="Pilihan jalur masuk">
+            <button class="role-entry-option" type="button" data-role="SUPER_ADMIN" aria-pressed="false"><span class="role-entry-icon">A1</span><span><strong>Admin Utama</strong><small>Administrasi dan pengawasan sistem</small></span></button>
+            <button class="role-entry-option" type="button" data-role="CLASS_ADMIN" aria-pressed="false"><span class="role-entry-icon">A2</span><span><strong>Admin Kelas</strong><small>Pengelolaan ruang kelas digital</small></span></button>
+            <button class="role-entry-option" type="button" data-role="LECTURER" aria-pressed="false"><span class="role-entry-icon">D</span><span><strong>Dosen</strong><small>Perkuliahan dan presensi QR</small></span></button>
+            <button class="role-entry-option" type="button" data-role="STUDENT" aria-pressed="false"><span class="role-entry-icon">M</span><span><strong>Mahasiswa</strong><small>Jadwal, presensi, dan pembelajaran</small></span></button>
+            <button class="role-entry-option" type="button" data-role="DEAN" aria-pressed="false"><span class="role-entry-icon">DK</span><span><strong>Dekan</strong><small>Pemantauan akademik tingkat fakultas</small></span></button>
+            <button class="role-entry-option" type="button" data-role="RECTORATE" aria-pressed="false"><span class="role-entry-icon">R</span><span><strong>Rektorat</strong><small>Ringkasan dan laporan institusi</small></span></button>
+          </div>
+          <p class="role-entry-hint" id="selectedRoleHint" aria-live="polite">Pilih salah satu jalur untuk melanjutkan.</p>
+          <div class="role-saved-summary" id="savedRoleSummary" hidden><span id="savedRoleText"></span><button class="change-role-button" id="changeLoginRole" type="button">Ganti peran</button></div>
+        </section>
+      </div>
     </section>
 
     <section id="appView" class="app-layout" hidden>
       <aside class="sidebar">
-        <div class="user-summary"><div id="avatar" class="avatar">D</div><div><strong id="userName">Pengguna DigiClass</strong><small id="userRole">Memuat peran...</small></div></div>
+        <div class="user-summary"><div id="avatar" class="avatar">D</div><div class="user-identity"><strong id="userName">Pengguna DigiClass</strong><small id="userRole">Memuat peran...</small></div><button id="logoutButton" class="logout-button" type="button" aria-label="Keluar dari DIGICLASS">Logout</button></div>
         <nav id="mainNav" class="main-nav" aria-label="Navigasi utama"></nav>
-        <button id="logoutButton" class="logout-button" type="button">Keluar</button>
       </aside>
       <section class="workspace">
         <div class="page-heading"><div><span id="pageEyebrow" class="eyebrow">RUANG KERJA</span><h1 id="pageTitle">Beranda</h1><p id="pageDescription">Ringkasan aktivitas DigiClass.</p></div><span id="scopeLabel" class="scope-pill">Memuat ruang lingkup</span></div>
@@ -54,7 +68,7 @@
         <div id="dashboardContent" class="dashboard-content"><div class="loading-card">Menyiapkan ruang kerja...</div></div>
       </section>
     </section>
-    <footer class="site-footer">DigiClass UMM · Jurusan Bisnis Digital · Universitas Muhammadiyah Maluku</footer>
+    <footer class="site-footer">Designed by : BiDig App</footer>
   </main>
   <?!= include_("QRCode"); ?>
   <?!= include_("Client.js"); ?>

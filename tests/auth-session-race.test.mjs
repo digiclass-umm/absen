@@ -27,10 +27,12 @@ test("session creation rechecks the verified credential under the write lock", (
   const repository = fs.readFileSync(path.join(gas, "DatabaseMainRepository.gs"), "utf8");
   const recovery = fs.readFileSync(path.join(gas, "AccountManagementService.gs"), "utf8");
   const bootstrap = fs.readFileSync(path.join(gas, "AdminBootstrapService.gs"), "utf8");
-  assert.match(auth, /createAuthSession_\(identity\.user\.user_id, context \|\| \{\}, verification\.credential\)/);
+  assert.match(auth, /function authenticateWithSecret_\(identifier, secret, selectedRole, context\)[\s\S]*?beginLoginPreAuth_\(/);
   assert.match(auth, /credential:\s*credentials\[0\]/);
   assert.match(session, /LockService\.getScriptLock\(\)/);
   assert.match(session, /credentialSnapshotMatches_\(currentCredential, expectedCredential\)/);
+  assert.match(session, /assignment_id:assignment\.assignment_id/);
+  assert.match(session, /function validateAuthSession_\(token\)[\s\S]*?isAssignmentScopeActiveForSession_\(assignment\)/);
   assert.match(session, /repositoryAppend_\(getRequiredSheet_\(getMainDatabase_\(\), "AuthSessions"\)/);
   assert.match(repository, /function mainRepositoryUpdateIfUnchanged_/);
   assert.match(repository, /repositoryWithLock_\(function\(\)/);
@@ -49,7 +51,15 @@ test("session creation rejects a credential rotated after password verification"
     CREDENTIAL_KDF_ALGORITHM_: "PBKDF2-HMAC-SHA256",
     LockService: { getScriptLock() { return { tryLock() { return true; }, releaseLock() {} }; } },
     Utilities: { getUuid() { return "00000000-0000-4000-8000-000000000001"; } },
-    mainRepositoryFind_() { return { user_id: "user-one", account_status: "active" }; },
+    mainRepositoryFind_(sheet) {
+      if (sheet === "Users") return { user_id: "user-one", account_status: "active" };
+      if (sheet === "RoleAssignments") return { assignment_id:"assignment-one", user_id:"user-one",
+        role_code:"STUDENT", scope_type:"tenant", scope_id:"tenant-one",
+        institution_id:"institution-one", assignment_status:"active", updated_at:"2026-12-31T00:00:00.000Z" };
+      return null;
+    },
+    isRoleAssignmentCurrentlyActive_() { return true; },
+    isAssignmentScopeActiveForSession_() { return true; },
     mainRepositoryList_() {
       return [{ credential_id: "cred-one", updated_at: "2026-12-31T00:02:00.000Z",
         verifier: "new-verifier", salt: "new-salt", algorithm: "PBKDF2-HMAC-SHA256",
@@ -72,7 +82,7 @@ test("session creation rejects a credential rotated after password verification"
     pepper_version: "1", credential_status: "active"
   };
   assert.throws(
-    () => context.createAuthSession_("user-one", {}, verifiedSnapshot),
+    () => context.createAuthSession_("user-one", {}, verifiedSnapshot, { assignment_id:"assignment-one" }),
     /AUTH_CREDENTIAL_CHANGED_RETRY/
   );
 });

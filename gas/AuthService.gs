@@ -11,48 +11,52 @@ function normalizeLoginIdentifier_(value) {
 function resolveLoginIdentity_(identifier) {
   const normalized = normalizeLoginIdentifier_(identifier);
   const candidates = mainRepositoryList_("UserIdentifiers", { normalized_value: normalized, is_login_identifier: true, status: "active" }, 2);
-  if (candidates.length !== 1) return null;
+  if (candidates.length !== 1 || !isLoginIdentifierCurrentlyValid_(candidates[0],Date.now())) return null;
   const user = mainRepositoryFind_("Users", "user_id", candidates[0].user_id);
   if (!user || user.account_status !== "active") return null;
   return { user: user, identifier: candidates[0] };
 }
 
-function authenticateWithSecret_(identifier, secret, context) {
-  if (typeof secret !== "string" || !secret || secret.length > 512) {
-    return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
+function isLoginIdentifierCurrentlyValid_(identifier, nowMs) {
+  if (!identifier || identifier.status !== "active" ||
+      String(identifier.is_login_identifier).toLowerCase() !== "true") return false;
+  const type = String(identifier.identifier_type || "").toUpperCase();
+  if (type === "EMAIL" && String(identifier.verification_status || "").toLowerCase() !== "verified") return false;
+  if (identifier.valid_from) {
+    const validFrom = Date.parse(identifier.valid_from);
+    if (!isFinite(validFrom) || nowMs < validFrom) return false;
   }
-  let normalizedIdentifier;
-  try { normalizedIdentifier = normalizeLoginIdentifier_(identifier); }
-  catch (_error) { return { success: false, error: "AUTH_INVALID_CREDENTIALS" }; }
-  if (isAuthIdentifierRateLimited_(normalizedIdentifier)) {
-    return { success: false, error: "AUTH_TEMPORARILY_UNAVAILABLE" };
+  if (identifier.valid_until) {
+    const validUntil = Date.parse(identifier.valid_until);
+    if (!isFinite(validUntil) || nowMs > validUntil) return false;
   }
-  const identity = resolveLoginIdentity_(normalizedIdentifier);
-  if (!identity) {
-    recordAuthRateEvent_(normalizedIdentifier, "failure", "LOGIN_INVALID");
-    return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
-  }
-  const accountSecurity = mainRepositoryFind_("AccountSecurity", "user_id", identity.user.user_id);
-  if (accountSecurity && accountSecurity.locked_until && Date.parse(accountSecurity.locked_until) > Date.now()) {
-    return { success: false, error: "AUTH_TEMPORARILY_UNAVAILABLE" };
-  }
-  const verification = verifyCredentialSecret_(identity.user.user_id, secret);
-  if (!verification || verification.verified !== true) {
-    recordAuthRateEvent_(normalizedIdentifier, "failure", "LOGIN_INVALID");
-    return { success: false, error: "AUTH_INVALID_CREDENTIALS" };
-  }
-  const session = createAuthSession_(identity.user.user_id, context || {}, verification.credential);
-  recordAuthRateEvent_(normalizedIdentifier, "success", "LOGIN_SUCCESS");
-  return {
-    success: true,
-    session: session,
-    profile: {
-      userId: identity.user.user_id,
-      fullName: identity.user.full_name,
-      email: identity.user.primary_email || "",
-      mustChangeAtNextLogin: verification.mustChangeAtNextLogin === true
-    }
-  };
+  return true;
+}
+
+/**
+ * Resolve the requested login path against the actual identifier type and
+ * currently valid role assignments. This does not create a session.
+ */
+function resolveLoginIdentityForRole_(identifier, selectedRole) {
+  const roleCode = String(selectedRole || "").trim().toUpperCase();
+  if (!LOGIN_IDENTIFIER_TYPES_BY_ROLE_[roleCode]) return null;
+  const identity = resolveLoginIdentity_(identifier);
+  if (!identity || !isLoginIdentifierTypeAllowedForRole_(roleCode, identity.identifier.identifier_type)) return null;
+  const assignments = mainRepositoryList_("RoleAssignments", {
+    user_id: identity.user.user_id,
+    role_code: roleCode,
+    assignment_status: "active"
+  }, 5000);
+  const now = Date.now();
+  const activeAssignments = assignments.filter(function(item) {
+    return isRoleAssignmentCurrentlyActive_(item, now);
+  });
+  if (!activeAssignments.length) return null;
+  return { identity: identity, roleCode: roleCode, assignments: activeAssignments };
+}
+
+function authenticateWithSecret_(identifier, secret, selectedRole, context) {
+  return beginLoginPreAuth_(identifier,secret,selectedRole,context || {});
 }
 
 function verifyCredentialSecret_(userId, secret) {

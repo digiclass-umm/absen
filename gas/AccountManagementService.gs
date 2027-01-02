@@ -88,13 +88,14 @@ function assignUserRole_(input, actor) {
 
   const allowedScopes = {
     CLASS_ADMIN: "tenant",
-    LECTURER: "tenant",
+    LECTURER: ["tenant","program_study"],
     STUDENT: "tenant",
     RECTORATE: "institution",
     DEAN: "faculty"
   };
   if (!allowedScopes[roleCode]) throw new Error("ROLE_NOT_ASSIGNABLE");
-  if (allowedScopes[roleCode] !== scopeType) throw new Error("ROLE_SCOPE_MISMATCH");
+  const permittedScopes = Array.isArray(allowedScopes[roleCode]) ? allowedScopes[roleCode] : [allowedScopes[roleCode]];
+  if (permittedScopes.indexOf(scopeType) < 0) throw new Error("ROLE_SCOPE_MISMATCH");
   if (!mainRepositoryFind_("Users", "user_id", input.userId)) throw new Error("USER_NOT_FOUND");
 
   const scope = resolveRoleAssignmentScope_(scopeType, scopeId);
@@ -115,7 +116,7 @@ function assignUserRole_(input, actor) {
   }, 2);
   if (existing.length > 1) throw new Error("DUPLICATE_ROLE_ASSIGNMENT");
   if (existing.length === 1) {
-    if(roleCode==="LECTURER") ensureLecturerTenantRecord_(scopeId,input.userId,actor);
+    if(roleCode==="LECTURER" && scopeType==="tenant") ensureLecturerTenantRecord_(scopeId,input.userId,actor);
     return { assignmentId: existing[0].assignment_id, alreadyAssigned: true };
   }
 
@@ -160,7 +161,7 @@ function assignUserRole_(input, actor) {
     outcome: "success",
     detail: { roleCode: roleCode, scopeType: scopeType, scopeId: scopeId }
   });
-  if(roleCode==="LECTURER") ensureLecturerTenantRecord_(scopeId,input.userId,actor);
+  if(roleCode==="LECTURER" && scopeType==="tenant") ensureLecturerTenantRecord_(scopeId,input.userId,actor);
   return { assignmentId: assignment.assignment_id, alreadyAssigned: false };
 }
 
@@ -228,7 +229,7 @@ function resolveRoleAssignmentScope_(scopeType, scopeId) {
     if (!institution || institution.status !== "active") throw new Error("ROLE_SCOPE_NOT_AVAILABLE");
     return { institution_id: institution.institution_id };
   }
-  if (scopeType === "faculty" || scopeType === "department") {
+  if (scopeType === "faculty" || scopeType === "department" || scopeType === "program_study") {
     const unit = mainRepositoryFind_("OrganizationalUnits", "unit_id", scopeId);
     if (!unit || unit.status !== "active" || unit.unit_type !== scopeType) {
       throw new Error("ROLE_SCOPE_NOT_AVAILABLE");
@@ -281,7 +282,8 @@ function setManagedAccountStatus_(userId, status, actor, institutionId, reason) 
 function requireActorPermission_(actor, permission, scopeType, scopeId) {
   const userId = actor && (actor.userId || actor.user_id);
   if (!userId) throw new Error("AUTH_REQUIRED");
-  if (authorizeAction_(userId, permission, scopeType, scopeId) !== true) throw new Error("ACCESS_DENIED");
+  if (!actor.assignmentId) throw new Error("AUTH_ROLE_ASSIGNMENT_REQUIRED");
+  if (authorizeAction_(userId, permission, scopeType, scopeId, actor.assignmentId) !== true) throw new Error("ACCESS_DENIED");
 }
 
 function cleanText_(value, min, max) {

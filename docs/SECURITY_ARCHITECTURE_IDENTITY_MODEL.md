@@ -211,6 +211,23 @@ Aturan:
 - Jangan pernah mengirim PIN lama atau secret yang dapat dipulihkan.
 - Admin Utama memerlukan prosedur recovery terpisah dan two-person approval bila memungkinkan.
 
+
+## 6.3 Pemilihan jalur peran pada halaman login
+
+Halaman login menampilkan enam jalur masuk: Admin Utama, Admin Kelas, Dosen, Mahasiswa, Dekan, dan Rektorat.
+
+Aturan normatif:
+1. Pengguna memilih jalur peran yang hendak digunakan sebelum mengisi kredensial.
+2. Kode role terpilih dikirim sebagai konteks permintaan login, bukan sebagai bukti kewenangan.
+3. Backend memverifikasi identifier dan secret, status akun, lalu memastikan akun memiliki assignment aktif untuk role yang dipilih.
+4. Jika role yang dipilih tidak dimiliki akun atau assignment tidak aktif/kedaluwarsa, login ditolak secara generik tanpa membuat sesi.
+5. Jika akun memiliki beberapa assignment untuk role tersebut, pengguna memilih scope/tenant yang memang dikembalikan server setelah autentikasi; jangan memilih assignment pertama secara otomatis.
+6. Jika akun memiliki beberapa role, pengguna dapat kembali ke halaman login dan memilih jalur lain. Pemilihan role tidak menambah, mengubah, atau meningkatkan role akun.
+7. Semua endpoint setelah login tetap memeriksa permission dan scope dari sesi server. UI/navigation hanya presentasi, bukan kontrol keamanan.
+8. Login tetap fail-closed sampai KDF GAS runtime, rate limit, autentikasi, role binding, dan transport sesi lulus pengujian integrasi.
+
+Status implementasi antarmuka: enam pilihan jalur telah ditambahkan pada branch fitur. Fungsi autentikasi masih terkunci; belum ada sesi atau akses yang diberikan oleh pemilihan kartu.
+
 ## 7. Model sesi
 
 ### 7.1 Persyaratan

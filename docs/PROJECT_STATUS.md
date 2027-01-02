@@ -306,3 +306,100 @@ Tanggal pencatatan: 31 Desember 2026
 - Rotasi QR diperketat: penerbitan QR baru langsung mengonsumsi seluruh QR bersama aktif sebelumnya pada sesi itu; pertukaran QR baru juga mengonsumsi challenge individual aktif sebelumnya milik mahasiswa. Ini mencegah token lama tetap berlaku dan mencegah penumpukan challenge aktif.
 - Tes runtime QR mencakup rotasi QR bersama, penggantian challenge individual, dan isolasi token lintas-tenant (token tenant A ditolak saat ditukar atau dikirim pada tenant B). CI pada commit `c2df8696` mengonfirmasi 158/158 tes lulus dan 55/55 pemeriksaan validasi GAS lulus (run `52865714860`).
 - Tidak ada deployment GAS atau perubahan data produksi.
+
+## 2026-12-31 — Audit autentikasi role-aware dan gerbang login
+
+- Enam jalur login pada UI preview telah diuji pengguna; pengujian ini hanya membuktikan interaksi kartu peran, bukan autentikasi.
+- Audit source mengonfirmasi apiDispatch masih menolak auth.login dengan AUTH_TRANSPORT_NOT_ENABLED. Status fail-closed dipertahankan.
+- Temuan role binding: authenticateWithSecret_ saat ini belum memeriksa context.selectedRole terhadap RoleAssignments aktif sebelum membuat sesi. createAuthSession_ dan validateAuthSession_ belum mengikat serta memvalidasi assignment/scope terpilih. Implementasi tahap pre-auth dan role-bound session belum boleh dibuka tanpa perubahan schema yang ditinjau.
+- Rancangan tahap pre-auth dan sesi terikat assignment dicatat pada docs/PREAUTH_ROLE_BOUND_SESSION_DESIGN.md; audit kontrak login dicatat pada docs/LOGIN_FLOW_CONTRACT_AUDIT.md. Keduanya merupakan spesifikasi kerja, bukan klaim bahwa kode runtime sudah menerapkannya.
+- Benchmark aktual GAS yang dilaporkan pada pemeriksaan pengguna: PBKDF2-HMAC-SHA256 120.000 iterasi membutuhkan sekitar 47.607 ms. Vektor known-answer lulus, tetapi waktu tersebut belum layak untuk login interaktif. Parameter iterasi tetap provisional; jangan menurunkannya tanpa evaluasi keamanan, kuota, dan uji beban.
+- Pemeriksaan pengguna sebelumnya menunjukkan credential pepper dan session pepper belum tersedia. Tidak dilakukan inisialisasi atau pengubahan Script Properties. Pepper hanya boleh dibuat melalui prosedur bootstrap operator yang sah setelah target Database Utama diverifikasi.
+- Pemeriksaan Database Utama sebelumnya membaca delapan sheet legacy berbahasa Indonesia, bukan 19 sheet target versi 1.2.0. Ini belum membuktikan desain schema baru salah: Spreadsheet ID yang dibaca GAS harus diverifikasi lebih dahulu. Pemeriksaan Database Kelas belum berjalan karena tenant aktif belum tersedia.
+- Audit rate limit menemukan pemeriksaan jumlah kegagalan identifier berjalan sebelum KDF, tetapi belum ada reservasi percobaan atomik sebelum KDF; source_fingerprint masih kosong. Perlu hardening terhadap request paralel, sumber permintaan, kegagalan storage/pepper, dan pertumbuhan event sebelum login diaktifkan.
+- GitHub Actions pada head branch 5b6632d7fd221255c765879aea4348b98a3a7a1d (run 52932381328, Static validation #619) berhasil. Ini adalah validasi otomatis repository, bukan pengujian runtime GAS atau browser.
+- Pull request #1 tetap draft, terbuka, dan belum digabung ke main. Tidak ada deployment GAS, inisialisasi/migrasi Spreadsheet, perubahan akun, credential, sesi, atau Script Properties.
+
+### Urutan pekerjaan teknis berikutnya
+
+1. Selesaikan evaluasi KDF GAS dengan target waktu/keamanan yang terukur; pertahankan fail-closed sampai ada pilihan yang dapat dipertanggungjawabkan.
+2. Bekukan pemetaan identifier untuk keenam role dan aturan validasi identifier (status verifikasi serta masa berlaku).
+3. Bekukan perubahan schema versi baru untuk pre-auth challenge dan role-bound session; siapkan migrasi non-destruktif yang hanya diuji pada salinan database.
+4. Hardening rate-limit dengan reservasi attempt atomik dan pengujian konkurensi.
+5. Implementasikan serta uji pre-auth, pemilihan assignment/scope, dan pemeriksaan ulang assignment pada setiap request.
+6. Lakukan proof-of-concept transport sesi pada GAS HTML Service, termasuk pengujian XSS dan siklus refresh/logout.
+7. Jalankan satu putaran integrasi terpadu pada lingkungan GAS dan Spreadsheet non-produksi setelah prasyarat di atas siap.
+
+Tidak satu pun langkah tersebut mengizinkan aktivasi login, bootstrap, migrasi database, atau deployment produksi secara otomatis.
+
+## 2026-12-31 — Profil diagnostik KDF bertingkat
+
+- CredentialService.gs menambahkan benchmark non-produksi bertingkat 1.000, 2.500, 5.000, dan 10.000 iterasi. Pengukuran ini tidak mengubah konfigurasi credential 120.000 iterasi dan tidak mengaktifkan login.
+- Vektor PBKDF2-HMAC-SHA256 RFC 8018 dikoreksi menjadi 32 byte/64 digit hex; tes otomatis sebelumnya menemukan konstanta vektor yang tertulis hanya 63 digit. Tes unit diperluas untuk memeriksa profil benchmark, konfigurasi tetap, dan status login terkunci.
+- Evaluasi teknis dicatat di docs/KDF_RUNTIME_EVALUATION.md. Profil bertingkat harus dijalankan di project GAS non-produksi untuk mengukur waktu aktual; pengujian Node/GitHub bukan pengganti benchmark runtime GAS.
+- Tidak ada perubahan Script Properties, pepper, credential, database, atau deployment.
+
+## 2026-12-31 — Pemetaan identifier enam jalur login
+
+- Pemetaan identifier yang sudah ditetapkan pengguna dicatat di LOGIN_FLOW_CONTRACT_AUDIT.md dan PREAUTH_ROLE_BOUND_SESSION_DESIGN.md: Admin Utama/Admin Kelas/Dekan/Rektorat memakai username+PIN; Dosen memakai NIDN+PIN awal 123456 (wajib diganti); Mahasiswa memakai NIM atau email+PIN dan tetap menunggu persetujuan Admin Kelas.
+- AuthorizationService.gs kini mendefinisikan allowlist tipe identifier untuk keenam role. AuthService.gs menambahkan resolver yang hanya mengembalikan identitas jika identifier cocok dengan tipe role dan akun memiliki assignment aktif yang berlaku. Resolver ini tidak membuat sesi dan belum membuka route login.
+- Tes kontrak baru memeriksa pemetaan identifier, role yang tidak cocok, assignment kedaluwarsa/masa depan, serta akun multi-assignment. Pemilihan assignment masih harus melalui pre-auth challenge sekali pakai sebelum sesi penuh.
+- Login tetap fail-closed. Tidak ada pembuatan akun, credential, challenge, sesi, perubahan Spreadsheet, atau deployment.
+
+
+
+## Database Utama schema 1.3.0 — role-bound authentication fields
+
+- Skema Database Utama dinaikkan dari 1.2.0 menjadi 1.3.0 untuk menyediakan binding eksplisit pre-authentication dan sesi: assignment, role, scope, institusi, versi assignment, dan versi credential pada `AuthSessions`; purpose, role, daftar assignment, assignment terpilih, snapshot credential, dan fingerprint konteks pada `SecurityChallenges`.
+- Ditambahkan migrasi append-only `migrateMainDatabaseAuthBinding_1_2_0_to_1_3_0_`. Migrasi memverifikasi seluruh 19 nama sheet dan header baseline 1.2.0; hanya menambahkan kolom di ujung dua sheet terkait; tidak menulis ulang sel lama; memvalidasi hasil dan mencatat `SchemaMigrations`.
+- Migrasi dipanggil hanya dari initializer operator yang dilindungi ScriptLock. Belum ada Spreadsheet yang diinisialisasi atau dimigrasikan oleh pekerjaan ini.
+- Login tetap fail-closed. Runtime autentikasi belum memakai binding baru sampai alur pre-auth dan pengujian race/concurrency selesai.
+
+
+## Rate-limit autentikasi sebelum KDF
+
+- `AuthRateLimitService.gs` kini membuat reservasi percobaan secara append-only di bawah ScriptLock sebelum pencarian identitas dan KDF. Delapan percobaan gagal atau masih pending dalam jendela 15 menit menyebabkan penolakan sementara.
+- Setiap reservasi memakai HMAC identifier fingerprint dan correlation ID; hasil akhir dicatat sebagai `login_failed` atau `login_succeeded`. Request yang sudah diblokir tidak menambah baris event baru agar log tidak dapat dipenuhi melalui spam request yang telah dibatasi. Event lama `login/failure` tetap dihitung selama masa kompatibilitas.
+- Kegagalan lock, pepper, penyimpanan, atau kapasitas event menyebabkan fail-closed. Jika pencatatan hasil sukses gagal setelah sesi dibuat, sesi tersebut langsung dicabut.
+- Karena GAS HTML Service tidak memberikan alamat IP sumber yang dapat dipercaya ke `google.script.run`, `source_fingerprint` tidak diisi dari user-agent palsu. Pembatasan sumber yang kuat memerlukan mekanisme yang tersedia pada runtime/arsitektur yang disetujui; tidak mengarang fingerprint IP.
+- Ditambahkan lima pengujian reservasi, batas delapan attempt, hasil sukses/gagal, idempotensi finalisasi, kompatibilitas event lama, dan lock timeout.
+- Login tetap terkunci sampai pre-auth role-bound session, KDF runtime, transport sesi, serta uji konkurensi nyata GAS lulus.
+
+
+## Role-bound pre-authentication dan session binding
+
+- Ditambahkan `LoginPreAuthService.gs`: autentikasi awal memverifikasi identifier sesuai enam jalur role, status akun, credential, assignment aktif, dan scope aktif; lalu menerbitkan challenge HMAC 2 menit yang terikat pada role, daftar assignment+versi, credential+versi, dan fingerprint konteks minimum.
+- Pemilihan assignment difinalisasi di bawah ScriptLock yang sama dengan konsumsi challenge dan pembuatan sesi. Challenge single-use, maksimum tiga percobaan, challenge pending sebelumnya untuk user yang sama dicabut, dan token mentah tidak disimpan.
+- `SessionService.gs` kini menolak sesi tanpa binding role/assignment/scope/institusi/credential. Setiap request memeriksa ulang assignment, versi assignment, status scope, akun, dan credential aktif.
+- Router meneruskan assignment terpilih ke layanan backend. Pemeriksaan izin tenant dan akun mulai dibatasi pada assignment yang melekat pada sesi, bukan semua role yang kebetulan dimiliki akun.
+- Ditambahkan pengujian kontrak pre-auth dan session binding; login publik tetap terkunci sampai semua tes, benchmark KDF, transport HTML Service, dan uji konkurensi GAS nyata lulus.
+
+
+## Verifikasi source branch terakhir
+
+- Commit branch terakhir pada pembaruan ini: `253757a74f9fc2fa9f740e22f9b5f7a21c772958`.
+- Static validation GitHub Actions: **207/207 unit tests lulus** dan **64/64 pemeriksaan statis lulus**.
+- Pull Request #1 tetap draft dan belum digabung ke `main`.
+- Deployment GitHub Pages untuk perubahan terakhir masih antre/berjalan; ini hanya preview statis. Tidak ada deployment GAS atau perubahan Spreadsheet produksi.
+- Release gate yang masih terbuka: benchmark KDF pada runtime GAS (hasil sebelumnya terlalu lambat), validasi session transport pada HTML Service, uji konkurensi ScriptLock nyata, serta pemeriksaan end-to-end sebelum router login boleh diaktifkan.
+
+- Konfigurasi runtime `DIGICLASS_CONFIG_.MAIN_SCHEMA_VERSION` kini selaras dengan skema Database Utama 1.3.0; pemeriksaan regresi versi turut lulus.
+
+## 2026-12-31 — Persistent browser session dan Logout
+
+- Pengalaman login sekali disiapkan pada client: token sesi opaque hanya disimpan di localStorage setelah endpoint `auth.me` berhasil memvalidasinya; PIN/kredensial tidak disimpan di browser.
+- Saat aplikasi dibuka kembali, client mencoba memulihkan sesi tersimpan. Role aktif diambil dari respons server yang sudah memvalidasi session binding, bukan dari preferensi role lokal.
+- `auth.me` kini mengembalikan role dan assignment yang terikat pada sesi untuk kebutuhan pemulihan UI.
+- Masa berlaku default sesi diubah menjadi 30 hari absolut (bukan sliding expiry), dengan batas maksimum 30 hari. Server tetap menyimpan HMAC token fingerprint dan memeriksa akun, credential, assignment, serta scope pada setiap request.
+- Tombol Logout dipindahkan ke samping username pada desktop dan mobile. Logout menghapus token lokal dan mengirim permintaan pencabutan sesi ke server.
+- Risiko Web Storage terhadap pencurian token melalui XSS didokumentasikan di `docs/PERSISTENT_SESSION_TRANSPORT_DESIGN.md`; audit XSS, browser refresh/reopen, dan uji runtime GAS masih wajib sebelum login diaktifkan.
+- Login publik tetap fail-closed (`AUTH_TRANSPORT_NOT_ENABLED`). Tidak ada deployment GAS, perubahan Spreadsheet/Script Properties, credential, atau sesi produksi.
+- Ditambahkan kontrak tes `tests/persistent-session-transport.test.mjs`; hasil GitHub Actions untuk commit perubahan ini masih perlu diverifikasi.
+- Pemeriksaan Actions pertama pada revisi awal transport sesi (run `52983713952`) menemukan dua tes kontrak yang masih mengasumsikan token tidak boleh disimpan di browser. Kedua kontrak tes telah diperbarui agar sesuai dengan keputusan baru: hanya token sesi opaque yang boleh disimpan, PIN tetap dilarang. Revisi setelah perbaikan belum memiliki hasil CI baru yang dapat diverifikasi.
+- CI PR terbaru untuk kontrak penyimpanan token opaque (run [52984546851](https://github.com/digiclass-umm/absen/actions/runs/52984546851), commit `8202c4f1037a7d9750dcff03c17662892bddb38a`) berhasil: **212/212 unit/contract tests lulus** dan **68/68 pemeriksaan statis lulus**. Validator statis kini mengizinkan penyimpanan token sesi opaque setelah `auth.me` tervalidasi, sambil tetap melarang penyimpanan PIN/secret serta penggunaan sessionStorage/cookie yang tidak dikelola.
+
+- Hardening pemulihan sesi: token lokal yang formatnya tidak valid kini langsung dibersihkan sebelum pemulihan. Tes kontrak untuk pembersihan token malformed ditambahkan. CI PR run [52984826571](https://github.com/digiclass-umm/absen/actions/runs/52984826571), commit `e7e3926521dd5f924a5313c4bb7fd60b1b74b369`: **212/212 tes lulus** dan **68/68 pemeriksaan statis lulus**.
+- Ditambahkan `docs/PERSISTENT_SESSION_TEST_RUNBOOK.md` berisi prosedur KDF, browser reopen, logout/revocation, role/scope invalidation, multi-browser, dan konkurensi yang wajib dijalankan hanya di lingkungan non-produksi. Belum ada pengujian runtime GAS yang dijalankan dari percakapan ini.
+- Sinkronisasi lintas tab ditambahkan: saat token berubah atau dihapus dari tab lain, tab aktif menghentikan aktivitas QR, mengosongkan state sesi, dan memvalidasi token baru sebelum menampilkan dashboard. Tab yang berganti akun mencoba mencabut sesi lama yang masih aktif. CI PR run [52985114257](https://github.com/digiclass-umm/absen/actions/runs/52985114257), commit `5d25725c0468bf2dbcec1b9be7b7f0d5f1dde6b6`: **212/212 tes lulus** dan **68/68 pemeriksaan statis lulus**.
+- Validasi browser diperketat agar hanya menerima token sesi v1 sepanjang tepat 128 karakter heksadesimal, sesuai token 4 UUID yang diterbitkan server. Token malformed langsung dibersihkan. CI PR run [52985301706](https://github.com/digiclass-umm/absen/actions/runs/52985301706), commit `2062e06ade8000669b1bd4a0ef909c4949881237`: **212/212 tes lulus** dan **68/68 pemeriksaan statis lulus**.
+

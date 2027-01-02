@@ -107,7 +107,7 @@ function assertAttendanceReportAccess_(db,session,tenantId,userId) {
 
 /** Aggregate attendance overview across only the caller's authorized tenant scopes. */
 function getScopedAttendanceOverview_(actor) {
-  const snapshot = getUserAuthorizationSnapshot_(actor.userId);
+  const snapshot = getUserAuthorizationSnapshot_(actor.userId,actor.assignmentId);
   const tenants = mainRepositoryList_("TenantDirectory", {});
   const allowed = tenants.filter(function(tenant) {
     if (tenant.tenant_status !== "active") return false;
@@ -124,7 +124,7 @@ function getScopedAttendanceOverview_(actor) {
         return facultyId && String(assignment.scope_id) === String(facultyId);
       }
       return false;
-    }) && authorizeTenantAction_(actor.userId, "report.read", tenant.tenant_id);
+    }) && authorizeTenantAction_(actor.userId, "report.read", tenant.tenant_id, actor.assignmentId);
   }).slice(0, 100);
   return allowed.map(function(tenant) {
     const db = getClassDatabaseForTenant_(tenant.tenant_id);

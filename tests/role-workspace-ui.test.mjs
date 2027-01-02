@@ -20,9 +20,13 @@ test('role-aware navigation covers all six DigiClass roles', () => {
   assert.match(script, /function renderNavigation\(\)/);
 });
 
-test('session bearer is kept in memory and not persisted in browser storage', () => {
+test('only the validated opaque session bearer is persisted; PINs are never stored', () => {
   assert.match(client, /const state = \{ token: ""/);
-  assert.doesNotMatch(client.replace(/\/\*[\s\S]*?\*\//g, ''), /localStorage|sessionStorage|document\.cookie/);
+  assert.match(client, /LOGIN_ROLE_STORAGE_KEY = "digiclass\.loginRole\.v1"/);
+  assert.match(client, /localStorage\.setItem\(LOGIN_ROLE_STORAGE_KEY,role\)/);
+  assert.match(client, /PERSISTENT_SESSION_STORAGE_KEY = "digiclass\.session\.v1"/);
+  assert.match(client, /localStorage\.setItem\(PERSISTENT_SESSION_STORAGE_KEY,token\)/);
+  assert.doesNotMatch(client, /sessionStorage|document\.cookie|localStorage\.setItem\([^)]*(?:secret|pin|password)/i);
   assert.match(script, /DigiClassWorkspace=\{startSession:startSession\}/);
 });
 

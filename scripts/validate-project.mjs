@@ -48,8 +48,27 @@ for (const [name, source] of sources) {
 
 const declarations = [...allSource.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
 const publicFunctions = declarations.filter((name) => !name.endsWith("_"));
-assert(JSON.stringify([...new Set(publicFunctions)].sort()) === JSON.stringify(["apiDispatch", "doGet"]),
-  "Permukaan fungsi publik GAS hanya doGet dan apiDispatch");
+const expectedPublicFunctions = ["apiDispatch", "doGet", "runCredentialKdfRuntimeCheck", "runNonProductionMainDatabaseBootstrap"];
+assert(JSON.stringify([...new Set(publicFunctions)].sort()) === JSON.stringify(expectedPublicFunctions),
+  "Permukaan fungsi publik GAS hanya dispatcher, doGet, dan benchmark non-produksi");
+const credentialServiceForEntrypoint = sources.get("CredentialService.gs") || "";
+assert(/function runCredentialKdfRuntimeCheck\s*\(\)\s*\{\s*const result = runCredentialKdfRuntimeCheck_\(\);/.test(credentialServiceForEntrypoint),
+  "Entry point benchmark KDF hanya membungkus diagnostik internal");
+
+const nonprodBootstrap = sources.get("NonProductionMainDatabaseBootstrap.gs") || "";
+assert(/function runNonProductionMainDatabaseBootstrap\s*\(\)/.test(nonprodBootstrap) &&
+  /DIGICLASS_NONPRODUCTION_BOOTSTRAP_ENABLED/.test(nonprodBootstrap),
+  "Bootstrap Database Utama non-produksi memerlukan flag operator eksplisit");
+assert(/DIGICLASS_NONPROD_MAIN_DATABASE_ID/.test(nonprodBootstrap) &&
+  /DIGICLASS_MAIN_DATABASE_ID/.test(nonprodBootstrap),
+  "Database pengujian memakai properti ID terpisah dan memeriksa perbedaan dari produksi");
+assert(!/setProperty\(\s*MAIN_DATABASE_PROPERTY_KEY/.test(nonprodBootstrap),
+  "Bootstrap non-produksi tidak pernah mengubah properti ID database produksi");
+assert(/SpreadsheetApp\.create\(NONPROD_MAIN_DATABASE_NAME_\)/.test(nonprodBootstrap),
+  "Spreadsheet pengujian dibuat dengan nama non-produksi yang eksplisit");
+assert(/credentialsCreated:0/.test(nonprodBootstrap) &&
+  /Credentials","AccountSecurity","AuthSessions","SecurityChallenges","AuthRateEvents"/.test(nonprodBootstrap),
+  "Bootstrap demo tidak membuat credential, sesi, atau data keamanan sensitif");
 
 const helpers = new Set(declarations);
 const helperCalls = new Set([...allSource.matchAll(/\b([A-Za-z_$][\w$]*_)\s*\(/g)].map((m) => m[1]));
@@ -95,7 +114,12 @@ assert(/function verifyCredentialSecret_\([\s\S]*?throw new Error\("AUTH_CREDENT
 assert(/AUTH_TRANSPORT_NOT_ENABLED/.test(router), "Login API tetap terkunci sampai transport autentikasi disiapkan");
 assert(/id="loginButton"[^>]*disabled/.test(index), "Tombol login UI tidak aktif sebelum autentikasi siap");
 const clientExecutable = client.split("\n").filter((line) => !line.trim().startsWith("//") && !line.trim().startsWith("/*") && !line.trim().startsWith("*")).join("\n");
-assert(!clientExecutable.includes("localStorage") && !clientExecutable.includes("sessionStorage"), "Token sesi tidak disimpan di Web Storage browser");
+assert(!/sessionStorage|document\.cookie/i.test(clientExecutable), "Client tidak menggunakan sessionStorage atau cookie yang tidak dikelola");
+assert(/PERSISTENT_SESSION_STORAGE_KEY\s*=\s*"digiclass\.session\.v1"/.test(clientExecutable), "Penyimpanan sesi memiliki namespace versi khusus");
+assert(/localStorage\.setItem\(PERSISTENT_SESSION_STORAGE_KEY,token\)/.test(clientExecutable), "Token sesi opaque dapat disimpan untuk pemulihan sesi");
+assert(!/localStorage\.setItem\([^\n]*(?:secret|pin|password)/i.test(clientExecutable), "PIN dan rahasia autentikasi tidak disimpan di Web Storage");
+const sessionStart = clientExecutable.slice(clientExecutable.indexOf("function startSession"), clientExecutable.indexOf("function restorePersistentSession"));
+assert(sessionStart.indexOf('api("auth.me",{})') >= 0 && sessionStart.indexOf('api("auth.me",{})') < sessionStart.indexOf("persistSessionToken(token);"), "Token hanya disimpan setelah validasi server auth.me");
 assert(/\.apiDispatch\(/.test(client), "Client hanya menggunakan dispatcher API terpusat");
 
 const credentialService = sources.get("CredentialService.gs") || "";

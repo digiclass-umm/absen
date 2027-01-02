@@ -30,7 +30,7 @@ function runDigiClassReadinessCheck_(tenantId) {
 
   run_("PBKDF2_RUNTIME", function() {
     const result = runCredentialKdfRuntimeCheck_();
-    return {detail:"Known-answer lulus; " + result.iterations + " iterasi dalam " + result.benchmarkDurationMs + " ms."};
+    return {detail:"Known-answer lulus; profil benchmark: " + result.measurements.map(function(item) { return item.iterations + " iterasi=" + item.durationMs + " ms"; }).join(", ") + "."};
   });
 
   run_("CREDENTIAL_PEPPER", function() {

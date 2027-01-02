@@ -4,7 +4,7 @@ Project: DigiClass UMM - Absen
 Repository: digiclass-umm/absen  
 Branch: main  
 Status: Spesifikasi teknis rancangan baru — belum diterapkan ke Spreadsheet  
-Versi skema target: 1.0.0
+Versi skema target: 1.3.0
 
 ## 1. Tujuan dan ruang lingkup
 
@@ -67,17 +67,18 @@ Nama sheet menggunakan PascalCase tanpa spasi. Nama kolom menggunakan snake_case
 | 7 | RoleCatalog | Katalog role resmi |
 | 8 | RoleAssignments | Penugasan role dengan scope |
 | 9 | TenantRequests | Pengajuan pembuatan Database Kelas |
-| 10 | TenantDirectory | Direktori Database Kelas |
-| 11 | TenantOperations | Riwayat provisioning dan operasi lintas database |
-| 12 | LecturerAffiliations | Afiliasi dosen dengan unit/tenant |
-| 13 | AuthSessions | Sesi autentikasi aktif/revoked |
-| 14 | SecurityChallenges | Aktivasi, reset, dan verifikasi sekali pakai |
-| 15 | GlobalSettings | Konfigurasi pusat non-rahasia |
-| 16 | AuditLog | Jejak tindakan pusat |
-| 17 | AuthRateEvents | Peristiwa pembatasan autentikasi |
-| 18 | SchemaMigrations | Versi dan riwayat migrasi skema |
+| 10 | MembershipRequests | Antrean pendaftaran mahasiswa ke tenant |
+| 11 | TenantDirectory | Direktori Database Kelas |
+| 12 | TenantOperations | Riwayat provisioning dan operasi lintas database |
+| 13 | LecturerAffiliations | Afiliasi dosen dengan unit/tenant |
+| 14 | AuthSessions | Sesi autentikasi aktif/revoked |
+| 15 | SecurityChallenges | Aktivasi, reset, dan verifikasi sekali pakai |
+| 16 | GlobalSettings | Konfigurasi pusat non-rahasia |
+| 17 | AuditLog | Jejak tindakan pusat |
+| 18 | AuthRateEvents | Peristiwa pembatasan autentikasi |
+| 19 | SchemaMigrations | Versi dan riwayat migrasi skema |
 
-Jumlah rancangan: 19 sheet. Sheet katalog dan operasional dipisahkan agar domain identitas, keamanan, tenant, dan audit tidak bercampur.
+Jumlah rancangan: 19 sheet. MembershipRequests dipisahkan dari TenantRequests karena pendaftaran mahasiswa dan provisioning tenant merupakan dua alur berbeda.
 
 ## 4. Spesifikasi setiap sheet
 
@@ -113,7 +114,7 @@ Tujuan: struktur hierarkis institusi, misalnya fakultas, jurusan/program studi, 
 | unit_id | ID | Ya | Primary key |
 | institution_id | ID | Ya | FK Institutions |
 | parent_unit_id | ID | Tidak | FK OrganizationalUnits; null untuk akar |
-| unit_type | ENUM | Ya | faculty, department, bureau, other |
+| unit_type | ENUM | Ya | faculty, department, program_study, bureau, other |
 | unit_code | TEXT | Ya | Unik dalam institusi |
 | unit_name | TEXT | Ya | Nama resmi |
 | description | TEXT | Tidak | Keterangan |
@@ -129,7 +130,7 @@ Kendala:
 - Kombinasi institution_id + unit_code unik.
 - parent_unit_id harus berada pada institution_id yang sama.
 - Tidak boleh membuat siklus hierarki.
-- unit_type department dapat memiliki parent faculty; aturan jenis parent divalidasi backend.
+- unit_type department dapat memiliki parent faculty; unit_type program_study wajib memiliki parent department pada institusi yang sama. Aturan jenis parent divalidasi backend.
 - Perubahan struktur organisasi harus diaudit.
 
 ## 4.3 Users
@@ -457,6 +458,14 @@ Tujuan: registri sesi autentikasi yang dapat divalidasi dan dicabut.
 | device_label | TEXT | Tidak | Label opsional, tidak fingerprint invasif |
 | client_context_hash | HASH | Tidak | Opsional; hindari data perangkat mentah |
 | created_at | TIMESTAMP | Ya | Server generated |
+| assignment_id | ID | Ya untuk sesi role-bound | Assignment yang diverifikasi server |
+| role_code | ENUM | Ya untuk sesi role-bound | Role hasil verifikasi server |
+| scope_type | ENUM | Ya untuk sesi role-bound | institution, faculty, tenant |
+| scope_id | ID | Ya untuk sesi role-bound | Scope assignment |
+| institution_id | ID | Ya untuk sesi role-bound | Institusi dari assignment |
+| assignment_updated_at | TIMESTAMP | Ya untuk sesi role-bound | Snapshot versi assignment saat sesi dibuat |
+| credential_id | ID | Ya | Credential yang diverifikasi |
+| credential_updated_at | TIMESTAMP | Ya | Snapshot versi credential saat sesi dibuat |
 
 Kendala:
 - Token mentah tidak pernah disimpan.
@@ -475,7 +484,7 @@ Tujuan: challenge sekali pakai untuk aktivasi akun, reset kredensial, verifikasi
 | challenge_id | ID | Ya | Primary key |
 | user_id | ID | Tidak | FK Users bila sudah ada |
 | identifier_id | ID | Tidak | FK UserIdentifiers |
-| challenge_type | ENUM | Ya | account_activation, credential_reset, identifier_verification, account_recovery |
+| challenge_type | ENUM | Ya | account_activation, credential_reset, identifier_verification, account_recovery, login_pre_auth |
 | challenge_hash | HASH | Ya | Hash kode/token challenge |
 | challenge_status | ENUM | Ya | pending, verified, consumed, expired, revoked, locked |
 | expires_at | TIMESTAMP | Ya | Masa berlaku |
@@ -486,6 +495,13 @@ Tujuan: challenge sekali pakai untuk aktivasi akun, reset kredensial, verifikasi
 | consumed_at | TIMESTAMP | Tidak | Pemakaian |
 | revoked_at | TIMESTAMP | Tidak | Pencabutan |
 | created_by | ID | Tidak | Aktor/system |
+| purpose | ENUM | Ya | account_activation, credential_reset, identifier_verification, account_recovery, login_pre_auth |
+| role_code | ENUM | Untuk login_pre_auth | Role yang telah diverifikasi server |
+| assignment_ids_json | JSON | Untuk login_pre_auth | Snapshot daftar assignment ID beserta updated_at saat verifikasi awal |
+| selected_assignment_id | ID | Untuk login_pre_auth setelah pemilihan | Assignment yang dipilih dan diverifikasi ulang server |
+| credential_id | ID | Untuk login_pre_auth | Credential yang diverifikasi |
+| credential_updated_at | TIMESTAMP | Untuk login_pre_auth | Snapshot versi credential |
+| context_fingerprint | HASH | Tidak | HMAC metadata konteks minimum; bukan data perangkat mentah |
 
 Kendala:
 - Challenge plaintext hanya ditampilkan/dikirim saat penerbitan dan tidak disimpan.
@@ -552,7 +568,7 @@ Tujuan: data pendukung pembatasan percobaan autentikasi dan aktivitas sensitif. 
 | Kolom | Tipe | Wajib | Aturan |
 |---|---|---:|---|
 | event_id | ID | Ya | Primary key |
-| event_type | ENUM | Ya | login_failed, login_succeeded, reset_requested, challenge_failed, registration_attempt |
+| event_type | ENUM | Ya | login_attempt_reserved, login_failed, login_succeeded, reset_requested, challenge_failed, registration_attempt |
 | user_id | ID | Tidak | FK Users bila teridentifikasi |
 | identifier_fingerprint | HASH | Tidak | HMAC/fingerprint identifier; bukan identifier mentah |
 | source_fingerprint | HASH | Tidak | Fingerprint sumber yang diminimalkan |

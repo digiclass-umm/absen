@@ -1,5 +1,5 @@
 <script>
-/* Session bearer stays in memory only. */
+/* Persist only server-issued session tokens after validation; never store PINs or secrets. */
 const DigiClassApi = {
   call: function(action, payload, sessionToken) {
     return new Promise(function(resolve, reject) {
@@ -11,14 +11,18 @@ const DigiClassApi = {
 
 (function () {
   "use strict";
-  const state = { token: "", profile: null, activePage: "home", tenantId: "", mustChange: false, qrRefreshTimer: null, qrCameraStream: null, qrCameraFrame: 0, qrCameraVideo: null, qrCameraScanning: false };
+  const state = { token: "", profile: null, selectedLoginRole: "", activePage: "home", tenantId: "", mustChange: false, qrRefreshTimer: null, qrCameraStream: null, qrCameraFrame: 0, qrCameraVideo: null, qrCameraScanning: false };
+  const PERSISTENT_SESSION_STORAGE_KEY = "digiclass.session.v1";
+  function readPersistentSessionToken(){try{const token=window.localStorage.getItem(PERSISTENT_SESSION_STORAGE_KEY)||"";if(!token)return "";if(!/^[a-f0-9]{128}$/i.test(token)){window.localStorage.removeItem(PERSISTENT_SESSION_STORAGE_KEY);return "";}return token;}catch(error){return "";}}
+  function persistSessionToken(token){try{window.localStorage.setItem(PERSISTENT_SESSION_STORAGE_KEY,token);return true;}catch(error){return false;}}
+  function clearPersistentSession(){try{window.localStorage.removeItem(PERSISTENT_SESSION_STORAGE_KEY);}catch(error){}}
   const $ = function (id) { return document.getElementById(id); };
   const ROLE_LABELS = {
-    SUPER_ADMIN: "Admin Utama", CLASS_ADMIN: "Ketua Kelas/Jurusan", LECTURER: "Dosen",
+    SUPER_ADMIN: "Admin Utama", CLASS_ADMIN: "Admin Kelas", LECTURER: "Dosen",
     STUDENT: "Mahasiswa", RECTORATE: "Rektorat", DEAN: "Dekan"
   };
   const NAVIGATION = {
-    SUPER_ADMIN: [["home","Beranda"],["accounts","Manajemen akun"],["tenants","Data kelas"],["reports","Laporan"],["security","Keamanan"]],
+    SUPER_ADMIN: [["home","Beranda"],["organization","Struktur organisasi"],["staff","Dosen & pimpinan"],["lecturerAssignments","Penugasan dosen"],["classAdmins","Admin Kelas"],["accounts","Manajemen akun"],["tenants","Data kelas"],["reports","Laporan"],["security","Keamanan"]],
     CLASS_ADMIN: [["home","Beranda"],["notifications","Notifikasi"],["members","Persetujuan mahasiswa"],["directory","Direktori"],["classes","Kelas & jadwal"],["reports","Laporan"]],
     LECTURER: [["home","Beranda"],["notifications","Notifikasi"],["classes","Kelas mengajar"],["attendance","Presensi"],["content","Materi & tugas"],["quizzes","Kuis"],["reports","Laporan"]],
     STUDENT: [["home","Beranda"],["notifications","Notifikasi"],["classes","Jadwal kuliah"],["attendance","Presensi saya"],["content","Materi & tugas"],["quizzes","Kuis"]],
@@ -28,6 +32,10 @@ const DigiClassApi = {
   const PAGE_COPY = {
     home:["RINGKASAN","Beranda","Ringkasan aktivitas dan informasi akademik."],
     notifications:["INFORMASI","Notifikasi","Pemberitahuan akademik dan aktivitas pembelajaran."],
+    organization:["ADMINISTRASI","Struktur organisasi","Kelola Fakultas, Jurusan, dan Program Studi."],
+    staff:["ADMINISTRASI","Dosen & pimpinan","Daftarkan Dosen, Dekan, dan Rektor dengan NIDN opsional."],
+    lecturerAssignments:["ADMINISTRASI","Penugasan dosen","Hubungkan Dosen dengan Program Studi dan masa penugasan."],
+    classAdmins:["ADMINISTRASI","Admin Kelas","Daftarkan Admin Kelas dan ajukan pembuatan Database Kelas."],
     accounts:["ADMINISTRASI","Manajemen akun","Pengelolaan akun dan kewenangan pengguna."],
     tenants:["ADMINISTRASI","Data kelas","Ruang kelas digital dan status tenant."],
     members:["KEANGGOTAAN","Persetujuan mahasiswa","Tinjau permohonan keanggotaan mahasiswa."],
@@ -48,9 +56,11 @@ const DigiClassApi = {
   function api(action, payload) { return DigiClassApi.call(action, payload, state.token); }
   function activeRole() {
     const assignments = state.profile && state.profile.authorization && state.profile.authorization.assignments || [];
-    const priority = ["SUPER_ADMIN","CLASS_ADMIN","LECTURER","STUDENT","RECTORATE","DEAN"];
-    for (let i=0;i<priority.length;i++) if (assignments.some(function (a) { return a.role_code === priority[i]; })) return priority[i];
-    return "";
+    const selectedRole = state.selectedLoginRole;
+    if (!selectedRole) return "";
+    return assignments.some(function (assignment) {
+      return assignment.role_code === selectedRole && assignment.status !== "revoked" && assignment.status !== "inactive";
+    }) ? selectedRole : "";
   }
   function selectedInstitution() {
     const assignments=state.profile && state.profile.authorization && state.profile.authorization.assignments || [];
@@ -274,6 +284,10 @@ const DigiClassApi = {
       renderRoleOverview(role,host);
     }
     if (state.activePage==="notifications") renderNotifications(host);
+    if (state.activePage==="organization" && role==="SUPER_ADMIN") renderAdminOrganization(host);
+    if (state.activePage==="staff" && role==="SUPER_ADMIN") renderAdminStaff(host);
+    if (state.activePage==="lecturerAssignments" && role==="SUPER_ADMIN") renderAdminLecturerAssignments(host);
+    if (state.activePage==="classAdmins" && role==="SUPER_ADMIN") renderAdminClassAdmins(host);
     if (state.activePage==="accounts" && role==="SUPER_ADMIN") renderAdminAccounts(host);
     if (state.activePage==="tenants" && role==="SUPER_ADMIN") renderAdminTenants(host);
     if (state.activePage==="members" && role==="CLASS_ADMIN") renderMembershipRequests(host);
@@ -653,6 +667,182 @@ const DigiClassApi = {
     });
   }
 
+  function renderAdminOrganization(host) {
+    const institutionId=selectedInstitution();
+    if(!institutionId){host.appendChild(makeCard("Struktur organisasi",makeEmpty("Scope institusi Admin Utama tidak ditemukan.")));return;}
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Tambah struktur organisasi";
+    const form=document.createElement("form");form.className="credential-form";
+    const type=document.createElement("select");
+    [["faculty","Fakultas"],["department","Jurusan"],["program_study","Program Studi"]].forEach(function(item){
+      const option=document.createElement("option");option.value=item[0];option.textContent=item[1];type.appendChild(option);
+    });
+    const parentLabel=document.createElement("label");parentLabel.textContent="Unit induk";
+    const parent=document.createElement("select");parent.required=true;
+    const code=document.createElement("input");code.placeholder="Kode unit";code.required=true;code.maxLength=30;
+    const name=document.createElement("input");name.placeholder="Nama resmi";name.required=true;name.maxLength=160;
+    const description=document.createElement("textarea");description.placeholder="Keterangan (opsional)";description.maxLength=500;
+    const submit=document.createElement("button");submit.type="submit";submit.className="primary-button";submit.textContent="Simpan unit";
+    form.append(type,parentLabel,parent,code,name,description,submit);
+    card.append(heading,form);host.appendChild(card);
+    function loadParent(){
+      const parentType=type.value==="department"?"faculty":type.value==="program_study"?"department":"";
+      parentLabel.hidden=!parentType;parent.hidden=!parentType;parent.required=!!parentType;
+      if(!parentType){parent.replaceChildren();return;}
+      parent.replaceChildren();const loading=document.createElement("option");loading.value="";loading.textContent="Memuat unit induk…";parent.appendChild(loading);
+      api("organization.list",{institutionId:institutionId,unitType:parentType}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"ORGANIZATION_LIST_FAILED");
+        parent.replaceChildren();const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Pilih "+(parentType==="faculty"?"Fakultas":"Jurusan");parent.appendChild(placeholder);
+        (r.data||[]).filter(function(row){return row.status==="active";}).forEach(function(row){
+          const option=document.createElement("option");option.value=row.unitId;option.textContent=row.unitName+" ("+row.unitCode+")";parent.appendChild(option);
+        });
+      }).catch(function(err){parent.replaceChildren();const option=document.createElement("option");option.value="";option.textContent="Gagal memuat unit induk";parent.appendChild(option);window.alert("Unit induk tidak dapat dimuat: "+err.message);});
+    }
+    type.addEventListener("change",loadParent);loadParent();
+    form.addEventListener("submit",function(event){
+      event.preventDefault();submit.disabled=true;
+      api("organization.create",{institutionId:institutionId,unitType:type.value,parentUnitId:parent.value,unitCode:code.value,unitName:name.value,description:description.value}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"ORGANIZATION_CREATE_FAILED");
+        window.alert("Unit organisasi berhasil disimpan.");renderPage();
+      }).catch(function(err){submit.disabled=false;window.alert("Unit belum berhasil disimpan: "+err.message);});
+    });
+    const listCard=document.createElement("section");listCard.className="content-card";
+    const listTitle=document.createElement("h2");listTitle.textContent="Daftar unit organisasi";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat struktur organisasi…"));
+    listCard.append(listTitle,list);host.appendChild(listCard);
+    api("organization.list",{institutionId:institutionId}).then(function(r){
+      if(!r||!r.success)throw new Error(r&&r.error||"ORGANIZATION_LIST_FAILED");
+      const rows=Array.isArray(r.data)?r.data:[];const byId={};rows.forEach(function(row){byId[row.unitId]=row;});
+      list.replaceChildren();
+      if(!rows.length){list.appendChild(makeEmpty("Belum ada Fakultas, Jurusan, atau Program Studi."));return;}
+      rows.sort(function(a,b){return String(a.unitType).localeCompare(String(b.unitType))||String(a.unitName).localeCompare(String(b.unitName));});
+      rows.forEach(function(row){
+        const parentUnit=byId[row.parentUnitId];const label=row.unitType==="faculty"?"Fakultas":row.unitType==="department"?"Jurusan":"Program Studi";
+        const subtitle=label+" • "+row.unitCode+" • "+(parentUnit?parentUnit.unitName:"Unit institusi")+" • "+row.status;
+        list.appendChild(makeItem(row.unitName,subtitle));
+      });
+    }).catch(function(err){list.replaceChildren(makeEmpty("Struktur organisasi tidak dapat dimuat: "+err.message));});
+  }
+
+  function renderAdminStaff(host) {
+    const institutionId=selectedInstitution();
+    if(!institutionId){host.appendChild(makeCard("Dosen & pimpinan",makeEmpty("Scope institusi Admin Utama tidak ditemukan.")));return;}
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Daftarkan Dosen atau pimpinan";
+    const form=document.createElement("form");form.className="credential-form";
+    const type=document.createElement("select");
+    [["LECTURER","Dosen"],["DEAN","Dekan"],["RECTORATE","Rektor"]].forEach(function(x){const o=document.createElement("option");o.value=x[0];o.textContent=x[1];type.appendChild(o);});
+    const name=document.createElement("input");name.placeholder="Nama lengkap";name.required=true;
+    const username=document.createElement("input");username.placeholder="Username untuk login";username.required=true;username.minLength=3;
+    const nidn=document.createElement("input");nidn.placeholder="NIDN (opsional, 10 digit)";nidn.inputMode="numeric";nidn.maxLength=10; 
+    const facultyLabel=document.createElement("label");facultyLabel.textContent="Fakultas untuk Dekan";
+    const faculty=document.createElement("select");
+    const submit=document.createElement("button");submit.type="submit";submit.className="primary-button";submit.textContent="Daftarkan identitas";
+    form.append(type,name,username,nidn,facultyLabel,faculty,submit);card.append(heading,form);host.appendChild(card);
+    function loadFaculty(){
+      const show=type.value==="DEAN";facultyLabel.hidden=!show;faculty.hidden=!show;faculty.required=show;
+      if(!show){faculty.replaceChildren();return;}
+      api("organization.list",{institutionId:institutionId,unitType:"faculty"}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"ORGANIZATION_LIST_FAILED");
+        faculty.replaceChildren();const p=document.createElement("option");p.value="";p.textContent="Pilih Fakultas";faculty.appendChild(p);
+        (r.data||[]).filter(function(x){return x.status==="active";}).forEach(function(x){const o=document.createElement("option");o.value=x.unitId;o.textContent=x.unitName+" ("+x.unitCode+")";faculty.appendChild(o);});
+      }).catch(function(err){window.alert("Daftar Fakultas gagal dimuat: "+err.message);});
+    }
+    type.addEventListener("change",loadFaculty);loadFaculty();
+    form.addEventListener("submit",function(event){
+      event.preventDefault();submit.disabled=true;
+      api("staff.create",{institutionId:institutionId,staffType:type.value,fullName:name.value,username:username.value,nidn:nidn.value,facultyId:faculty.value}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"STAFF_CREATE_FAILED");
+        window.alert("Identitas berhasil dibuat. Akun masih menunggu aktivasi kredensial.");
+        renderPage();
+      }).catch(function(err){submit.disabled=false;window.alert("Pendaftaran belum berhasil: "+err.message);});
+    });
+    const directory=document.createElement("section");directory.className="content-card";
+    const title=document.createElement("h2");title.textContent="Direktori Dosen dan pimpinan";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat direktori…"));
+    directory.append(title,list);host.appendChild(directory);
+    api("staff.list",{institutionId:institutionId}).then(function(r){
+      if(!r||!r.success)throw new Error(r&&r.error||"STAFF_LIST_FAILED");
+      const rows=Array.isArray(r.data)?r.data:[];
+      list.replaceChildren();if(!rows.length){list.appendChild(makeEmpty("Belum ada identitas staf."));return;}
+      rows.forEach(function(row){
+        const roles=(row.roles||[]).map(function(x){return x.roleCode+" ("+x.scopeType+")";}).join(", ");
+        list.appendChild(makeItem(row.fullName,(row.username||"Tanpa username")+" • NIDN: "+(row.nidn||"Belum diisi")+" • "+(roles||"Belum ada penugasan peran")+" • "+row.accountStatus));
+      });
+    }).catch(function(err){list.replaceChildren(makeEmpty("Direktori staf gagal dimuat: "+err.message));});
+  }
+
+  function renderAdminLecturerAssignments(host) {
+    const institutionId=selectedInstitution();
+    if(!institutionId){host.appendChild(makeCard("Penugasan dosen",makeEmpty("Scope institusi Admin Utama tidak ditemukan.")));return;}
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Tugaskan Dosen ke Program Studi";
+    const form=document.createElement("form");form.className="credential-form";
+    const lecturer=document.createElement("select");lecturer.required=true;
+    const program=document.createElement("select");program.required=true;
+    const type=document.createElement("select");
+    [["homebase","Homebase"],["permanent","Dosen tetap"],["non_permanent","Dosen tidak tetap"],["teaching","Dosen pengampu"],["coordinator","Koordinator"]].forEach(function(x){const o=document.createElement("option");o.value=x[0];o.textContent=x[1];type.appendChild(o);});
+    const from=document.createElement("input");from.type="date";from.required=true;
+    const until=document.createElement("input");until.type="date";
+    const submit=document.createElement("button");submit.type="submit";submit.className="primary-button";submit.textContent="Simpan penugasan";
+    form.append(lecturer,program,type,from,until,submit);card.append(heading,form);host.appendChild(card);
+    Promise.all([api("staff.list",{institutionId:institutionId}),api("organization.list",{institutionId:institutionId,unitType:"program_study"})]).then(function(results){
+      if(!results[0].success||!results[1].success)throw new Error(results[0].error||results[1].error||"DIRECTORY_LOAD_FAILED");
+      lecturer.replaceChildren();const lp=document.createElement("option");lp.value="";lp.textContent="Pilih Dosen";lecturer.appendChild(lp);
+      (results[0].data||[]).filter(function(x){return x.username&&!(x.roles||[]).some(function(role){return role.roleCode==="DEAN"||role.roleCode==="RECTORATE"||role.roleCode==="CLASS_ADMIN"||role.roleCode==="STUDENT"||role.roleCode==="SUPER_ADMIN";})&&!x.pendingClassAdmin;}).forEach(function(x){
+        const o=document.createElement("option");o.value=x.userId;o.textContent=x.fullName+" — "+x.username;lecturer.appendChild(o);
+      });
+      program.replaceChildren();const pp=document.createElement("option");pp.value="";pp.textContent="Pilih Program Studi";program.appendChild(pp);
+      (results[1].data||[]).filter(function(x){return x.status==="active";}).forEach(function(x){const o=document.createElement("option");o.value=x.unitId;o.textContent=x.unitName+" ("+x.unitCode+")";program.appendChild(o);});
+    }).catch(function(err){submit.disabled=true;window.alert("Data pilihan gagal dimuat: "+err.message);});
+    form.addEventListener("submit",function(event){
+      event.preventDefault();submit.disabled=true;
+      api("lecturer.affiliation.create",{institutionId:institutionId,userId:lecturer.value,programStudyId:program.value,affiliationType:type.value,validFrom:from.value,validUntil:until.value}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"LECTURER_AFFILIATION_CREATE_FAILED");
+        window.alert("Penugasan Dosen berhasil disimpan.");renderPage();
+      }).catch(function(err){submit.disabled=false;window.alert("Penugasan belum berhasil: "+err.message);});
+    });
+    const listCard=document.createElement("section");listCard.className="content-card";
+    const listTitle=document.createElement("h2");listTitle.textContent="Riwayat penugasan Dosen";
+    const list=document.createElement("div");list.className="item-list";list.appendChild(makeEmpty("Memuat penugasan…"));
+    listCard.append(listTitle,list);host.appendChild(listCard);
+    api("lecturer.affiliation.list",{institutionId:institutionId}).then(function(r){
+      if(!r||!r.success)throw new Error(r&&r.error||"LECTURER_AFFILIATION_LIST_FAILED");
+      list.replaceChildren();const rows=Array.isArray(r.data)?r.data:[];
+      if(!rows.length)list.appendChild(makeEmpty("Belum ada penugasan Dosen."));
+      rows.forEach(function(x){list.appendChild(makeItem(x.fullName,x.programStudyName+" • "+x.affiliationType+" • "+x.validFrom+" s.d. "+(x.validUntil||"sekarang")+" • "+x.status));});
+    }).catch(function(err){list.replaceChildren(makeEmpty("Riwayat penugasan gagal dimuat: "+err.message));});
+  }
+
+  function renderAdminClassAdmins(host) {
+    const institutionId=selectedInstitution();
+    if(!institutionId){host.appendChild(makeCard("Admin Kelas",makeEmpty("Scope institusi Admin Utama tidak ditemukan.")));return;}
+    const card=document.createElement("section");card.className="content-card";
+    const heading=document.createElement("h2");heading.textContent="Daftarkan Admin Kelas dan ajukan Database Kelas";
+    const form=document.createElement("form");form.className="credential-form";
+    const name=document.createElement("input");name.placeholder="Nama lengkap Admin Kelas";name.required=true;
+    const username=document.createElement("input");username.placeholder="Username Admin Kelas";username.required=true;username.minLength=3;
+    const program=document.createElement("select");program.required=true;
+    const tenantName=document.createElement("input");tenantName.placeholder="Nama Database Kelas";tenantName.required=true;
+    const tenantCode=document.createElement("input");tenantCode.placeholder="Kode Database Kelas";tenantCode.required=true;tenantCode.maxLength=30;
+    const reason=document.createElement("textarea");reason.placeholder="Keterangan (opsional)";
+    const submit=document.createElement("button");submit.type="submit";submit.className="primary-button";submit.textContent="Daftarkan Admin dan ajukan Database";
+    form.append(name,username,program,tenantName,tenantCode,reason,submit);card.append(heading,form);host.appendChild(card);
+    api("organization.list",{institutionId:institutionId,unitType:"program_study"}).then(function(r){
+      if(!r||!r.success)throw new Error(r&&r.error||"ORGANIZATION_LIST_FAILED");
+      program.replaceChildren();const p=document.createElement("option");p.value="";p.textContent="Pilih Program Studi";program.appendChild(p);
+      (r.data||[]).filter(function(x){return x.status==="active";}).forEach(function(x){const o=document.createElement("option");o.value=x.unitId;o.textContent=x.unitName+" ("+x.unitCode+")";program.appendChild(o);});
+    }).catch(function(err){submit.disabled=true;window.alert("Program Studi gagal dimuat: "+err.message);});
+    form.addEventListener("submit",function(event){
+      event.preventDefault();submit.disabled=true;
+      api("classAdmin.register",{institutionId:institutionId,fullName:name.value,username:username.value,programStudyId:program.value,tenantName:tenantName.value,tenantCode:tenantCode.value,reason:reason.value}).then(function(r){
+        if(!r||!r.success)throw new Error(r&&r.error||"CLASS_ADMIN_REGISTER_FAILED");
+        window.alert("Admin Kelas berhasil didaftarkan dan permohonan Database Kelas masuk antrean persetujuan. Database belum dibuat.");
+        state.activePage="tenants";renderPage();
+      }).catch(function(err){submit.disabled=false;window.alert("Pendaftaran Admin Kelas gagal: "+err.message);});
+    });
+  }
+
   function renderAdminAccounts(host) {
     const institutionId=selectedInstitution();
     if(!institutionId){host.appendChild(makeCard("Manajemen akun",makeEmpty("Scope institusi Admin Utama tidak ditemukan.")));return;}
@@ -756,12 +946,12 @@ const DigiClassApi = {
       if(!r||!r.success)throw new Error(r&&r.error||"TENANT_REQUEST_LIST_FAILED");
       const rows=Array.isArray(r.data)?r.data:[].filter(function(x){return x.status==="pending";});
       requestList.replaceChildren();
-      const actionable=rows.filter(function(x){return x.status==="pending"||(x.status==="approved"&&x.tenantStatus!=="active");});
+      const actionable=rows.filter(function(x){return x.status==="pending"||(x.status==="approved"&&(x.tenantStatus!=="active"||(x.requestedBy&&!x.adminAssigned)));});
       if(!actionable.length)requestList.appendChild(makeEmpty("Tidak ada permohonan tenant yang menunggu peninjauan atau provisioning."));
       actionable.forEach(function(row){
         const item=document.createElement("section");item.className="data-item";
         const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small");
-        title.textContent=row.tenantName||row.tenantCode;meta.textContent="Kode: "+row.tenantCode+" • Status: "+row.status+" • Alasan: "+(row.reason||"Tidak dicantumkan");
+        title.textContent=row.tenantName||row.tenantCode;meta.textContent="Kode: "+row.tenantCode+" • Status: "+row.status+" • Admin Kelas: "+(row.adminAssigned?"Sudah ditetapkan":(row.requestedByName||"Belum ditetapkan"))+" • Alasan: "+(row.reason||"Tidak dicantumkan");
         info.append(title,meta);item.appendChild(info);
         const actions=document.createElement("div");actions.className="item-actions";
         if(row.status==="pending"){
@@ -777,6 +967,15 @@ const DigiClassApi = {
             }).catch(function(err){provision.disabled=false;provision.textContent="Coba provisioning lagi";window.alert("Provisioning belum berhasil: "+err.message);});
           },"primary-button");
           actions.appendChild(provision);
+        } else if(row.status==="approved"&&row.tenantStatus==="active"&&row.requestedBy) {
+          const assign=actionButton("Tetapkan Admin Kelas",function(){
+            assign.disabled=true;
+            api("tenant.assignAdmin",{institutionId:institutionId,tenantId:row.tenantId,userId:row.requestedBy}).then(function(result){
+              if(!result||!result.success)throw new Error(result&&result.error||"CLASS_ADMIN_ASSIGNMENT_FAILED");
+              window.alert("Admin Kelas berhasil ditetapkan pada Database Kelas.");renderPage();
+            }).catch(function(err){assign.disabled=false;window.alert("Penetapan Admin Kelas gagal: "+err.message);});
+          },"primary-button");
+          actions.appendChild(assign);
         }
         if(actions.childNodes.length)item.appendChild(actions);
         requestList.appendChild(item);
@@ -1237,9 +1436,23 @@ const DigiClassApi = {
   }
   function renderQrSvg(payload) {
     if(!window.qrgen || !window.qrgen.QrCode) throw new Error("QR_LIBRARY_UNAVAILABLE");
-    const qr=window.qrgen.QrCode.encodeText(payload,window.qrgen.QrCode.Ecc.MEDIUM),border=4,size=qr.size+8,paths=[];
+    const qr=window.qrgen.QrCode.encodeText(payload,window.qrgen.QrCode.Ecc.MEDIUM);
+    const size=qr.size+8,paths=[];
     for(let y=0;y<qr.size;y++)for(let x=0;x<qr.size;x++)if(qr.getModule(x,y))paths.push("M"+(x+4)+" "+(y+4)+"h1v1h-1z");
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+size+' '+size+'" role="img" aria-label="QR presensi"><rect width="100%" height="100%" fill="#fff"/><path d="'+paths.join("")+'" fill="#07111f"/></svg>';
+    const namespace="http://www.w3.org/2000/svg";
+    const svg=document.createElementNS(namespace,"svg");
+    svg.setAttribute("viewBox","0 0 "+size+" "+size);
+    svg.setAttribute("role","img");
+    svg.setAttribute("aria-label","QR presensi");
+    const background=document.createElementNS(namespace,"rect");
+    background.setAttribute("width","100%");
+    background.setAttribute("height","100%");
+    background.setAttribute("fill","#fff");
+    const modules=document.createElementNS(namespace,"path");
+    modules.setAttribute("d",paths.join(""));
+    modules.setAttribute("fill","#07111f");
+    svg.append(background,modules);
+    return svg;
   }
   function renderLecturerAttendance(host) {
     const card=document.createElement("section");card.className="content-card";const h=document.createElement("h2");h.textContent="Sesi perkuliahan";card.appendChild(h);
@@ -1289,7 +1502,7 @@ const DigiClassApi = {
     opened.then(function(r){if(!r||!r.success)throw new Error(r&&r.error||"SESSION_OPEN_FAILED");return api("attendance.qrChallenge",{tenantId:state.tenantId,sessionId:session.session_id});})
     .then(function(r){if(!r||!r.success||!r.data)throw new Error(r&&r.error||"QR_ISSUE_FAILED");
       const payload=JSON.stringify({v:1,tenantId:state.tenantId,sessionId:session.session_id,qrToken:r.data.qrToken});card.replaceChildren();
-      const h=document.createElement("h2");h.textContent="QR presensi aktif";const qr=document.createElement("div");qr.className="qr-display";qr.innerHTML=renderQrSvg(payload);
+      const h=document.createElement("h2");h.textContent="QR presensi aktif";const qr=document.createElement("div");qr.className="qr-display";qr.appendChild(renderQrSvg(payload));
       const expiry=document.createElement("p");expiry.className="quick-action-hint";expiry.textContent="Berlaku sampai "+formatWitTime(r.data.expiresAt)+". Perbarui QR sebelum kedaluwarsa.";
       card.append(h,qr,expiry,actionButton("Perbarui QR",function(){startLecturerQr(Object.assign({},session,{session_status:"open"}));},"secondary-button"));
       state.qrRefreshTimer=setTimeout(function(){if(state.activePage==="attendance"&&activeRole()==="LECTURER")startLecturerQr(Object.assign({},session,{session_status:"open"}));},35000);
@@ -1378,14 +1591,99 @@ const DigiClassApi = {
   }
 
   function startSession(token) {
+    if(typeof token!=="string"||!/^[a-f0-9]{128}$/i.test(token))return Promise.reject(new Error("AUTH_REQUIRED"));
     state.token=token;
     return api("auth.me",{}).then(function (result) {
       if (!result || !result.success || !result.data || !result.data.authorization) throw new Error((result && result.error) || "AUTH_REQUIRED");
+      const verifiedRole=result.data.sessionRole;
+      if(!Object.prototype.hasOwnProperty.call(ROLE_ENTRY_LABELS,verifiedRole))throw new Error("AUTH_ROLE_INVALID");
+      state.selectedLoginRole=verifiedRole;
+      persistSessionToken(token);
+      try{window.localStorage.setItem(LOGIN_ROLE_STORAGE_KEY,verifiedRole);}catch(error){}
       state.profile=result.data;state.mustChange=result.data.mustChangeCredential===true;state.tenantId=selectedTenant();renderApp();
+      return true;
+    }).catch(function(error){state.token="";throw error;});
+  }
+  function restorePersistentSession(){
+    const token=readPersistentSessionToken();
+    if(!token)return;
+    startSession(token).catch(function(error){
+      const code=String(error&&error.message||"");
+      if(code==="AUTH_REQUIRED"||code==="AUTH_ROLE_INVALID")clearPersistentSession();
+      showNotice(code==="AUTH_REQUIRED"?"Sesi telah berakhir atau dicabut. Silakan masuk kembali.":"Sesi tersimpan belum dapat diverifikasi. Periksa koneksi lalu muat ulang halaman.", "warning");
     });
   }
-  $("loginForm").addEventListener("submit",function(e){e.preventDefault();showNotice("Login belum diaktifkan oleh backend. Silakan tunggu konfigurasi keamanan selesai.","warning");});
-  $("logoutButton").addEventListener("click",function(){stopQrCamera();if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;const token=state.token;state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;DigiClassApi.call("auth.logout",{},token).catch(function(){});});
+  const ROLE_ENTRY_LABELS = {
+    SUPER_ADMIN:"Admin Utama",CLASS_ADMIN:"Admin Kelas",LECTURER:"Dosen",
+    STUDENT:"Mahasiswa",DEAN:"Dekan",RECTORATE:"Rektorat"
+  };
+  const LOGIN_ROLE_STORAGE_KEY = "digiclass.loginRole.v1";
+  function readSavedLoginRole(){
+    try{const role=window.localStorage.getItem(LOGIN_ROLE_STORAGE_KEY);return Object.prototype.hasOwnProperty.call(ROLE_ENTRY_LABELS,role)?role:"";}
+    catch(error){return "";}
+  }
+  function applyLoginRole(role, persist){
+    if(!Object.prototype.hasOwnProperty.call(ROLE_ENTRY_LABELS,role))return false;
+    state.selectedLoginRole=role;
+    $("selectedRole").value=role;
+    Array.prototype.forEach.call($("loginRoleChoices").querySelectorAll("button[data-role]"),function(button){
+      const selected=button.getAttribute("data-role")===role;
+      button.setAttribute("aria-pressed",selected?"true":"false");
+      button.classList.toggle("selected",selected);
+    });
+    $("selectedRoleHint").textContent="Peran dipilih: "+ROLE_ENTRY_LABELS[role]+". Backend tetap memverifikasi peran akun Anda.";
+    if(persist){
+      try{window.localStorage.setItem(LOGIN_ROLE_STORAGE_KEY,role);}
+      catch(error){$("selectedRoleHint").textContent+=" Penyimpanan browser tidak tersedia; pilih kembali bila diperlukan.";}
+    }
+    $("loginRolePicker").hidden=false;
+    $("loginRolePicker").querySelector(".role-picker-title").hidden=true;
+    $("loginRoleChoices").hidden=true;
+    $("savedRoleSummary").hidden=false;
+    $("savedRoleText").textContent="Peran tersimpan pada gadget ini: "+ROLE_ENTRY_LABELS[role];
+    return true;
+  }
+  $("loginRoleChoices").addEventListener("click",function(event){
+    const option=event.target.closest("button[data-role]");
+    if(!option)return;
+    applyLoginRole(option.getAttribute("data-role"),true);
+  });
+  const savedLoginRole=readSavedLoginRole();
+  if(savedLoginRole){applyLoginRole(savedLoginRole,false);}
+  $("changeLoginRole").addEventListener("click",function(){
+    $("savedRoleSummary").hidden=true;
+    $("loginRolePicker").querySelector(".role-picker-title").hidden=false;
+    $("loginRoleChoices").hidden=false;
+    $("loginRolePicker").hidden=false;
+    $("selectedRoleHint").textContent="Pilih peran baru. Pilihan akan diperbarui pada browser ini.";
+  });
+  $("loginForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    if(!state.selectedLoginRole){showNotice("Pilih jalur peran terlebih dahulu.","warning");return;}
+    showNotice("Login belum diaktifkan oleh backend. Jalur "+ROLE_ENTRY_LABELS[state.selectedLoginRole]+" telah dipilih. Login tetap dikunci sampai autentikasi dan verifikasi peran backend selesai diuji.","warning");
+  });
+  $("logoutButton").addEventListener("click",function(){stopQrCamera();if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);state.qrRefreshTimer=null;const token=state.token;clearPersistentSession();state.token="";state.profile=null;state.tenantId="";$("appView").hidden=true;$("loginView").hidden=false;if(token)DigiClassApi.call("auth.logout",{},token).catch(function(){});});
+  window.addEventListener("storage",function(event){
+    if(event.key!==PERSISTENT_SESSION_STORAGE_KEY&&event.key!==null)return;
+    const nextToken=typeof event.newValue==="string"&&/^[a-f0-9]{128}$/i.test(event.newValue)?event.newValue:"";
+    if(nextToken===state.token)return;
+    const previousToken=state.token;
+    if(previousToken)DigiClassApi.call("auth.logout",{},previousToken).catch(function(){});
+    stopQrCamera();
+    if(state.qrRefreshTimer)clearTimeout(state.qrRefreshTimer);
+    state.qrRefreshTimer=null;state.token="";state.profile=null;state.tenantId="";
+    $("appView").hidden=true;$("loginView").hidden=false;
+    if(nextToken){
+      startSession(nextToken).catch(function(error){
+        const code=String(error&&error.message||"");
+        if(code==="AUTH_REQUIRED"||code==="AUTH_ROLE_INVALID")clearPersistentSession();
+        showNotice("Sesi pada tab ini berubah. Silakan verifikasi kembali jika diperlukan.","warning");
+      });
+    }else{
+      showNotice("Sesi telah ditutup dari tab lain.","warning");
+    }
+  });
   window.DigiClassWorkspace={startSession:startSession};
+  restorePersistentSession();
 })();
 </script>
